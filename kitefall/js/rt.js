@@ -54,10 +54,10 @@ int rcars(vec3 o,vec3 d,inout float T,inout vec3 N,out float part){
     for(int k=0;k<2;k++){if(k==1&&D.w<=D.z)break;vec3 A=k==0?vec3(-D.x,.2,-D.y):vec3(-D.x*.76,D.z,-D.y*.52),B=k==0?vec3(D.x,D.z,D.y):vec3(D.x*.76,D.w,D.y*.26);
       if(rslab(lo,iv,A,B,T,h,n)){T=h;id=i;vec3 lp=lo+ld*h;part=k==1?1.:abs(n.z)>.5?(n.z>0.?2.:3.):(lp.y<.4||(lp.y<.66&&abs(abs(lp.z)-D.y*.6)<.36))?4.:(D.w<=D.z&&lp.y>1.25&&lp.y<2.1&&abs(n.x)>.5&&(D.y>5.||lp.z>.5))?1.:0.;N=vec3(p.w*n.x+p.z*n.z,n.y,-p.z*n.x+p.w*n.z);}}}
   return id;}
-float rcap(vec3 ro,vec3 rd,vec3 pa,vec3 pb,float r){vec3 ba=pb-pa,oa=ro-pa;float baba=dot(ba,ba),bard=dot(ba,rd),baoa=dot(ba,oa),rdoa=dot(rd,oa),oaoa=dot(oa,oa);float a=baba-bard*bard,b=baba*rdoa-baoa*bard,c=baba*oaoa-baoa*baoa-r*r*baba,h=b*b-a*c;
+float rcap(vec3 ro,vec3 rd,vec3 pa,vec3 pb,float r){vec3 ba=pb-pa,oa=ro-pa;float baba=dot(ba,ba),bard=dot(ba,rd),baoa=dot(ba,oa),rdoa=dot(rd,oa),oaoa=dot(oa,oa);float a=max(baba-bard*bard,1e-7),b=baba*rdoa-baoa*bard,c=baba*oaoa-baoa*baoa-r*r*baba,h=b*b-a*c;
   if(h>=0.){float t=(-b-sqrt(h))/a,y=baoa+t*bard;if(y>0.&&y<baba)return t;vec3 oc=y<=0.?oa:ro-pb;b=dot(rd,oc);c=dot(oc,oc)-r*r;h=b*b-c;if(h>0.)return -b-sqrt(h);}return -1.;}
 int rkite(vec3 o,vec3 d,inout float T,inout vec3 N){int id=-1;vec3 q=uC0[0].xyz-o;float s=dot(q,d);if(dot(q,q)<1.7||s<0.||dot(q,q)-s*s>2.2)return id;
-  for(int i=0;i<NB;i++){float t=rcap(o,d,uC0[i].xyz,uC1[i].xyz,uC0[i].w);if(t>.02&&t<T){T=t;id=i;vec3 p=o+d*t,a=uC1[i].xyz-uC0[i].xyz;N=normalize(p-uC0[i].xyz-a*clamp(dot(p-uC0[i].xyz,a)/dot(a,a),0.,1.));}}return id;}
+  for(int i=0;i<NB;i++){float t=rcap(o,d,uC0[i].xyz,uC1[i].xyz,uC0[i].w);if(t>.02&&t<T){T=t;id=i;vec3 p=o+d*t,a=uC1[i].xyz-uC0[i].xyz;N=normalize(p-uC0[i].xyz-a*clamp(dot(p-uC0[i].xyz,a)/max(dot(a,a),1e-8),0.,1.)+vec3(0,1e-6,0));}}return id;}
 vec3 rsky(vec3 d){d.y=max(d.y,.004);return min(textureCube(uSkyC,d).rgb,vec3(14.));}
 vec3 ramb(vec3 n){vec3 c=mix(uFogCol*.45,mix(uHor,uZen,.45),n.y*.5+.5);return mix(vec3(dot(c,vec3(.3,.55,.15)))*vec3(1.06,1.,.93),c,.5)*uEnvI*1.05;}
 vec3 rlight(vec3 p,vec3 n){return ramb(n)*mix(.5,1.,smoothstep(0.,34.,p.y))+uSunL*max(0.,dot(n,uSunDir))*farShadow(p+n*.3);}
