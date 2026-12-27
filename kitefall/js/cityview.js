@@ -236,6 +236,9 @@ export function buildView(scene, city, q) {
   const tm = inst(new THREE.BoxGeometry(1, 1, 1), std({ color: 0xffffff, roughness: 0.8 }, { color: 'diffuseColor.rgb*=.8+.35*fbm(wPos.xz*.8+wPos.y);' }), T.length);
   T.forEach((t, i) => { put(tm, i, (t[0] + t[3]) / 2, (t[1] + t[4]) / 2, (t[2] + t[5]) / 2, t[3] - t[0], t[4] - t[1], t[5] - t[2]); tm.setColorAt(i, C.set(t[6])); }); group.add(tm);
 
+  // rooftop units are solid, and posts are remembered: both can hold a tied-up Magpie
+  for (const [x, y, z, r, s] of acs) { const a = (r ? 0.68 : 1.02) * s, c = (r ? 1.02 : 0.68) * s; city.insert({ x0: x - a, x1: x + a, y0: y, y1: y + 1.32 * s, z0: z - c, z1: z + c, prop: 1 }); }
+  city.posts = [];
   /* rooftop props */
   const wood = 0x7b5a3e, tk = merge([
     { g: cyl(1.45, 1.55, 3, 0, 4, 0, 14), c: wood }, { g: new THREE.ConeGeometry(1.75, 1.2, 14).translate(0, 6.1, 0), c: 0x3f3a36 },
@@ -274,7 +277,7 @@ export function buildView(scene, city, q) {
     if (b.type === 2) for (let k = 0; k < 26; k++) { const t = (k / 26) * Math.PI * 2; trees.push([(b.x0 + b.x1) / 2 + Math.cos(t) * 36, G.curb, (b.z0 + b.z1) / 2 + Math.sin(t) * 26, 0.8]); }
   }
   const lg = merge([{ g: cyl(0.07, 0.12, 6.4, 0, 3.2, 0, 7), c: 0x2d3a3a }, { g: cyl(0.2, 0.26, 0.7, 0, 0.35, 0, 8), c: 0x2d3a3a }, { g: box(0.1, 0.1, 1.9, 0, 6.35, -0.85), c: 0x2d3a3a }, { g: box(0.34, 0.12, 0.8, 0, 6.28, -1.6), c: 0x2d3a3a }, { g: box(0.26, 0.06, 0.66, 0, 6.2, -1.6), c: 0xffc27a, e: 1 }]);
-  const lm = inst(lg, GLOWMAT({ roughness: 0.6 }, '(.15+uNight*9.)'), lamps.length); lamps.forEach((t, i) => put(lm, i, t[0], G.curb, t[1], 1, 1, 1, t[2])); group.add(lm);
+  const lm = inst(lg, GLOWMAT({ roughness: 0.6 }, '(.15+uNight*9.)'), lamps.length); lamps.forEach(t => city.posts.push({ x: t[0], y: G.curb, z: t[1] })); trees.forEach(t => city.posts.push({ x: t[0], y: t[1], z: t[2] })); lamps.forEach((t, i) => put(lm, i, t[0], G.curb, t[1], 1, 1, 1, t[2])); group.add(lm);
   const fg = merge([{ g: box(1.7, 0.08, 0.5, 0, 0.45, 0), c: 0x7a5534 }, { g: box(1.7, 0.5, 0.07, 0, 0.75, 0.24), c: 0x7a5534 }, { g: box(0.08, 0.45, 0.5, -0.7, 0.22, 0), c: 0x24282a }, { g: box(0.08, 0.45, 0.5, 0.7, 0.22, 0), c: 0x24282a }, { g: cyl(0.27, 0.23, 0.95, 1.7, 0.47, 0, 10), c: 0x2c5a55 }]);
   const fm = inst(fg, std({ vertexColors: true }), flat.length); flat.forEach((t, i) => put(fm, i, t[0], G.curb, t[1], 1, 1, 1, t[2])); group.add(fm);
 

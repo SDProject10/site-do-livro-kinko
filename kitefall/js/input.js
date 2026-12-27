@@ -2,7 +2,7 @@
 export class Input {
   constructor(el, sens) {
     this.s = { mx: 0, my: 0, yaw: 0 }; this.k = {}; this.pr = {}; this.dx = this.dy = 0; this.sens = sens; this.el = el; this.active = false; this.device = 'keys'; this.lockFail = false; this.touch = { mx: 0, my: 0 }; this.pad = {}; this.edge = 0;
-    const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'lt', ArrowLeft: 'lt', KeyD: 'rt', ArrowRight: 'rt', ShiftLeft: 'swing', ShiftRight: 'swing', Space: 'jump', KeyC: 'dive', KeyE: 'launch', KeyF: 'strike', KeyR: 'shoot', KeyQ: 'finish', KeyG: 'gadget', KeyH: 'heal', KeyX: 'trick', KeyJ: 'attack', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Tab: 'map', Enter: 'ok' };
+    const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'lt', ArrowLeft: 'lt', KeyD: 'rt', ArrowRight: 'rt', ShiftLeft: 'swing', ShiftRight: 'swing', Space: 'jump', KeyC: 'dive', KeyE: 'launch', KeyF: 'strike', KeyR: 'shoot', KeyQ: 'finish', KeyG: 'gadget', KeyT: 'link', KeyH: 'heal', KeyX: 'trick', KeyJ: 'attack', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Tab: 'map', Enter: 'ok' };
     addEventListener('keydown', e => { const a = map[e.code]; if (!a) return; if (this.active || a === 'pause' || a === 'map') { if (e.code !== 'Escape') e.preventDefault(); } this.device = 'keys'; if (!e.repeat) this.down(a); });
     addEventListener('keyup', e => { const a = map[e.code]; if (a) this.up(a); }); addEventListener('blur', () => { this.k = {}; });
     el.addEventListener('contextmenu', e => e.preventDefault());
@@ -28,10 +28,10 @@ export class Input {
     let gx = 0, gy = 0; let gp = null; try { gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected && g.mapping === 'standard'); } catch { /* blocked in some frames */ }
     if (gp) {
       const dz = v => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84); const ax = gp.axes.map(dz); if (ax[0] || ax[1]) { mx = ax[0]; my = -ax[1]; this.device = 'pad'; } gx = ax[2] * Math.abs(ax[2]); gy = ax[3] * Math.abs(ax[3]);
-      const B = { 0: 'jump', 1: 'dive', 2: 'attack', 3: 'strike', 4: 'gadget', 5: 'shoot', 6: 'launch', 7: 'swing', 8: 'map', 9: 'pause', 10: 'trick', 11: 'finish', 12: 'heal' };
+      const B = { 0: 'jump', 1: 'dive', 2: 'attack', 3: 'strike', 4: 'gadget', 5: 'shoot', 6: 'launch', 7: 'swing', 8: 'map', 9: 'pause', 10: 'trick', 11: 'finish', 12: 'heal', 13: 'link' };
       for (const i in B) { const p = gp.buttons[i]?.pressed || (gp.buttons[i]?.value || 0) > 0.4; if (p !== !!this.pad[i]) { this.pad[i] = p; if (p) this.device = 'pad'; p ? this.down(B[i]) : this.up(B[i]); } }
     }
     this.lx = this.dx * 0.0022 * this.sens + gx * dt * 3.4 + this.edge * dt * 1.6; this.ly = this.dy * 0.0019 * this.sens + gy * dt * 2.3; this.dx = this.dy = 0;
-    s.mx = mx; s.my = my; for (const a of ['swing', 'jump', 'dive', 'launch', 'strike', 'shoot', 'finish', 'gadget', 'heal', 'trick', 'attack', 'map', 'pause', 'ok']) { s[a] = !!k[a]; s[a + 'P'] = !!this.pr[a]; } s.dodgeP = s.diveP; this.pr = {}; return s;
+    s.mx = mx; s.my = my; for (const a of ['swing', 'jump', 'dive', 'launch', 'strike', 'shoot', 'finish', 'gadget', 'link', 'heal', 'trick', 'attack', 'map', 'pause', 'ok']) { s[a] = !!k[a]; s[a + 'P'] = !!this.pr[a]; } s.dodgeP = s.diveP; this.pr = {}; return s;
   }
 }

@@ -25,12 +25,12 @@ const params = window.KITEFALL || {}; if (params.q) save.q = params.q; if (param
 const tick = () => new Promise(r => setTimeout(r, 16)), load = async (p, t) => { $('#bar').style.width = p + '%'; $('#ltext').textContent = t; await tick(); };
 
 /* ---------- interface ---------- */
-const LABEL = { keys: { swing: 'Shift', jump: 'Space', launch: 'E', dive: 'C', strike: 'F', ok: 'Enter' }, pad: { swing: 'R2', jump: 'Cross / A', launch: 'L2', dive: 'Circle / B', strike: 'Triangle / Y', ok: 'Start' }, touch: { swing: 'Swing', jump: 'Jump', launch: 'Point', dive: 'Dive', strike: 'Strike', ok: 'the prompt' } };
+const LABEL = { keys: { swing: 'Shift', jump: 'Space', launch: 'E', dive: 'C', strike: 'F', link: 'T', ok: 'Enter' }, pad: { swing: 'R2', jump: 'Cross / A', launch: 'L2', dive: 'Circle / B', strike: 'Triangle / Y', link: 'D-pad down', ok: 'Start' }, touch: { swing: 'Swing', jump: 'Jump', launch: 'Point', dive: 'Dive', strike: 'Strike', link: 'Link', ok: 'the prompt' } };
 const fmt = s => (s || '').replace(/\{(\w+)\}/g, (_, k) => LABEL[input?.device || 'keys'][k] || k);
 let input, sayT = 0, banT = 0, toastT = 0, lastGoal = ''; const sayQ = [];
 const ui = {
   goal(t, h) { const k = t + '|' + (h || '') + (input?.device || ''); if (k === lastGoal) return; lastGoal = k; $('#goal').hidden = !t; $('#gt').textContent = t || ''; $('#gh').textContent = fmt(h); },
-  say(t, w) { sayQ.push([t, w]); }, banner(a, b) { $('#ban b').textContent = a; $('#ban span').textContent = b || ''; $('#ban').classList.add('on'); banT = 3.2; }, toast(t) { $('#toast').textContent = t; $('#toast').classList.add('on'); toastT = 2.6; }, timer(t) { $('#timer').textContent = t; $('#timer').hidden = !t; }, boss(n) { $('#boss').hidden = !n; if (n) $('#boss span').textContent = n; }, bossHp(v) { $('#boss i').style.width = v * 100 + '%'; },
+  say(t, w) { sayQ.push([fmt(t), w]); }, banner(a, b) { $('#ban b').textContent = a; $('#ban span').textContent = b || ''; $('#ban').classList.add('on'); banT = 3.2; }, toast(t) { $('#toast').textContent = t; $('#toast').classList.add('on'); toastT = 2.6; }, timer(t) { $('#timer').textContent = t; $('#timer').hidden = !t; }, boss(n) { $('#boss').hidden = !n; if (n) $('#boss span').textContent = n; }, bossHp(v) { $('#boss i').style.width = v * 100 + '%'; },
 };
 
 async function start() {
@@ -53,7 +53,7 @@ async function start() {
   addEventListener('resize', resize);
   await load(84, 'Opening the shops'); setQ(save.q);
 
-  const combat = new Combat({ scene, city, pl, fx, snd, lines, hero, cam, score: (n, t) => { style += n; if (t) pop(t, n); }, onClear() { }, onBoss() { ui.banner('The Gantry is down', ''); }, say: (t, w) => ui.say(t, w), onDefeat() { ui.banner('Knocked down', 'Odile is reeling you in'); }, onRespawn() { const r = story.roof(pl.p.x, pl.p.z, 25, 90); pl.spawn(r.x + r.w / 2 - 1.2, r.y, r.z); snd.play('heal'); } });
+  const combat = new Combat({ scene, city, pl, fx, snd, lines, hero, cam, aim: V(0, 0, 1), pop: t => pop(t), score: (n, t) => { style += n; if (t) pop(t, n); }, onClear() { }, onBoss() { ui.banner('The Gantry is down', ''); }, say: (t, w) => ui.say(t, w), onDefeat() { ui.banner('Knocked down', 'Odile is reeling you in'); }, onRespawn() { const r = story.roof(pl.p.x, pl.p.z, 25, 90); pl.spawn(r.x + r.w / 2 - 1.2, r.y, r.z); snd.play('heal'); } });
   const story = new Story({ scene, city, pl, fx, snd, lines, hero, c: combat, ui, save, persist }); story.apply(); combat.ease = save.ease;
   const sp = city.spire, hr = story.roof(-150, 60, 40, 75); story.hub = { x: hr.x + hr.w / 2 - 2, y: hr.y, z: hr.z }; const home = () => { pl.spawn(hr.x + hr.w / 2 - 1, hr.y, hr.z + 3, Math.PI / 2); C.yaw = Math.PI / 2; C.pitch = 0.1; };
   const hot = window.claude?.hot, hd = hot?.data || null;
@@ -75,7 +75,7 @@ async function start() {
     C.pos.copy(C.foc).addScaledVector(f, -C.dd); const fl = city.topAt(C.pos.x, C.pos.z, C.pos.y + 0.6) + 0.35; if (C.pos.y < fl) C.pos.y = fl;
     cam.shake *= Math.exp(-rdt * 6); const k = cam.shake * 0.16 + sp01 ** 3 * 0.018; cam.position.copy(C.pos).add(V((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k)); cam.up.set(0, 1, 0); cam.lookAt(C.pos.clone().add(f));
     let roll = 0; if (pl.state === 'swing') { const a = V().copy(pl.anchor).sub(pl.p).normalize(); roll = clamp(a.dot(r) * -0.35 - (hero.lean || 0) * 0.16, -0.2, 0.2); } else if (fly) roll = -(hero.lean || 0) * 0.13; C.roll += (roll - C.roll) * Math.min(1, rdt * 4); cam.rotateZ(C.roll);
-    const fov = 60 + sp01 * 27 + (pl.zipT > 0 ? 7 : 0) - (combat.slow > 0 ? 5 : 0); C.fov += (fov - C.fov) * Math.min(1, rdt * 5); if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); C.f = f;
+    const fov = 60 + sp01 * 27 + (pl.zipT > 0 ? 7 : 0) - (combat.slow > 0 ? 5 : 0); C.fov += (fov - C.fov) * Math.min(1, rdt * 5); if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); C.f = f; combat.aim = f;
   }
 
   /* ---------- autopilot: flies behind the menu, and tests the swing ---------- */
@@ -112,7 +112,7 @@ async function start() {
     x.translate(pl.p.x, pl.p.z); x.rotate(-pl.yaw); x.scale(1 / z, 1 / z); x.fillStyle = '#fff7e6'; x.beginPath(); x.moveTo(0, 9); x.lineTo(5.5, 0); x.lineTo(0, -6); x.lineTo(-5.5, 0); x.fill(); x.restore(); }
   function hud(dt) {
     const w = innerWidth, h = innerHeight; const show = mode === 'play';
-    const q = show && ['air', 'swing', 'ground', 'perch', 'wall'].includes(pl.state) ? pl.findTarget(cam.position, C.f) : null; if (q) { pv.set(q.x, q.y + 0.4, q.z).project(cam); tgt.style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px)`; tgt.hidden = pv.z > 1; } else tgt.hidden = true;
+    const lk = show && combat.link?.at; tgt.classList.toggle('link', !!lk); $('#lk').hidden = !lk; if (lk) $('#lk').textContent = fmt(`Aim at a Magpie, wall or object, then press {link}`); const q = lk ? { x: lk.at.x, y: lk.at.y - 0.4, z: lk.at.z } : show && ['air', 'swing', 'ground', 'perch', 'wall'].includes(pl.state) ? pl.findTarget(cam.position, C.f) : null; if (q) { pv.set(q.x, q.y + 0.4, q.z).project(cam); tgt.style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px)`; tgt.hidden = pv.z > 1; } else tgt.hidden = true;
     const seen = new Set(); if (show) for (const m of story.marks) { const k = m.k + (m.label || '') + (m.k === 'kite' ? m.x | 0 : ''); seen.add(k); let e = marks.get(k); if (!e) { e = document.createElement('div'); e.className = 'mk ' + m.k; e.innerHTML = '<i></i><span></span>'; $('#marks').append(e); marks.set(k, e); } pv.set(m.x, m.y + 1, m.z).applyMatrix4(cam.matrixWorldInverse); const back = pv.z > 0; pv.applyMatrix4(cam.projectionMatrix); let x = pv.x, y = pv.y; if (back) { x = -x; y = -1; const l = Math.max(Math.abs(x), 0.01); x = (x / l) * 0.92; } if ((m.k === 'kite' || m.k === 'race') && (back || Math.abs(x) > 1 || Math.abs(y) > 1)) { e.style.opacity = 0; continue; } const d = Math.hypot(m.x - pl.p.x, m.y - pl.p.y, m.z - pl.p.z); x = clamp(x, -0.85, 0.85); y = clamp(y, -0.72, 0.74); e.style.transform = `translate(${(x * 0.5 + 0.5) * w}px,${(-y * 0.5 + 0.5) * h}px)`; e.style.opacity = m.k === 'kite' ? 0.75 : combat.active && m.k !== 'goal' ? 0.25 : 1; const t = m.k === 'kite' ? '' : (m.label && d < 260 ? m.label + ' ' : '') + Math.round(d) + ' m'; if (e.lastChild.textContent !== t) e.lastChild.textContent = t; } for (const [k, e] of marks) if (!seen.has(k)) { e.remove(); marks.delete(k); }
     // danger cue around the helmet
     const wn = combat.warnT > 0 && show; $('#warn').hidden = !wn; if (wn) { pv.set(pl.p.x, pl.p.y + 0.95, pl.p.z).project(cam); $('#warn').style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px)`; }

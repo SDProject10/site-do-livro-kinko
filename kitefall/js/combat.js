@@ -10,6 +10,25 @@ const KIND = {
   gunner: { hp: 45, dmg: 10, speed: 3.6, scale: 1, geo: ['gang', { muscle: 1.08, wide: 1.08 }], pal: 2, gun: true },
   bruiser: { hp: 170, dmg: 22, speed: 3.3, scale: 1.24, geo: ['bruiser', { muscle: 1.32, wide: 1.4 }], pal: 3, heavy: true },
 };
+/* ---------- cable bindings: straps with steel studs ---------- */
+let _cm, _sm;
+function cords(scene, segs, loops = []) {
+  _cm ||= std({ color: 0xf0c98a, roughness: 0.55 }, { emissive: 'totalEmissiveRadiance+=vec3(1.,.6,.22)*(.12+.5*uNight);' }); _sm ||= std({ color: 0x59636a, roughness: 0.35, metalness: 0.7 });
+  const g = new THREE.Group(), up = V(0, 1, 0);
+  for (const [a, b] of segs) {
+    const d = b.clone().sub(a), L = d.length(), m = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, L, 6), _cm); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(up, d.divideScalar(L || 1)); m.castShadow = true; g.add(m);
+    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), _sm); s.position.copy(a); g.add(s);
+  }
+  for (const { p, r, tilt } of loops) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.026, 6, 26).rotateX(Math.PI / 2 + tilt), _cm); m.position.copy(p); m.castShadow = true; g.add(m); }
+  scene.add(g); return g;
+}
+// straps running over a body from one side of a surface to the other
+function straps(scene, c, n, t, u, h) {
+  const out = []; for (let i = 0; i < 6; i++) { const y = (i / 5 - 0.5) * h, k = i % 2 ? 0.28 : -0.28, f = c.clone().addScaledVector(n, 0.24).addScaledVector(u, y * 0.8); out.push([c.clone().addScaledVector(n, -0.24).addScaledVector(t, -0.72).addScaledVector(u, y + k), f.clone().addScaledVector(t, -0.14)], [c.clone().addScaledVector(n, -0.24).addScaledVector(t, 0.72).addScaledVector(u, y - k), f.clone().addScaledVector(t, 0.14)], [f.clone().addScaledVector(t, -0.14), f.clone().addScaledVector(t, 0.14)]); }
+  return cords(scene, out);
+}
+const HELD = ['reel', 'pinned', 'tied'];
+
 export class Enemy {
   constructor(g, kind, x, z, y) {
     this.g = g; this.kind = kind; this.k = KIND[kind]; this.hp = this.max = this.k.hp; this.p = V(x, y, z); this.v = V(); this.yaw = R(0, 6); this.st = 'idle'; this.t = 0; this.alive = true; this.bind = 0; this.cd = R(0.6, 2.2); this.home = V(x, y, z); this.slot = R(0, 6.28); this.tt = R(0, 9);
@@ -21,17 +40,51 @@ export class Enemy {
   get h() { return 0.95 * this.k.scale; }
   set(s) { this.st = s; this.t = 0; }
   hurt(d, from, { launch = 0, push = 5, heavy = false } = {}) {
-    if (!this.alive) return; this.hp -= d; this.f.u.flash.value = 0.55; const a = Math.atan2(this.p.x - from.x, this.p.z - from.z), w = this.k.heavy && !heavy && this.hp > 0 ? 0.25 : 1;
+    if (!this.alive || this.st === 'reel') return; this.hp -= d; this.f.u.flash.value = 0.55; const a = Math.atan2(this.p.x - from.x, this.p.z - from.z), w = this.k.heavy && !heavy && this.hp > 0 ? 0.25 : 1;
     this.v.x = Math.sin(a) * push * w; this.v.z = Math.cos(a) * push * w; this.yaw = a + Math.PI;
     if (this.hp <= 0) { this.v.x *= 1.5; this.v.z *= 1.5; this.v.y = Math.max(5, launch * 0.8); this.set('fly'); this.out(); } else if (launch && !this.k.heavy) { this.v.y = launch; this.set('fly'); } else if (w === 1) this.set('stag'); else if (this.st !== 'wind') this.set('stag');
     this.g.release(this);
   }
   out(caught) { if (!this.alive) return; this.alive = false; this.outT = 0; this.g.onDown(this, caught); }
-  wrap(n) { if (!this.alive) return; this.bind += this.k.heavy ? n * 0.4 : n; this.f.u.wrap.value = Math.min(1, this.bind / 100); if (this.bind >= 100) { this.set('bound'); this.out(true); } else { this.set('stag'); this.g.release(this); } }
+  // reel towards an anchor: { p, n } for a surface, { post } for a pole, { e } for another Magpie
+  reelTo(a) { this.anchor = a; this.f.u.wrap.value = Math.max(0.5, this.f.u.wrap.value); this.v.set(0, 0, 0); this.warned = this.did = false; this.set('reel'); this.g.release(this); }
+  wall(r) { // nearest solid face
+    let best = null; const c = this.chest; for (const b of this.g.city.near(c.x, c.z, r)) { if (b.y1 < this.p.y + 0.9 || b.y0 > c.y) continue; for (const [d, x, z, nx, nz] of [[b.x0 - c.x, b.x0, c.z, -1, 0], [c.x - b.x1, b.x1, c.z, 1, 0], [b.z0 - c.z, c.x, b.z0, 0, -1], [c.z - b.z1, c.x, b.z1, 0, 1]]) if (d > -0.2 && d < r && (!best || d < best.d) && x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3) best = { d, p: V(x, Math.min(c.y, b.y1 - 0.1), z), n: V(nx, 0, nz) }; }
+    return best;
+  }
+  held(dt) {
+    const a = this.anchor, g = this.g, s = this.k.scale; this.k0 = POSE.wrapped; let lie = 0;
+    if (this.st === 'reel') {
+      const goal = a.e ? a.e.p.clone() : a.post ? V(a.post.x, a.post.y, a.post.z) : a.n.y > 0.5 ? a.p.clone() : V(a.p.x + a.n.x * 0.3 * s, a.p.y - 1.25 * s, a.p.z + a.n.z * 0.3 * s);
+      const d = goal.sub(this.p), D = d.length(), step = (15 + this.t * 45) * dt, stop = a.e ? 0.95 : a.post ? 0.42 : 0.05;
+      this.k0 = POSE.hitB; if (D > 0.01) this.yaw = Math.atan2(-d.x, -d.z) || this.yaw;
+      if (D > stop + step && this.t < 2.5) this.p.addScaledVector(d, step / D); else { if (!a.e) this.p.addScaledVector(d, Math.max(0, D - stop) / (D || 1)); this.stick(); }
+    }
+    if (this.st === 'pinned' && a.n?.y > 0.5) lie = 1;
+    const r = this.f.root; r.position.set(this.p.x, this.p.y + (lie ? 0.2 : 0.98 * s), this.p.z); r.rotation.set(0, this.yaw, 0); const pv = this.f.pivot.rotation; pv.x += ((lie ? -1.5 : 0) - pv.x) * Math.min(1, dt * 14);
+    if (this.st !== 'reel') { const w = Math.sin(this.tt * 9) * Math.max(0, Math.sin(this.tt * 1.3)) * 0.09; this.k0 = { ...this.k0, chest: [w, w, 0], head: [0.1, Math.sin(this.tt * 2) * 0.35, w] }; }
+    this.f.pose(this.k0, dt, 16);
+  }
+  stick() {
+    const a = this.anchor, g = this.g, s = this.k.scale, c = this.chest; g.fx.burst(c, 24, 7, { c: 0xffd9a0, k: 3, life: 0.35, size: 0.1 }); g.snd.play('hit'); g.snd.play('line', 0.6); g.shake(0.35); this.bind = 100; this.f.u.wrap.value = 1;
+    if (a.e) {
+      const o = a.e; if (o.k.heavy && o.alive && o.bind < 40 && o.hp > o.max * 0.45) { o.bind += 40; o.hurt(38, this.p, { heavy: true, push: 3 }); }
+      else if (o.st !== 'tied' && o.st !== 'pinned') { const m = this.p.clone().lerp(o.p, 0.5), x = Math.atan2(this.p.x - o.p.x, this.p.z - o.p.z); this.yaw = x; o.yaw = x + Math.PI; const y = Math.max(g.city.topAt(this.p.x, this.p.z, this.p.y + 1), g.city.topAt(o.p.x, o.p.z, o.p.y + 1)); for (const [e, k] of [[this, 1], [o, -1]]) { e.p.set(m.x + Math.sin(x) * 0.19 * k, y, m.z + Math.cos(x) * 0.19 * k); e.anchor = e === this ? a : { e: this }; e.f.u.wrap.value = 1; e.bind = 100; e.set('tied'); }
+        this.ties = cords(g.scene, [], [0.62, 0.85, 1.08, 1.32].map((h, i) => ({ p: V(m.x, y + h * s, m.z), r: 0.36 * Math.max(s, o.k.scale), tilt: (i % 2 ? 1 : -1) * 0.12 }))); this.out(true); o.out(true); return; }
+      this.p.y = g.city.topAt(this.p.x, this.p.z, this.p.y + 1); this.set('bound'); this.out(true); return;
+    }
+    if (a.post) { const h = g.pl.p; this.yaw = Math.atan2(h.x - a.post.x, h.z - a.post.z); this.p.set(a.post.x + Math.sin(this.yaw) * 0.26, a.post.y, a.post.z + Math.cos(this.yaw) * 0.26); this.ties = cords(g.scene, [], [0.6, 0.85, 1.1, 1.35].map((q, i) => ({ p: V(a.post.x + Math.sin(this.yaw) * 0.16, a.post.y + q * s, a.post.z + Math.cos(this.yaw) * 0.16), r: 0.29 * s, tilt: i % 2 ? 0.14 : -0.14 }))); }
+    else if (a.n.y > 0.5) { const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.p.y = a.p.y; this.ties = straps(g.scene, V(this.p.x, this.p.y + 0.24, this.p.z), V(0, 1, 0), V(f.z, 0, -f.x), f, 1.3 * s); }
+    else { this.yaw = Math.atan2(a.n.x, a.n.z); const fl = g.city.topAt(this.p.x + a.n.x * 0.4, this.p.z + a.n.z * 0.4, this.p.y + 1); if (this.p.y < fl) this.p.y = fl; this.ties = straps(g.scene, V(this.p.x, this.p.y + 1.05 * s, this.p.z), a.n, V(a.n.z, 0, -a.n.x), V(0, 1, 0), 1.25 * s); }
+    this.set('pinned'); this.out(true);
+  }
+  dispose() { this.f.dispose(); this.ties?.traverse(m => m.geometry?.dispose()); this.ties?.removeFromParent(); }
+  wrap(n) { if (!this.alive || this.st === 'reel') return; this.bind += this.k.heavy ? n * 0.4 : n; this.f.u.wrap.value = Math.min(1, this.bind / 100); if (this.bind >= 100) { const w = this.wall(5); if (w) this.reelTo(w); else { this.set('bound'); this.out(true); } } else { this.set('stag'); this.g.release(this); } }
   update(dt) {
     const g = this.g, h = g.pl.p, c = g.city; this.t += dt; this.tt += dt; this.f.u.flash.value = Math.max(0, this.f.u.flash.value - dt * 5); this.cd -= dt;
     const dx = h.x - this.p.x, dz = h.z - this.p.z, d = Math.hypot(dx, dz), dy = h.y - 0.95 - this.p.y, to = Math.atan2(dx, dz); let P = POSE.guard(this.tt), k = 12, spin = 0, want = null, sp = 0;
-    if (!this.alive) { this.outT += dt; if (this.outT > 7) this.gone = true; }
+    if (!this.alive) { this.outT += dt; if (this.outT > (this.ties || this.st === 'tied' ? 40 : 7)) this.gone = true; }
+    if (HELD.includes(this.st)) return this.held(dt);
     const fl = this.fl = c.topAt(this.p.x, this.p.z, this.p.y + 0.9);
     switch (this.st) {
       case 'idle': P = POSE.idle(this.tt); k = 6; if (Math.hypot(d, dy) < 34 && Math.abs(dy) < 16 && !g.pl.stealth) { this.set('hunt'); g.alert(); } break;
@@ -56,6 +109,7 @@ export class Enemy {
     this.v.y -= 24 * dt * (g.airHold > 0 && this.st === 'fly' && this.alive ? 0.12 : 1);
     // walls and roof edges
     const nx = this.p.x + this.v.x * dt, nz = this.p.z + this.v.z * dt, top = c.topAt(nx, nz, this.p.y + 0.9); let block = false; for (const b of c.near(nx, nz, 0.35)) if (b.y1 > this.p.y + 0.9 && b.y0 < this.p.y + 1.6) block = true;
+    if (block && this.st === 'fly' && this.bind > 0 && this.wall(1.6)) { if (this.alive) { this.reelTo(this.wall(1.6)); return this.held(dt); } }
     if (block) { if (this.st === 'fly' && Math.hypot(this.v.x, this.v.z) > 7) { g.fx.dust(this.chest, 8, 3); g.snd.play('hit', 0.6); } this.v.x *= -0.25; this.v.z *= -0.25; } else if (top < this.p.y - 1.6 && this.st !== 'fly' && this.alive) { this.v.x = this.v.z = 0; } else { this.p.x = nx; this.p.z = nz; }
     this.p.y += this.v.y * dt; const f2 = c.topAt(this.p.x, this.p.z, this.p.y + 1.2); if (this.p.y < f2) { this.p.y = f2; if (this.v.y < 0) this.v.y = 0; }
     if (this.st === 'fly' && this.v.y < -17) { // nobody falls to the street: a line always catches them
@@ -116,7 +170,7 @@ export class Combat {
   constructor(o) { Object.assign(this, o); this.list = []; this.hp = 100; this.maxHp = 100; this.focus = 0; this.combo = 0; this.comboT = 0; this.best = 0; this.ammo = 8; this.ammoT = 0; this.net = 0; this.act = null; this.chain = 0; this.chainT = 0; this.inv = 0; this.airHold = 0; this.slow = 0; this.stop = 0; this.alertT = 0; this.warnT = 0; this.tok = []; this.hurtT = 0; this.boss = null; this.downed = 0; this.lasers = []; this.dmg = 1; this.regen = 0; }
   spawn(kind, x, z, y) { const e = new Enemy(this, kind, x, z, y ?? this.city.topAt(x, z)); this.list.push(e); return e; }
   get active() { return this.list.some(e => e.alive && e.st !== 'idle') || (this.boss && this.boss.alive); }
-  clear() { this.list.forEach(e => e.f.dispose()); this.list = []; this.boss?.dispose(); this.boss = null; this.lasers.forEach(l => (l.visible = false)); }
+  clear() { this.unlink(); this.list.forEach(e => e.dispose()); this.list = []; this.boss?.dispose(); this.boss = null; this.lasers.forEach(l => (l.visible = false)); }
   targets() { const a = this.list.filter(e => e.alive && e.st !== 'hang'); if (this.boss) a.push(...this.boss.nodes.filter(n => n.alive && n.open)); return a; }
   alert() { this.alertT = 1; }
   token(e) { if (this.tok.includes(e)) return true; if (this.tok.length < 2 && e.cd < 0.4) { this.tok.push(e); return true; } return false; }
@@ -134,6 +188,31 @@ export class Combat {
   onDown(e, caught) { this.release(e); this.focus = Math.min(100, this.focus + 14); this.kos = (this.kos || 0) + 1; this.score(caught ? 60 : 50, caught ? 'Tied up' : 'Knocked out'); if (!this.list.some(q => q.alive)) { this.slow = Math.max(this.slow, 0.55); this.onClear(); } }
   cancel() { if (this.act && this.pl.state === 'scripted') this.pl.set('air'); this.act = null; }
 
+  /* cable link: hook one Magpie, then choose what the other end grabs */
+  aimed(from, cone, list) { const o = this.cam.position; let b = null, s = cone; for (const q of list) { const c = q.chest || V(q.x, q.y + 1.3, q.z), d = c.clone().sub(o), D = d.length(), a = Math.acos(Math.max(-1, Math.min(1, d.dot(this.aim) / D))); if (a < s && c.distanceTo(from) < 30) { s = a; b = q; } } return b; }
+  linkAim() {
+    const L = this.link, from = L.e.chest, others = this.list.filter(e => e.alive && e !== L.e && !HELD.includes(e.st) && this.city.clear(from, e.chest, 1));
+    const e = this.aimed(from, 0.17, others); if (e) return { e, at: e.chest };
+    const near = this.city.posts.filter(q => Math.abs(q.x - from.x) < 18 && Math.abs(q.z - from.z) < 18 && Math.abs(q.y - L.e.p.y) < 3), post = this.aimed(from, 0.08, near); if (post) return { post, at: V(post.x, post.y + 1.3, post.z) };
+    const f = this.aim, o = this.pl.p.clone(); o.y += 0.6; const h = this.city.ray(o.x, o.y, o.z, f.x, f.y, f.z, 34); let p = null, n = null;
+    if (h) { p = o.clone().addScaledVector(f, h.t); n = V(h.nx, h.ny, h.nz); } else if (f.y < -0.05) { const t = (o.y - G.curb) / -f.y; if (t < 34) { p = o.clone().addScaledVector(f, t); p.y = this.city.floor(p.x, p.z); n = V(0, 1, 0); } }
+    if (p && n.y > -0.5 && p.distanceTo(from) < 30 && this.city.clear(from, p.clone().addScaledVector(n, 0.3), 0.8)) return { p, n, at: p };
+    const c = others.sort((a, b) => a.p.distanceTo(L.e.p) - b.p.distanceTo(L.e.p))[0]; if (c && c.p.distanceTo(L.e.p) < 16) return { e: c, at: c.chest };
+    const w = L.e.wall(14); return w ? { ...w, at: w.p } : { p: V(L.e.p.x, L.e.fl ?? L.e.p.y, L.e.p.z), n: V(0, 1, 0), at: L.e.p.clone() };
+  }
+  unlink() { if (this.link) { this.lines.drop(this.link.line); this.link = null; } }
+  doLink() {
+    const p = this.pl;
+    if (!this.link) {
+      const free = this.list.filter(e => e.alive && !HELD.includes(e.st)), e = this.aimed(p.p, 0.5, free) || free.sort((a, b) => a.p.distanceTo(p.p) - b.p.distanceTo(p.p))[0]; if (!e || e.p.distanceTo(p.p) > 30 || !this.city.clear(p.p, e.chest, 1.2)) return;
+      this.link = { e, t: 3.5, line: this.lines.fire(o => this.hero.hand(1, o), e.chest, { hold: true }) }; e.f.u.wrap.value = Math.max(0.35, e.f.u.wrap.value); if (!e.k.heavy) e.set('stag'); this.slow = Math.max(this.slow, 0.9); this.snd.play('line'); return;
+    }
+    const { e } = this.link, a = this.linkAim(); this.unlink(); if (!e.alive) return; this.lines.fire(o => o.copy(e.chest), a.at, { life: 0.7 }); this.lines.fire(o => this.hero.hand(-1, o), a.at, { life: 0.3 }); this.snd.play('line'); this.snd.play('zip'); this.slow = 0; this.shake(0.2);
+    if (e.k.heavy && e.hp > e.max * 0.45 && e.bind < 40) { // too strong to drag: whoever is on the other end flies to him instead
+      if (a.e && !a.e.k.heavy) a.e.reelTo({ e }); else { e.bind += 40; e.f.u.wrap.value = 0.6; e.hurt(20, a.at, { heavy: true, push: 2 }); this.pop('Too strong, weaken him first'); } return; }
+    if (a.e && !a.e.k.heavy) a.e.set('stag'); e.reelTo(a.e ? { e: a.e } : a);
+  }
+
   pick(range, dir) { let b = null, s = 1e9; const p = this.pl.p; for (const e of this.targets()) { const q = e.chest, dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dy, dz); if (d > range) continue; const a = Math.acos(Math.max(-1, Math.min(1, (dx * dir.x + dz * dir.z) / (Math.hypot(dx, dz) || 1)))); const k = d + a * 3.2 + (e.st === 'down' ? 3 : 0); if (k < s) { s = k; b = e; } } return b; }
   lunge(e, m, reach) {
     const p = this.pl, q = e.chest, d = V(p.p.x - q.x, 0, p.p.z - q.z); if (d.lengthSq() < 0.01) d.set(0, 0, 1); d.normalize(); const to = V(q.x + d.x * reach, e.node ? q.y : e.p.y + 0.95, q.z + d.z * reach); if (!e.node && p.state !== 'ground' && e.st === 'fly') to.y = e.p.y + 0.95;
@@ -141,7 +220,7 @@ export class Combat {
   }
   update(dt, inp, wish) {
     const p = this.pl; this.comboT -= dt; if (this.comboT < 0) this.combo = 0; this.chainT -= dt; this.inv -= dt; this.airHold -= dt; this.net -= dt; this.hurtT = Math.max(0, this.hurtT - dt * 2); this.warnT -= dt; this.regen -= dt; if (this.regen < 0 && !this.downed && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * (this.active ? 1.5 : 14)); this.ammoT += dt; if (this.ammoT > 1.3 && this.ammo < 8) { this.ammo++; this.ammoT = 0; } this.alertT -= dt;
-    for (const e of this.list) { if (Math.abs(e.p.x - p.p.x) + Math.abs(e.p.z - p.p.z) < 260) e.update(dt); } this.list = this.list.filter(e => { if (e.gone) e.f.dispose(); return !e.gone; }); this.boss?.update(dt); this.tok = this.tok.filter(e => e.alive && ['hunt', 'wind', 'hit'].includes(e.st));
+    for (const e of this.list) { if (Math.abs(e.p.x - p.p.x) + Math.abs(e.p.z - p.p.z) < 260) e.update(dt); } this.list = this.list.filter(e => { if (e.gone) e.dispose(); return !e.gone; }); this.boss?.update(dt); this.tok = this.tok.filter(e => e.alive && ['hunt', 'wind', 'hit'].includes(e.st));
     for (const l of this.lasers) if (l.visible && (l.keep -= dt) < 0) l.visible = false;
     if (this.downed) { this.downed -= dt; if (this.downed <= 0) { this.downed = 0; this.hp = this.maxHp; this.onRespawn(); } return; }
     const near = this.targets().length > 0; p.guard = this.active && p.state === 'ground';
@@ -155,6 +234,8 @@ export class Combat {
     }
     if (!inp.attack) this.rose = false;
     if (inp.shootP && this.ammo > 0 && p.locked <= 0) { const e = this.pick(38, dir); if (e && !e.node) { this.ammo--; this.ammoT = 0; const h = this.sh = -(this.sh || 1); const c = e.chest; this.lines.fire(o => this.hero.hand(h, o), c, { life: 0.18 }); this.snd.play('line', 0.7); this.fx.burst(c, 8, 3, { c: 0xffe0a0, k: 2, life: 0.3, size: 0.08 }); e.wrap(34); if (p.state === 'ground') { p.yaw = Math.atan2(c.x - p.p.x, c.z - p.p.z); this.act = { pose: POSE.shoot(h), t: 0, dur: 0.16, free: true, k: 34 }; } } }
+    if (inp.linkP && p.locked <= 0) this.doLink();
+    if (this.link) { const L = this.link; L.t -= dt; if (!L.e.alive || L.t < 0 || L.e.p.distanceTo(p.p) > 38) this.unlink(); else { L.line.u.b.value.copy(L.e.chest); L.at = this.linkAim(); } }
     if (inp.gadgetP && this.net <= 0) { this.net = 12; this.fx.ring(V(p.p.x, p.p.y - 0.9, p.p.z), 11, 0xffd080, 0.55); this.snd.play('zip'); this.shake(0.5); for (const e of this.list) if (e.alive && e.p.distanceTo(p.p) < 11) { this.lines.fire(o => o.copy(p.p), e.chest, { life: 0.4 }); e.wrap(70); } }
     if (inp.healP && this.focus >= 34 && this.hp < this.maxHp) { this.focus -= 34; this.hp = Math.min(this.maxHp, this.hp + 38); this.snd.play('heal'); this.fx.burst(p.p, 22, 2.5, { c: 0x9ff0c0, k: 2, life: 0.8, size: 0.1, grav: -3 }); }
     if (inp.dodgeP && (p.state === 'ground' || this.act) && !(this.act?.dodge)) {
