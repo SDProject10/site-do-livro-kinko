@@ -1,17 +1,26 @@
 // Keyboard + mouse, gamepad, and touch, folded into one state object.
 export class Input {
   constructor(el, sens) {
-    this.s = { mx: 0, my: 0, yaw: 0 }; this.k = {}; this.pr = {}; this.dx = this.dy = 0; this.sens = sens; this.el = el; this.active = false; this.device = 'keys'; this.lockFail = false; this.touch = { mx: 0, my: 0 }; this.pad = {}; this.edge = 0;
+    this.s = { mx: 0, my: 0, yaw: 0 }; this.k = {}; this.pr = {}; this.dx = this.dy = 0; this.sens = sens; this.el = el; this.active = false; this.device = 'keys'; this.touch = { mx: 0, my: 0 }; this.pad = {}; this.edge = 0;
     const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'lt', ArrowLeft: 'lt', KeyD: 'rt', ArrowRight: 'rt', ShiftLeft: 'swing', ShiftRight: 'swing', Space: 'jump', KeyC: 'dive', KeyE: 'launch', KeyF: 'strike', KeyR: 'shoot', KeyQ: 'finish', KeyG: 'gadget', KeyT: 'link', KeyH: 'heal', KeyX: 'trick', KeyJ: 'attack', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Tab: 'map', Enter: 'ok' };
     addEventListener('keydown', e => { const a = map[e.code]; if (!a) return; if (this.active || a === 'pause' || a === 'map') { if (e.code !== 'Escape') e.preventDefault(); } this.device = 'keys'; if (!e.repeat) this.down(a); });
-    addEventListener('keyup', e => { const a = map[e.code]; if (a) this.up(a); }); addEventListener('blur', () => { this.k = {}; });
+    addEventListener('keyup', e => { const a = map[e.code]; if (a) this.up(a); }); addEventListener('blur', () => { this.k = {}; this.edge = 0; });
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('mousedown', e => { if (!this.active) return; this.lock(); this.device = 'keys'; this.down(e.button === 2 ? 'swing' : e.button === 1 ? 'strike' : 'attack'); if (e.button === 1) e.preventDefault(); });
     addEventListener('mouseup', e => this.up(e.button === 2 ? 'swing' : e.button === 1 ? 'strike' : 'attack'));
-    addEventListener('mousemove', e => { if (!this.active) return; const l = document.pointerLockElement; this.dx += e.movementX || 0; this.dy += e.movementY || 0; const u = e.clientX / innerWidth; this.edge = l ? 0 : u < 0.06 ? -1 : u > 0.94 ? 1 : 0; });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.active && this.wasLocked) { this.wasLocked = false; this.onUnlock?.(); } if (document.pointerLockElement) this.wasLocked = true; });
+    addEventListener('mousemove', e => { if (!this.active) return; const l = document.pointerLockElement, big = v => Math.max(-250, Math.min(250, v || 0)); this.dx += big(e.movementX); this.dy += big(e.movementY);
+      // without mouse capture, holding the cursor at a side turns the view; it must first have been away from the sides, so a click on a menu there does not count
+      const u = e.clientX / innerWidth, side = u < 0.05 ? (u - 0.05) / 0.05 : u > 0.95 ? (u - 0.95) / 0.05 : 0; if (!side) this.free = true; this.edge = l || !this.free ? 0 : side; });
+    document.documentElement.addEventListener('mouseleave', () => { this.edge = 0; });
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.active && this.wasLocked) { this.wasLocked = false; this.onUnlock?.(); } if (document.pointerLockElement) { this.wasLocked = true; this.edge = 0; } });
   }
-  lock() { if (document.pointerLockElement || this.lockFail || this.device === 'touch') return; try { const p = this.el.requestPointerLock(); p?.catch?.(() => { this.lockFail = true; }); } catch { this.lockFail = true; } }
+  // forget the mouse whenever play starts or stops
+  still() { this.dx = this.dy = this.edge = 0; this.free = false; }
+  // browsers refuse to capture the mouse again right after Escape, so a refusal is tried once more a moment later, and on every click
+  lock(again = true) {
+    if (document.pointerLockElement || this.device === 'touch') return; const no = () => { if (again) setTimeout(() => { if (this.active) this.lock(false); }, 1400); };
+    try { this.el.requestPointerLock()?.catch?.(no); } catch { no(); }
+  }
   unlock() { this.wasLocked = false; if (document.pointerLockElement) document.exitPointerLock(); }
   down(a) { if (!this.k[a]) this.pr[a] = true; this.k[a] = true; }
   up(a) { this.k[a] = false; }
