@@ -1,14 +1,14 @@
 // Fighting: the Magpies, their guns, and the Gantry. Hero moves are lunges with real travel and hit-stop.
 import * as THREE from '../vendor/three.module.min.js';
-import { Figure, bodyGeometry, GANG, POSE } from './rig.js';
+import { Figure, POSE } from './rig.js';
 import { std, merge, box, cyl } from './gfx.js';
 import { G, EXT } from './citydata.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), R = (a, b) => a + Math.random() * (b - a);
 const KIND = {
-  thug: { hp: 60, dmg: 11, speed: 4.6, scale: 1, geo: ['gang', { muscle: 1.08, wide: 1.08 }], pal: 0 },
-  striker: { hp: 45, dmg: 9, speed: 6.6, scale: 0.97, geo: ['gang', { muscle: 1.08, wide: 1.08 }], pal: 1 },
-  gunner: { hp: 45, dmg: 10, speed: 3.6, scale: 1, geo: ['gang', { muscle: 1.08, wide: 1.08 }], pal: 2, gun: true },
-  bruiser: { hp: 170, dmg: 22, speed: 3.3, scale: 1.24, geo: ['bruiser', { muscle: 1.32, wide: 1.4 }], pal: 3, heavy: true },
+  thug: { hp: 60, dmg: 11, speed: 4.6, scale: 1 },
+  striker: { hp: 45, dmg: 9, speed: 6.6, scale: 0.97 },
+  gunner: { hp: 45, dmg: 10, speed: 3.6, scale: 1, gun: true },
+  bruiser: { hp: 170, dmg: 22, speed: 3.3, scale: 1.24, heavy: true },
 };
 /* ---------- cable bindings: straps with steel studs ---------- */
 let _cm, _sm;
@@ -32,15 +32,15 @@ const HELD = ['reel', 'pinned', 'tied'];
 export class Enemy {
   constructor(g, kind, x, z, y) {
     this.g = g; this.kind = kind; this.k = KIND[kind]; this.hp = this.max = this.k.hp; this.p = V(x, y, z); this.v = V(); this.yaw = R(0, 6); this.st = 'idle'; this.t = 0; this.alive = true; this.bind = 0; this.cd = R(0.6, 2.2); this.home = V(x, y, z); this.slot = R(0, 6.28); this.tt = R(0, 9);
-    this.f = new Figure(g.scene, { geo: bodyGeometry(this.k.geo[0], this.k.geo[1], 0.02), palette: GANG[this.k.pal].c, kind: GANG[this.k.pal].kind, scale: this.k.scale });
-    if (this.k.gun) { const m = new THREE.Mesh(gunG(), gunM()); m.position.set(-0.1, 0, 0.03); m.castShadow = true; this.f.b.haR.add(m); }
-    if (kind === 'striker') { const m = new THREE.Mesh(cyl(0.02, 0.024, 0.75, 0, 0, 0, 8).rotateX(Math.PI / 2), gunM()); m.position.set(-0.08, 0, 0.3); m.castShadow = true; this.f.b.haR.add(m); }
+    this.f = new Figure(g.scene, { body: kind, scale: this.k.scale });
+    if (this.k.gun) { const m = new THREE.Mesh(gunG(), gunM()); this.f.gripR = 0.95; m.position.set(-0.08, -0.03, -0.01); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0))); m.castShadow = true; this.f.b.haR.add(m); }
+    if (kind === 'striker') { const m = new THREE.Mesh(cyl(0.02, 0.024, 0.75, 0, 0, 0, 8).rotateX(Math.PI / 2), gunM()); this.f.gripR = 0.98; m.position.set(-0.082, -0.03, 0.22); m.castShadow = true; this.f.b.haR.add(m); }
   }
   get pos() { return this.p; } get chest() { return V(this.p.x, this.p.y + 1.25 * this.k.scale, this.p.z); }
   get h() { return 0.95 * this.k.scale; }
   set(s) { this.st = s; this.t = 0; }
   hurt(d, from, { launch = 0, push = 5, heavy = false } = {}) {
-    if (!this.alive || this.st === 'reel') return; this.hp -= d; this.f.u.flash.value = 0.55; const a = Math.atan2(this.p.x - from.x, this.p.z - from.z), w = this.k.heavy && !heavy && this.hp > 0 ? 0.25 : 1;
+    if (!this.alive || this.st === 'reel') return; this.hp -= d; this.f.u.flash.value = 0.28; const a = Math.atan2(this.p.x - from.x, this.p.z - from.z), w = this.k.heavy && !heavy && this.hp > 0 ? 0.25 : 1;
     this.v.x = Math.sin(a) * push * w; this.v.z = Math.cos(a) * push * w; this.yaw = a + Math.PI;
     if (this.hp <= 0) { this.v.x *= 1.5; this.v.z *= 1.5; this.v.y = Math.max(5, launch * 0.8); this.set('fly'); this.out(); } else if (launch && !this.k.heavy) { this.v.y = launch; this.set('fly'); } else if (w === 1) this.set('stag'); else if (this.st !== 'wind') this.set('stag');
     this.g.release(this);
@@ -115,11 +115,20 @@ export class Enemy {
     if (this.st === 'fly' && this.v.y < -17) { // nobody falls to the street: a line always catches them
       const an = V(this.p.x, this.p.y + 9, this.p.z); g.lines.fire(o => o.copy(this.chest), an, { life: 3 }); this.f.u.wrap.value = 1; this.v.set(0, 0, 0); this.set('hang'); this.out(true); }
     if (this.st === 'hang') { P = POSE.wrapped; this.v.set(0, 0, 0); }
-    const r = this.f.root; r.position.set(this.p.x, this.p.y + 0.98 * this.k.scale - (this.st === 'down' || this.st === 'bound' ? Math.min(1, this.t * 5) * 0.8 * this.k.scale : 0), this.p.z); r.rotation.set(0, this.yaw, 0); const pv = this.f.pivot.rotation; pv.x += (spin - pv.x) * (Math.abs(spin) > 1.6 ? 1 : Math.min(1, dt * 12)); this.f.pose(P, dt, k); this.f.u.flash.value += this.st === 'wind' ? 0 : 0;
+    const r = this.f.root; r.position.set(this.p.x, this.p.y + 0.98 * this.k.scale - (this.st === 'down' || this.st === 'bound' ? Math.min(1, this.t * 5) * 0.8 * this.k.scale : 0), this.p.z); r.rotation.set(0, this.yaw, 0); const pv = this.f.pivot.rotation; pv.x += (spin - pv.x) * (Math.abs(spin) > 1.6 ? 1 : Math.min(1, dt * 12)); this.f.pose(P, dt, k);
+    if (P === POSE.aimGun) { // rifle on Kite, free hand under the barrel
+      const w = Math.min(1, this.t * 6), to = V(h.x, h.y + 0.35, h.z); r.updateMatrixWorld(true); this.f.aim('uaR', 'faR', to, w); this.f.b.uaR.updateWorldMatrix(false, true);
+      const hold = this.f.b.haR.localToWorld(V(-0.36, -0.03, 0.03)); this.f.aim('uaL', 'faL', hold, w);
+    }
   }
   muzzle() { return V(this.p.x + Math.sin(this.yaw) * 0.85, this.p.y + 1.4, this.p.z + Math.cos(this.yaw) * 0.85); }
 }
-let _g, _m; const gunG = () => (_g ||= merge([{ g: box(0.05, 0.09, 0.62, 0, 0.03, 0.2), c: 0x24272b }, { g: box(0.045, 0.16, 0.06, 0, -0.06, 0.02), c: 0x3a2d24 }, { g: box(0.045, 0.2, 0.07, 0, -0.07, 0.2), c: 0x1a1c1f }])), gunM = () => (_m ||= std({ color: 0x777777, vertexColors: false, roughness: 0.4, metalness: 0.6 }, {}));
+let _g, _m; const gunG = () => (_g ||= merge([
+  { g: box(0.046, 0.066, 0.26, 0, 0.055, 0.07), c: 0x4a4f52 }, { g: box(0.036, 0.03, 0.27, 0, 0.1, 0.075), c: 0x2b2f32 }, { g: box(0.05, 0.05, 0.2, 0, 0.06, 0.29), c: 0x33383b }, { g: box(0.056, 0.012, 0.18, 0, 0.06, 0.29), c: 0xb98a3a }, // receiver, rail, handguard
+  { g: cyl(0.013, 0.013, 0.2, 0, 0, 0, 12).rotateX(Math.PI / 2).translate(0, 0.066, 0.47), c: 0x15181a }, { g: cyl(0.021, 0.019, 0.07, 0, 0, 0, 12).rotateX(Math.PI / 2).translate(0, 0.066, 0.575), c: 0x1b1f21 }, // barrel and muzzle
+  { g: box(0.034, 0.12, 0.045, 0, -0.03, 0.0).rotateX(0.22), c: 0x1d1a18 }, { g: box(0.032, 0.15, 0.055, 0, -0.045, 0.15).rotateX(-0.12), c: 0x22272a }, { g: box(0.036, 0.018, 0.06, 0, -0.115, 0.168), c: 0xb98a3a }, // grip and magazine
+  { g: box(0.03, 0.03, 0.16, 0, 0.055, -0.13), c: 0x24282a }, { g: box(0.036, 0.1, 0.035, 0, 0.03, -0.215), c: 0x1d1a18 }, // stock
+  { g: new THREE.TorusGeometry(0.024, 0.004, 6, 14).rotateY(Math.PI / 2).translate(0, 0.012, 0.055), c: 0x15181a }, { g: cyl(0.017, 0.017, 0.09, 0, 0, 0, 12).rotateX(Math.PI / 2).translate(0, 0.135, 0.06), c: 0x15181a }, { g: box(0.03, 0.02, 0.05, 0, 0.115, 0.06), c: 0x2b2f32 }])), gunM = () => (_m ||= std({ color: 0xffffff, vertexColors: true, roughness: 0.4, metalness: 0.6 }, {}));
 
 /* ---------- the Gantry: a runaway dock machine ---------- */
 export class Gantry {

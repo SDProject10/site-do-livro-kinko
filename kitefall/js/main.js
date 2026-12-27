@@ -3,7 +3,7 @@ import { buildCity, EXT, G, roadX, roadZ } from './citydata.js';
 import { Player, angle, turn } from './player.js';
 import { U, Atmosphere, Post, TIMES } from './gfx.js';
 import { buildView } from './cityview.js';
-import { Kite, Lines, SUITS, bodyGeometry } from './rig.js';
+import { Kite, Lines, SUITS, loadBodies, LOD } from './rig.js';
 import { Life, FX } from './life.js';
 import { Combat } from './combat.js';
 import { Story, CHAPTERS } from './story.js';
@@ -12,10 +12,10 @@ import { Sound } from './audio.js';
 
 const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const QUALITY = {
-  low: { name: 'Low', note: 'Laptops and phones', scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, peds: 900, near: 260, range: 90, cars: 2, birds: 150, adapt: true },
-  medium: { name: 'Medium', note: 'Most computers', scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, peds: 4000, near: 900, range: 150, cars: 3.2, birds: 500, adapt: true },
-  high: { name: 'High', note: 'A real graphics card', scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, peds: 10000, near: 2200, range: 220, cars: 4, birds: 1200, adapt: true },
-  over: { name: 'Overdrive', note: 'Every core, no safety net', scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, peds: 40000, near: 9000, range: 420, cars: 5, birds: 5000, allCores: true, adapt: false },
+  low: { name: 'Low', note: 'Laptops and phones', scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, peds: 900, hero: 5, heroR: 16, near: 260, range: 90, cars: 2, birds: 150, adapt: true },
+  medium: { name: 'Medium', note: 'Most computers', scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, peds: 4000, hero: 12, heroR: 26, near: 900, range: 150, cars: 3.2, birds: 500, adapt: true },
+  high: { name: 'High', note: 'A real graphics card', scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, peds: 10000, hero: 24, heroR: 38, near: 2200, range: 220, cars: 4, birds: 1200, adapt: true },
+  over: { name: 'Overdrive', note: 'Every core, no safety net', scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, peds: 40000, hero: 60, heroR: 60, near: 9000, range: 420, cars: 5, birds: 5000, allCores: true, adapt: false },
 };
 const KEY = 'kitefall-save-1';
 const save = Object.assign({ xp: 0, ch: 0, kites: [], races: {}, suit: 'dawn', time: 'gold', q: null, music: 0.6, sfx: 0.8, sens: 1, invert: false, ease: 1, assist: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
@@ -39,17 +39,17 @@ async function start() {
   const canvas = $('#c'); let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch { $('#ltext').textContent = 'This game needs WebGL 2. Turn on hardware acceleration in your browser settings, then reload.'; return; }
   renderer.info.autoReset = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.setPixelRatio(1);
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.25, 4200); cam.shake = 0; const maxTex = renderer.capabilities.maxTextureSize;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.25, 4200); cam.shake = 0; LOD.cam = cam; const maxTex = renderer.capabilities.maxTextureSize;
   await load(22, 'Raising the skyline'); try { await Promise.race([document.fonts.load('800 80px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]); } catch { /* fallback face */ }
   const view = buildView(scene, city, q);
-  await load(48, 'Sculpting Kite'); const hero = new Kite(scene, save.suit);
-  await load(60, 'Rounding up the Magpies'); bodyGeometry('gang', { muscle: 1.08, wide: 1.08 }, 0.02); bodyGeometry('bruiser', { muscle: 1.32, wide: 1.4 }, 0.02);
+  await load(48, 'Suiting up Kite'); await loadBodies(); const hero = new Kite(scene, save.suit);
+  await load(60, 'Rounding up the Magpies');
   await load(72, 'Waiting for good light'); const atmo = new Atmosphere(renderer, scene), post = new Post(renderer), fx = new FX(scene, save.q === 'low' ? 1200 : 3000), lines = new Lines(scene), snd = new Sound(); snd.vol = { music: save.music, sfx: save.sfx };
   const pl = new Player(city), life = new Life(scene, city); input = new Input(canvas, save.sens); input.setupTouch($('#touch'));
   let dyn = 1, W = 0, H = 0; const mb = { on: true };
   const resize = () => { const w = innerWidth, h = innerHeight, s = Math.min(devicePixelRatio || 1, 2) * q.scale * dyn; W = Math.round(Math.min(maxTex, w * s)); H = Math.round(Math.min(maxTex, h * s)); renderer.setSize(W, H, false); post.size(W, H, { ...q, msaa: Math.min(q.msaa, renderer.capabilities.maxSamples) }); cam.aspect = w / h; cam.updateProjectionMatrix(); lines.mat.uniforms.res.value = H; fx.u.h.value = H * 0.9; };
   const setTime = k => { save.time = k; atmo.apply(k, view.casters, Math.min(q.far, maxTex)); persist(); };
-  const setQ = k => { save.q = k; q = QUALITY[k]; dyn = 1; U.uRooms.value = q.rooms; atmo.setShadow(Math.min(q.shadow, maxTex)); resize(); setTime(save.time); if (!params.noLife) life.start(q); persist(); };
+  const setQ = k => { save.q = k; q = QUALITY[k]; LOD.near = { low: 0, medium: 8, high: 14, over: 60 }[k]; dyn = 1; U.uRooms.value = q.rooms; atmo.setShadow(Math.min(q.shadow, maxTex)); resize(); setTime(save.time); if (!params.noLife) life.start(q); persist(); };
   addEventListener('resize', resize);
   await load(84, 'Opening the shops'); setQ(save.q);
 

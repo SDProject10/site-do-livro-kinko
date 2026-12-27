@@ -2,12 +2,13 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ } from './citydata.js';
 import { std, merge, box, cyl, U } from './gfx.js';
+import { walkers, LOD } from './rig.js';
 const C = new THREE.Color();
 const GL = 'attribute float glow;varying float vG;\n';
 
 export class Life {
   constructor(scene, city) { this.scene = scene; this.city = city; this.w = []; this.ms = {}; this.cores = 0; }
-  stop() { this.w.forEach(w => { w.k.terminate(); w.mesh.removeFromParent(); w.mesh.geometry.dispose(); }); this.w = []; }
+  stop() { this.w.forEach(w => { w.k.terminate(); w.near?.forEach(m => { m.removeFromParent(); m.dispose(); }); w.mesh.removeFromParent(); w.mesh.geometry.dispose(); }); this.w = []; }
   start(q) {
     this.stop(); this.q = q;
     const cores = Math.max(1, (navigator.hardwareConcurrency || 4) - 1), nP = q.allCores ? Math.max(2, cores - 2) : Math.min(3, Math.max(1, cores - 2));
@@ -25,7 +26,7 @@ export class Life {
     this.scene.add(mesh); let k;
     try { k = new Worker(new URL('./crowd.worker.js', import.meta.url)); } catch { return; }
     const w = { kind, mesh, k, busy: false, dt: 0, cur: null }; k.onmessage = e => { w.busy = false; this.ms[kind + id] = e.data.ms; w.cur = e.data.out; w.age = 0; this.write(w); };
-    k.onerror = () => { w.busy = true; }; k.postMessage({ init: kind, data, n, id }); this.w.push(w);
+    k.onerror = () => { w.busy = true; }; k.postMessage({ init: kind, data, n, id }); this.w.push(w); if (kind === 'peds') { w.near = [0, 1, 2].map(i => { const m = walkers('cit' + i, this.q.hero); this.scene.add(m); return m; }); }
   }
   pedMesh(n) {
     // part ids: 0 torso, 1/2 legs, 3/4 arms, 5 head, 6 hair
@@ -67,6 +68,14 @@ export class Life {
   }
   write(w) {
     const o = w.cur, m = w.mesh, M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, n = Math.min(o.length / 6, m.instanceMatrix.count);
+    if (w.near) { // people close to the camera get a sculpted body, everyone else the light one
+      const c = LOD.cam.position, R = this.q.heroR ** 2, cnt = [0, 0, 0], cap = this.q.hero; let j = 0;
+      for (let i = 0; i < n; i++) {
+        const a = i * 6, x = o[a] - c.x, z = o[a + 1] - c.z, v = o[a + 5] % 3; let t = m, q = 0; if (x * x + z * z + c.y * c.y < R && cnt[v] < cap) { t = w.near[v]; q = cnt[v]++; } else q = j++;
+        const T = t.instanceMatrix.array, Q = t.geometry.attributes.iP.array, k = q * 16, dx = o[a + 2], dz = o[a + 3]; T[k] = dz; T[k + 1] = 0; T[k + 2] = -dx; T[k + 4] = T[k + 6] = 0; T[k + 5] = 1; T[k + 8] = dx; T[k + 9] = 0; T[k + 10] = dz; T[k + 12] = o[a]; T[k + 13] = G.curb; T[k + 14] = o[a + 1]; T[k + 15] = 1; Q[q * 2] = o[a + 4]; Q[q * 2 + 1] = o[a + 5];
+      }
+      m.count = j; w.near.forEach((t, v) => { t.count = cnt[v]; t.visible = cnt[v] > 0; t.instanceMatrix.needsUpdate = true; t.geometry.attributes.iP.needsUpdate = true; }); m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iP.needsUpdate = true; return;
+    }
     for (let i = 0; i < n; i++) {
       const a = i * 6, k = i * 16;
       if (w.kind === 'birds') { const vx = o[a + 3], vy = o[a + 4], vz = o[a + 5], s = Math.hypot(vx, vy, vz) || 1, hx = Math.hypot(vx, vz) || 1, fx = vx / s, fy = vy / s, fz = vz / s, rx = vz / hx, rz = -vx / hx; M[k] = rx; M[k + 1] = 0; M[k + 2] = rz; M[k + 4] = fy * rz - 0; M[k + 5] = fz * rx - fx * rz; M[k + 6] = -fy * rx; M[k + 8] = fx; M[k + 9] = fy; M[k + 10] = fz; M[k + 12] = o[a]; M[k + 13] = o[a + 1]; M[k + 14] = o[a + 2]; M[k + 15] = 1; P[i * 2 + 1] = i % 97; }

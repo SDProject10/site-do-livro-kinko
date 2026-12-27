@@ -8,7 +8,8 @@ Run it from a web server (modules and workers do not load from `file://`):
 
 - `js/player.js` movement; `TUNE` at the top holds the swing feel
 - `js/citydata.js` city layout and collision, `js/cityview.js` how it is drawn
-- `js/rig.js` characters and poses, `js/combat.js` fights and the boss
+- `tools/sculpt.mjs` sculpts every character; run `node tools/sculpt.mjs` after a change to rebuild `js/bodies.js`
+- `js/bones.js` skeleton, `js/rig.js` materials, suits and poses, `js/combat.js` fights and the boss
 - `js/story.js` chapters, races, crimes, kites; `js/audio.js` score and effects
 - `js/crowd.worker.js` citizens, traffic and birds on spare CPU cores
 
