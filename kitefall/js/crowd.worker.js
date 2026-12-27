@@ -32,9 +32,11 @@ function stepPeds(dt, px, py, pz, r) {
   });
   return out;
 }
+// ty: 0 sedan, 1 suv, 2 coupe, 3 van, 4 truck, 5 bus; livery 1 taxi, 2 police
+function kindOf(q) { const a = h(q + 0.2), b = h(q + 0.35); const ty = a < 0.05 ? 5 : a < 0.12 ? 4 : a < 0.24 ? 3 : a < 0.62 ? 0 : a < 0.86 ? 1 : 2; return { ty, liv: ty === 0 ? (b < 0.42 ? 1 : b < 0.52 ? 2 : 0) : 0, len: [4.7, 4.7, 4.5, 5.3, 7.2, 11.8][ty] }; }
 function initCars(per) {
   cars = []; let q = 0;
-  for (const L of D.lanes) { const n = Math.floor((L.len / 60) * per * (0.6 + h(q + 1) * 0.7)), l = { ...L, c: [] }; for (let i = 0; i < n; i++) { const v = 10 + h(++q) * 6; l.c.push({ s: ((i + h(q + 0.5) * 0.5) / n) * L.len, v, top: v, id: q, len: h(q + 0.2) < 0.12 ? 7.5 : 4.6 }); } l.c.sort((a, b) => a.s - b.s); cars.push(l); }
+  for (const L of D.lanes) { const n = Math.floor((L.len / 60) * per * (0.6 + h(q + 1) * 0.7)), l = { ...L, c: [] }; for (let i = 0; i < n; i++) { const v = 10 + h(++q) * 6; l.c.push({ s: ((i + h(q + 0.5) * 0.5) / n) * L.len, v, top: v, id: q, ...kindOf(q, L.at) }); } l.c.sort((a, b) => a.s - b.s); cars.push(l); }
 }
 function stepCars(dt, t) {
   const ph = t % 26, goX = ph < 11, goZ = ph > 13 && ph < 24; let n = 0; for (const l of cars) n += l.c.length; const out = new Float32Array(n * 6); let k = 0;
@@ -45,7 +47,7 @@ function stepCars(dt, t) {
       if (!green) { const st = l.stops; for (const q of st) { const g = q - a.s - a.len / 2; if (g > -0.5 && g < 60) { gap = Math.min(gap, Math.max(0.1, g + 1.5)); break; } } }
       const want = 2.2 + a.v * 1.1, acc = 2.6 * (1 - (a.v / a.top) ** 4 - (want / Math.max(gap, 0.3)) ** 2); a.v = Math.max(0, a.v + Math.max(-11, acc) * dt);
     }
-    for (const a of c) { a.s = (a.s + a.v * dt) % l.len; const u = l.dir > 0 ? a.s : l.len - a.s, e = Math.min(1, Math.min(a.s, l.len - a.s) / 12); out[k++] = l.axis ? l.at : l.from + u; out[k++] = l.axis ? l.from + u : l.at; out[k++] = l.axis ? 0 : l.dir; out[k++] = l.axis ? l.dir : 0; out[k++] = e * (a.len > 6 ? 2 : 1); out[k++] = a.id; }
+    for (const a of c) { a.s = (a.s + a.v * dt) % l.len; const u = l.dir > 0 ? a.s : l.len - a.s, e = Math.min(1, Math.min(a.s, l.len - a.s) / 12); out[k++] = l.axis ? l.at : l.from + u; out[k++] = l.axis ? l.from + u : l.at; out[k++] = l.axis ? 0 : l.dir; out[k++] = l.axis ? l.dir : 0; out[k++] = a.ty + a.liv * 10 + Math.min(0.999, Math.max(0.01, e)); out[k++] = a.id % 9973; }
     c.sort((a, b) => a.s - b.s);
   }
   return out;

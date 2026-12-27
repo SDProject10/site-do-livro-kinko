@@ -1,7 +1,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { buildCity, EXT, G, roadX, roadZ } from './citydata.js';
 import { Player, angle, turn } from './player.js';
-import { U, Atmosphere, Post, TIMES } from './gfx.js';
+import { U, Atmosphere, Post, TIMES, setRT } from './gfx.js';
+import { loadModels } from './models.js';
+import { Dress } from './dress.js';
+import { packCity, kiteCapsules, RU } from './rt.js';
 import { buildView } from './cityview.js';
 import { Kite, Lines, SUITS, loadBodies, LOD } from './rig.js';
 import { Life, FX } from './life.js';
@@ -12,16 +15,16 @@ import { Sound } from './audio.js';
 
 const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const QUALITY = {
-  low: { name: 'Low', note: 'Laptops and phones', scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, peds: 900, hero: 5, heroR: 16, near: 260, range: 90, cars: 2, birds: 150, adapt: true },
-  medium: { name: 'Medium', note: 'Most computers', scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, peds: 4000, hero: 12, heroR: 26, near: 900, range: 150, cars: 3.2, birds: 500, adapt: true },
-  high: { name: 'High', note: 'A real graphics card', scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, peds: 10000, hero: 24, heroR: 38, near: 2200, range: 220, cars: 4, birds: 1200, adapt: true },
-  over: { name: 'Overdrive', note: 'Every core, no safety net', scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, peds: 40000, hero: 60, heroR: 60, near: 9000, range: 420, cars: 5, birds: 5000, allCores: true, adapt: false },
+  low: { name: 'Low', note: 'Laptops and phones', rt: 0, dress: [9, 42], car: [0, 22, 0], scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, peds: 900, hero: 5, heroR: 16, near: 260, range: 90, cars: 2, birds: 150, adapt: true },
+  medium: { name: 'Medium', note: 'Most computers', rt: 0, dress: [16, 85], car: [11, 40, 2], scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, peds: 4000, hero: 12, heroR: 26, near: 900, range: 150, cars: 3.2, birds: 500, adapt: true },
+  high: { name: 'High', note: 'A real graphics card', rt: 1, dress: [26, 150], car: [18, 70, 5], scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, peds: 10000, hero: 24, heroR: 38, near: 2200, range: 220, cars: 4, birds: 1200, adapt: true },
+  over: { name: 'Overdrive', note: 'Every core, no safety net', rt: 2, dress: [48, 260], car: [40, 150, 24], scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, peds: 40000, hero: 60, heroR: 60, near: 9000, range: 420, cars: 5, birds: 5000, allCores: true, adapt: false },
 };
 const KEY = 'kitefall-save-1';
-const save = Object.assign({ xp: 0, ch: 0, kites: [], races: {}, suit: 'dawn', time: 'gold', q: null, music: 0.6, sfx: 0.8, sens: 1, invert: false, ease: 1, assist: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const save = Object.assign({ xp: 0, ch: 0, kites: [], races: {}, suit: 'dawn', time: 'gold', q: null, rt: null, music: 0.6, sfx: 0.8, sens: 1, invert: false, ease: 1, assist: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 const phone = matchMedia('(pointer:coarse)').matches; if (!save.q) save.q = phone ? 'low' : (navigator.hardwareConcurrency || 4) >= 8 ? 'high' : 'medium';
-const params = window.KITEFALL || {}; if (params.q) save.q = params.q; if (params.time) save.time = params.time;
+const params = window.KITEFALL || {}; if (params.q) save.q = params.q; if (params.time) save.time = params.time; if (params.rt != null) save.rt = params.rt;
 const tick = () => new Promise(r => setTimeout(r, 16)), load = async (p, t) => { $('#bar').style.width = p + '%'; $('#ltext').textContent = t; await tick(); };
 
 /* ---------- interface ---------- */
@@ -41,15 +44,16 @@ async function start() {
   renderer.info.autoReset = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.setPixelRatio(1);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.25, 4200); cam.shake = 0; LOD.cam = cam; const maxTex = renderer.capabilities.maxTextureSize;
   await load(22, 'Raising the skyline'); try { await Promise.race([document.fonts.load('800 80px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]); } catch { /* fallback face */ }
-  const view = buildView(scene, city, q);
+  await loadModels(); const view = buildView(scene, city, q), dress = new Dress(scene, city); packCity(city);
   await load(48, 'Suiting up Kite'); await loadBodies(); const hero = new Kite(scene, save.suit);
   await load(60, 'Rounding up the Magpies');
   await load(72, 'Waiting for good light'); const atmo = new Atmosphere(renderer, scene), post = new Post(renderer), fx = new FX(scene, save.q === 'low' ? 1200 : 3000), lines = new Lines(scene), snd = new Sound(); snd.vol = { music: save.music, sfx: save.sfx };
   const pl = new Player(city), life = new Life(scene, city); input = new Input(canvas, save.sens); input.setupTouch($('#touch'));
   let dyn = 1, W = 0, H = 0; const mb = { on: true };
-  const resize = () => { const w = innerWidth, h = innerHeight, s = Math.min(devicePixelRatio || 1, 2) * q.scale * dyn; W = Math.round(Math.min(maxTex, w * s)); H = Math.round(Math.min(maxTex, h * s)); renderer.setSize(W, H, false); post.size(W, H, { ...q, msaa: Math.min(q.msaa, renderer.capabilities.maxSamples) }); cam.aspect = w / h; cam.updateProjectionMatrix(); lines.mat.uniforms.res.value = H; fx.u.h.value = H * 0.9; };
+  const rtOn = () => save.rt ?? q.rt, setR = k => { save.rt = k; setRT(k); resize(); persist(); };
+  const resize = () => { const w = innerWidth, h = innerHeight, s = Math.min(devicePixelRatio || 1, 2) * q.scale * dyn; W = Math.round(Math.min(maxTex, w * s)); H = Math.round(Math.min(maxTex, h * s)); renderer.setSize(W, H, false); post.size(W, H, { ...q, rt: rtOn(), msaa: Math.min(q.msaa, renderer.capabilities.maxSamples) }); cam.aspect = w / h; cam.updateProjectionMatrix(); lines.mat.uniforms.res.value = H; fx.u.h.value = H * 0.9; };
   const setTime = k => { save.time = k; atmo.apply(k, view.casters, Math.min(q.far, maxTex)); persist(); };
-  const setQ = k => { save.q = k; q = QUALITY[k]; LOD.near = { low: 0, medium: 8, high: 14, over: 60 }[k]; dyn = 1; U.uRooms.value = q.rooms; atmo.setShadow(Math.min(q.shadow, maxTex)); resize(); setTime(save.time); if (!params.noLife) life.start(q); persist(); };
+  const setQ = k => { save.q = k; q = QUALITY[k]; LOD.near = { low: 0, medium: 8, high: 14, over: 60 }[k]; dyn = 1; setRT(rtOn()); U.uRooms.value = q.rooms; atmo.setShadow(Math.min(q.shadow, maxTex)); resize(); setTime(save.time); if (!params.noLife) life.start(q); persist(); };
   addEventListener('resize', resize);
   await load(84, 'Opening the shops'); setQ(save.q);
 
@@ -99,7 +103,7 @@ async function start() {
       else if (e.type === 'launch') { snd.play(e.perfect ? 'zip' : 'jump'); pl.lofted = true; if (e.perfect) { style += 20; snd.play('perfect'); if (mode === 'play') pop('Clean launch', 20); fx.dust(V(p.x, p.y - 0.95, p.z), 14, 6); pl.flipD = pl.flip = 0.7; pl.flipS = 1; } }
       else if (e.type === 'jump' || e.type === 'walljump' || e.type === 'vault') { snd.play('jump'); pl.lofted = e.type === 'jump' && pl.hs > 9; if (e.type === 'walljump') { pl.flipD = pl.flip = 0.55; pl.flipS = -1; } }
       else if (e.type === 'land' && e.f > 4) { snd.play('land', Math.min(1, e.f / 30)); if (e.f > 15) { fx.dust(V(p.x, p.y - 0.95, p.z), 16, 5); cam.shake = Math.max(cam.shake, Math.min(0.9, e.f / 55)); } }
-      else if (e.type === 'roll' && e.roll) pl.rollT = 0.42; else if (e.type === 'perch') { snd.play('land', 0.4); fx.dust(V(p.x, p.y - 0.95, p.z), 5, 2); } else if (e.type === 'wall') snd.play('step', 3); else if (e.type === 'trickEnd' && mode === 'play') { style += e.score; pop('Air trick', e.score); story.save.xp += Math.round(e.score / 8); combat.focus = Math.min(100, combat.focus + e.score / 14); } else if (e.type === 'splash') { snd.play('splash'); ui.toast('The ferry fished you out'); }
+      else if (e.type === 'roll' && e.roll) pl.rollT = 0.85; else if (e.type === 'perch') { snd.play('land', 0.4); fx.dust(V(p.x, p.y - 0.95, p.z), 5, 2); } else if (e.type === 'wall') snd.play('step', 3); else if (e.type === 'trickEnd' && mode === 'play') { style += e.score; pop('Air trick', e.score); story.save.xp += Math.round(e.score / 8); combat.focus = Math.min(100, combat.focus + e.score / 14); } else if (e.type === 'splash') { snd.play('splash'); ui.toast('The ferry fished you out'); }
     }
     pl.events.length = 0;
   }
@@ -118,7 +122,7 @@ async function start() {
     const wn = combat.warnT > 0 && show; $('#warn').hidden = !wn; if (wn) { pv.set(pl.p.x, pl.p.y + 0.95, pl.p.z).project(cam); $('#warn').style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px)`; }
     if ((hudT -= dt) > 0) return; hudT = 0.05; $('#hp i').style.width = (combat.hp / combat.maxHp) * 100 + '%'; $('#hp').classList.toggle('low', combat.hp < 35); $('#fo i').style.width = combat.focus + '%'; $('#fo').classList.toggle('full', combat.focus >= 100); $('#ammo').textContent = '\u25C6'.repeat(combat.ammo) + '\u25C7'.repeat(8 - combat.ammo); $('#ammo').setAttribute('aria-label', combat.ammo + ' cable shots'); $('#net').textContent = combat.net > 0 ? `Net ${Math.ceil(combat.net)} s` : 'Net ready'; $('#combo').hidden = combat.combo < 2; $('#combo b').textContent = combat.combo;
     $('#spd').textContent = Math.round(pl.speed * 3.6) + ' km/h'; $('#lvl').textContent = `Level ${story.level()}`; const pr = $('#prompt'); const n = story.near; pr.hidden = !n || combat.active; if (n) pr.textContent = `${n.t} (${LABEL[input.device].ok})`; $('#fin').hidden = !(combat.focus >= 100 && combat.active);
-    drawMap(mx, mm.width, mm.height, pl.p.x, pl.p.z, 0.62, C.yaw + 0); if (perfOn) { const ms = life.ms, sum = Object.values(ms).reduce((a, b) => a + b, 0); $('#perf').textContent = `${fps.toFixed(0)} fps  ${W}x${H}  ${life.cores} threads of ${navigator.hardwareConcurrency || '?'}\n${(post.tris / 1e6).toFixed(2)}M triangles  ${post.calls} draws\n${q2n(q.peds)} citizens  ${q2n(q.birds)} birds  workers ${sum.toFixed(1)} ms`; }
+    drawMap(mx, mm.width, mm.height, pl.p.x, pl.p.z, 0.62, C.yaw + 0); if (perfOn) { const ms = life.ms, sum = Object.values(ms).reduce((a, b) => a + b, 0); $('#perf').textContent = `${fps.toFixed(0)} fps  ${W}x${H}  ${life.cores} threads of ${navigator.hardwareConcurrency || '?'}\n${(post.tris / 1e6).toFixed(2)}M triangles  ${post.calls} draws\n${q2n(q.peds)} citizens  ${q2n(q.birds)} birds  ${q2n(dress.n)} wall pieces  workers ${sum.toFixed(1)} ms`; }
   }
   const q2n = n => n.toLocaleString('en'); let perfOn = false, fps = 60, acc = 0, cnt = 0;
 
@@ -128,7 +132,7 @@ async function start() {
   const bigMap = () => { const c = $('#big'), r = c.getBoundingClientRect(); c.width = r.width * 2; c.height = r.height * 2; const z = Math.min(c.width / (EXT.x * 2 + 60), c.height / (EXT.z * 2 + 60)); drawMap(c.getContext('2d'), c.width, c.height, 0, 0, z, Math.PI); $('#mapinfo').textContent = `${save.kites.length} of ${story.kites.length} lost kites found. ${Object.keys(save.races).length} of 4 line races run.`; };
   const seg = (id, o, cur, f) => { const e = $(id); e.innerHTML = ''; for (const [k, n, t] of o) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (t) { const s = document.createElement('small'); s.textContent = t; b.append(s); } b.setAttribute('aria-pressed', k === cur); b.onclick = () => { snd.play('ui'); f(k); refresh(); }; e.append(b); } };
   function refresh() {
-    for (const p of ['#m', '#p']) { seg(p + '-q', Object.entries(QUALITY).map(([k, v]) => [k, v.name, v.note]), save.q, setQ); seg(p + '-t', Object.entries(TIMES).map(([k, v]) => [k, v.name]), save.time, setTime); }
+    for (const p of ['#m', '#p']) { seg(p + '-q', Object.entries(QUALITY).map(([k, v]) => [k, v.name, v.note]), save.q, setQ); seg(p + '-r', [[0, 'Off', 'Fastest'], [1, 'On', 'Reflections and bounced light'], [2, 'Max', 'Double reflections, three times the rays']], rtOn(), setR); seg(p + '-t', Object.entries(TIMES).map(([k, v]) => [k, v.name]), save.time, setTime); }
     const lv = story.level(), need = { dawn: 1, harbour: 3, ember: 5, frost: 7 }; seg('#p-s', Object.entries(SUITS).map(([k, v]) => [k, v.name, lv >= need[k] ? '' : `Level ${need[k]}`]), save.suit, k => { if (lv < need[k]) return; save.suit = k; hero.setSuit(k); persist(); }); seg('#p-c', CHAPTERS.map((c, i) => [i, c.name, i <= save.ch ? '' : 'Locked']), -1, i => { if (i > save.ch) return; open('play'); story.chapter(i); }); $('#play').textContent = save.xp ? 'Continue' : 'Play'; $('#stats').textContent = `Level ${lv}, ${save.xp} xp, best combo ${combat.best}`;
   }
   const begin = () => { snd.start(); lines.l.forEach(l => { l.on = l.hold = false; l.free = null; l.m.visible = false; }); rope = null; style = 0; combat.act = null; home(); open('play'); if (!save.xp) story.chapter(0); else ui.say('Good to see you up there. Follow the amber light when you want work.', 'Odile'); };
@@ -152,7 +156,7 @@ async function start() {
   function draw(dt, rdt) {
     camera(dt, rdt); if (mode === 'menu') menuCam(rdt); const A = combat.act; let ao = null; if (A) { ao = { pose: A.pose, k: A.k, spin: A.spin, axis: A.axis }; } else if (combat.downed) ao = { pose: { ...{} }, k: 6 }; hero.update(dt, pl, T, ao); hero.cloth(Math.max(dt, 1e-3), pl.v, T); lines.update(dt); fx.update(dt);
     if (pl.speed > 34 && Math.random() < 0.7) { const a = Math.random() * 6.28, r = 2 + Math.random() * 3.4, d = pl.v.clone().normalize(), u = V(-d.z, 0, d.x).normalize(), w = u.clone().cross(d), q = pl.p.clone().addScaledVector(d, 16).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); fx.add(q.x, q.y, q.z, 0, 0, 0, { c: 0xfff0d8, k: 0.5, life: 0.4, size: 0.035 }); }
-    if (!params.noLife && mode !== 'pause') life.update(dt, T, pl.p); U.uHero.value.copy(pl.p); atmo.follow(pl.p); U.uInvView.value.copy(cam.matrixWorld);
+    if (!params.noLife && mode !== 'pause') life.update(dt, T, pl.p); dress.update(cam, q); U.uEye.value.copy(cam.position); if (rtOn()) { kiteCapsules(hero.b); RU.uSuit.value.set(SUITS[save.suit].c[0]); RU.uSuit2.value.set(SUITS[save.suit].c[1]); } U.uHero.value.copy(pl.p); atmo.follow(pl.p); U.uInvView.value.copy(cam.matrixWorld);
     const o = post.mOut.uniforms; o.time.value = real % 60; o.hurt.value += ((combat.hurtT * 0.7 + (combat.hp < 30 ? 0.22 + 0.1 * Math.sin(real * 6) : 0)) - o.hurt.value) * 0.3; o.focus.value += ((combat.slow > 0 ? 0.8 : 0) - o.focus.value) * 0.15; o.sp.value += (clamp((pl.speed - 26) / 40, 0, 1) - o.sp.value) * 0.1; pv.copy(pl.p).project(cam); o.hero.value.set(pv.x * 0.5 + 0.5, pv.y * 0.5 + 0.5); post.render(scene, cam, U.uSunDir.value, rdt); hud(rdt);
     snd.frame(mode === 'play' ? pl.speed : pl.speed * 0.4, pl.p.y, combat.active ? 2 : pl.speed > 17 ? 1 : 0);
     if (banT > 0 && (banT -= rdt) <= 0) $('#ban').classList.remove('on'); if (toastT > 0 && (toastT -= rdt) <= 0) $('#toast').classList.remove('on'); if (sayT > 0) { if ((sayT -= rdt) <= 0) $('#say').hidden = true; } else if (sayQ.length && mode === 'play') { const [t, w] = sayQ.shift(); $('#say b').textContent = w; $('#say span').textContent = t; $('#say').hidden = false; sayT = 2.2 + t.length * 0.055; snd.play('radio'); }
@@ -165,7 +169,7 @@ async function start() {
   await load(96, 'Winding the cables'); sim(1 / 60); draw(1 / 60, 1 / 60); await load(100, 'Ready'); $('#load').hidden = true; open('menu');
   if (hd?.p && Date.now() - hd.at < 60000) { begin(); story.abort(); pl.spawn(hd.p[0], hd.p[1], hd.p[2], hd.yaw); C.yaw = hd.yaw; open('pause'); }
   hot?.snapshot?.(() => (mode === 'play' || mode === 'pause' ? { p: [pl.p.x, city.topAt(pl.p.x, pl.p.z), pl.p.z], yaw: C.yaw, at: Date.now() } : {}));
-  window.__kf = { pl, hero, combat, story, city, cam, C, scene, renderer, post, life, atmo, input, save, open, begin, setTime, setQ, pilot, sim, draw, U, get mode() { return mode; }, get fps() { return fps; }, step(n = 1, dt = 1 / 60, show = true) { for (let i = 0; i < n; i++) { real += dt; const d = sim(dt); if (show && i === n - 1) draw(d, dt); else { camera(d, dt); hero.update(d, pl, T, combat.act ? { pose: combat.act.pose, k: combat.act.k, spin: combat.act.spin, axis: combat.act.axis } : null); hero.cloth(d || 1e-3, pl.v, T); lines.update(d); fx.update(d); } } } };
+  window.__kf = { dress, setR, pl, hero, combat, story, city, cam, C, scene, renderer, post, life, atmo, input, save, open, begin, setTime, setQ, pilot, sim, draw, U, get mode() { return mode; }, get fps() { return fps; }, step(n = 1, dt = 1 / 60, show = true) { for (let i = 0; i < n; i++) { real += dt; const d = sim(dt); if (show && i === n - 1) draw(d, dt); else { camera(d, dt); hero.update(d, pl, T, combat.act ? { pose: combat.act.pose, k: combat.act.k, spin: combat.act.spin, axis: combat.act.axis } : null); hero.cloth(d || 1e-3, pl.v, T); lines.update(d); fx.update(d); } } } };
   if (!params.manual) requestAnimationFrame(t => { last = t; frame(t); });
 }
 start().catch(e => { console.error(e); $('#ltext').textContent = 'Something failed while loading: ' + e.message; });

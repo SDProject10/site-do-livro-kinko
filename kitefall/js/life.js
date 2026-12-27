@@ -3,12 +3,15 @@ import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ } from './citydata.js';
 import { std, merge, box, cyl, U } from './gfx.js';
 import { walkers, LOD } from './rig.js';
+import { CARS, AXLES } from './models.js';
+import { RU, MAXCARS, CARPAINT } from './rt.js';
+const TYPES = ['sedan', 'suv', 'coupe', 'van', 'truck', 'bus'];
 const C = new THREE.Color();
 const GL = 'attribute float glow;varying float vG;\n';
 
 export class Life {
   constructor(scene, city) { this.scene = scene; this.city = city; this.w = []; this.ms = {}; this.cores = 0; }
-  stop() { this.w.forEach(w => { w.k.terminate(); w.near?.forEach(m => { m.removeFromParent(); m.dispose(); }); w.mesh.removeFromParent(); w.mesh.geometry.dispose(); }); this.w = []; }
+  stop() { this.w.forEach(w => { w.k.terminate(); w.near?.forEach(m => { m.removeFromParent(); m.dispose(); }); w.mesh.removeFromParent(); if (w.mesh.sets) w.mesh.children.forEach(m => m.dispose()); else w.mesh.geometry.dispose(); }); this.w = []; }
   start(q) {
     this.stop(); this.q = q;
     const cores = Math.max(1, (navigator.hardwareConcurrency || 4) - 1), nP = q.allCores ? Math.max(2, cores - 2) : Math.min(3, Math.max(1, cores - 2));
@@ -44,22 +47,57 @@ export class Life {
         diffuseColor.rgb=vG<.5?sh:vG<2.5?pa:vG<4.5?sh*.92:vG<5.5?sk:hr;}` }), n);
     m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; return m;
   }
+  // Six vehicles, each at three levels of detail; the closest ones have clear glass with seats and a driver behind it.
   carMesh(n) {
-    const prof = pts => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return s; };
-    const ex = (pts, w, b = 0.06) => new THREE.ExtrudeGeometry(prof(pts), { depth: w - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 2 }).translate(0, 0, -w / 2 + b).rotateY(-Math.PI / 2);
-    const parts = [
-      { g: ex([[-2.2, 0.42], [2.2, 0.42], [2.27, 0.66], [2.05, 0.86], [1.05, 0.98], [-1.75, 1.0], [-2.25, 0.88]], 1.84), e: 0 },
-      { g: ex([[-1.62, 0.98], [0.98, 0.96], [0.32, 1.44], [-1.05, 1.47]], 1.56), e: 2 }, { g: ex([[-1.12, 1.44], [0.3, 1.42], [0.2, 1.49], [-1.0, 1.52]], 1.5, 0.03), e: 0 },
-      { g: box(1.9, 0.14, 4.2, 0, 0.36, 0), e: 3 }];
-    for (const x of [-0.82, 0.82]) for (const z of [-1.38, 1.4]) { parts.push({ g: cyl(0.34, 0.34, 0.24, 0, 0, 0, 14).rotateZ(Math.PI / 2).translate(x, 0.34, z), e: 3 }); parts.push({ g: cyl(0.2, 0.2, 0.26, 0, 0, 0, 10).rotateZ(Math.PI / 2).translate(x, 0.34, z), e: 4 }); }
-    for (const x of [-0.66, 0.66]) { parts.push({ g: box(0.4, 0.14, 0.08, x, 0.72, 2.24), e: 5 }); parts.push({ g: box(0.42, 0.12, 0.08, x, 0.78, -2.26), e: 6 }); } parts.push({ g: box(0.5, 0.16, 0.2, 0, 1.6, -0.3), e: 7 });
-    const g = merge(parts); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage));
-    const m = new THREE.InstancedMesh(g, std({ color: 0xffffff, roughness: 0.3, metalness: 0.2 }, {
-      vsHead: GL + 'attribute vec2 iP;flat varying float vI;\n', vs: 'vG=glow;vI=iP.y;if(glow>6.5&&fract(iP.y*.31)>.3)transformed*=0.;', fsHead: 'varying float vG;flat varying float vI;vec3 cE;float cR;',
-      color: `{float a=h11(vI);bool taxi=fract(vI*.31)<=.3;vec3 p=a<.2?vec3(.55,.56,.55):a<.38?vec3(.06,.065,.07):a<.55?vec3(.75,.73,.68):a<.7?vec3(.32,.06,.045):a<.85?vec3(.06,.13,.22):vec3(.12,.2,.16);if(taxi)p=vec3(.12,.42,.4);cE=vec3(0);cR=.28;
-        vec3 c=p;if(vG>1.5&&vG<2.5){c=vec3(.02,.025,.03);cR=.05;}else if(vG<3.5&&vG>2.5){c=vec3(.03);cR=.9;}else if(vG>3.5&&vG<4.5){c=vec3(.5);}else if(vG>4.5&&vG<5.5){c=vec3(.9);cE=vec3(1.,.9,.7)*(.4+9.*uNight);}else if(vG>5.5&&vG<6.5){c=vec3(.4,.02,.01);cE=vec3(1.,.06,.02)*(.25+4.*uNight);}else if(vG>6.5){c=vec3(.95,.9,.7);cE=vec3(1.,.8,.45)*(.3+2.*uNight);}
-        diffuseColor.rgb=c;}`, rough: 'roughnessFactor=cR;', emissive: 'totalEmissiveRadiance+=cE;' }), n);
-    m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; return m;
+    const grp = new THREE.Group(); grp.sets = [];
+    const p = glass => ({
+      vsHead: 'attribute vec4 aI;attribute float aW;attribute vec4 iP;flat varying float vI;varying float vAo;varying vec3 vO;flat varying vec4 vP;uniform vec3 uAx[6];float cS,cC;vec3 cA;\n',
+      vsn: 'cA=uAx[int(iP.x)];cS=0.;cC=1.;if(aW>.5){vec2 cd=normalize(instanceMatrix[2].xz);float ph=dot(instanceMatrix[3].xz,cd)/cA.z;ph=mod(ph,6.283185);cS=sin(ph);cC=cos(ph);objectNormal.yz=vec2(objectNormal.y*cC-objectNormal.z*cS,objectNormal.y*cS+objectNormal.z*cC);}',
+      vs: 'vI=aI.x;vAo=aI.y/255.;vO=position;vP=iP;if(aW>.5){float cz=aW<1.5?cA.x:cA.y;vec2 q=transformed.yz-vec2(cA.z,cz);transformed.yz=vec2(q.x*cC-q.y*cS,q.x*cS+q.y*cC)+vec2(cA.z,cz);}if((aI.x==7.&&iP.z!=1.)||(aI.x==9.&&iP.z!=2.))transformed*=0.;',
+      fsHead: 'flat varying float vI;varying float vAo;varying vec3 vO;flat varying vec4 vP;vec3 cE;float cR,cM,cK;\n' + '#ifndef RTL\n' + CARPAINT + '#endif\n',
+      uniforms: { uAx: { value: TYPES.map(t => new THREE.Vector3(...AXLES[t])) } },
+      color: `{float I=vI;vec3 p=carPaint(vP.y,vP.z,vP.x),c=p;cE=vec3(0);cR=.2;cM=.25;cK=.0;bool side=abs(vO.x)>.8;
+        if(I<.5){cK=.85;if(vP.z==1.&&side&&vO.y>.56&&vO.y<.7){vec2 q=floor(vec2(vO.z,vO.y)/.07);c=mod(q.x+q.y,2.)<.5?vec3(.85,.8,.62):vec3(.03);}
+          if(vP.z==2.){if(side&&vO.y>.5&&vO.y<.8)c=vec3(.02,.05,.16);if(vO.y<.88&&abs(vO.z)>1.3&&!side)c=vec3(.7);}
+          if(vP.x==5.)c=mix(c,vec3(.72,.68,.58),step(1.3,vO.y));}
+        else if(I<1.5){c=vec3(.025);cR=.55;cM=0.;}else if(I<2.5){c=vec3(.012,.016,.018);
+#ifdef RTL
+cR=.04;
+#else
+cR=.17;
+#endif
+cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
+        else if(I<4.5){c=vec3(.52,.53,.54);cR=.3;cM=.85;}else if(I<5.5){c=vec3(.2,.21,.22);cR=.08;cM=.6;cE=vec3(1.,.9,.7)*(.15+9.*uNight);}
+        else if(I<6.5){c=vec3(.38,.015,.01);cR=.12;cM=.1;cE=vec3(1.,.05,.02)*(.12+3.6*uNight);}else if(I<7.5){c=vec3(.95,.85,.55);cE=vec3(1.,.78,.4)*(.3+2.*uNight);}
+        else if(I<8.5){c=vec3(.07,.062,.055);cR=.85;cM=0.;}else if(I<9.5){float s=step(0.,vO.x),f=step(.5,fract(uTime*1.6+s*.5));c=mix(vec3(.04,.1,.6),vec3(.6,.04,.03),s);cE=c*f*7.;cR=.15;}
+        else if(I<10.5){c=vec3(.8,.36,.03);cR=.2;cE=c*.15;}else if(I<11.5){c=vec3(.74,.72,.62);cM=0.;cR=.5;vec2 q=vec2(vO.x*22.,(vO.y)*30.);if(abs(vO.x)<.21&&h21(floor(q)+vP.y)>.45&&fract(q.x)>.2)c*=.25;}
+        else if(I<12.5){c=vP.x==4.?mix(vec3(.72,.71,.67),p*1.1,step(.55,h11(vP.y+2.))*step(abs(vO.y-1.7),.32)):vec3(.72,.69,.6);cR=.4;cM=0.;}
+        else if(I<13.5){c=vec3(.3);cR=.35;cM=.9;}else if(I<14.5){vec2 q=vO.x*vO.x>1.4?vec2(vO.z,vO.y):vec2(vO.x,vO.y);q*=vec2(14.,22.);float o=step(.5,h21(floor(q)+floor(vP.y)))*step(.2,fract(q.x))*step(.15,fract(q.y));c=vec3(.02);cE=vec3(1.,.6,.12)*o*2.2;}
+        else if(I<15.5){c=vec3(.008);cR=.95;cM=0.;}else if(I<16.5){c=vO.y>(vP.x==5.?1.95:vP.x>2.5?1.55:1.12)?mix(vec3(.5,.31,.22),vec3(.14,.08,.05),h11(vP.y+8.)):.12+.3*h33(vec3(vP.y,3.,1.));cR=.85;cM=0.;}else{c=vec3(.72);cR=.08;cM=1.;cK=.8;}
+        float dirt=smoothstep(.75,.2,vO.y)*(.35+.5*fbm(vO.zy*5.+vP.y));if(I<.5){c=mix(c,vec3(.2,.17,.14),dirt*.35);cR+=dirt*.35;}
+        float ao=vAo*vAo;c*=mix(.22,1.,ao);cK*=smoothstep(.2,.7,ao)*step(distance(wPos,wCam),160.);diffuseColor.rgb=c;${glass ? 'float fz=pow(1.-abs(dot(normalize(wPos-wCam),wNrm)),3.);diffuseColor.a=mix(.42,.95,fz);' : ''}}`,
+      rough: 'roughnessFactor=cR;', metal: 'metalnessFactor=cM;', emissive: 'totalEmissiveRadiance+=cE;', rt: 'cK',
+    });
+    const solid = std({ color: 0xffffff }, p(false)), glass = std({ color: 0xffffff, transparent: true, side: THREE.DoubleSide }, p(true));
+    for (const t of TYPES) {
+      const S = {}; for (const [l, cap] of [['near', 14], ['glass', 14], ['mid', 160], ['far', n]]) {
+        const s = CARS[t][l], g = new THREE.BufferGeometry(); g.index = s.index; for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
+        const m = S[l] = new THREE.InstancedMesh(g, l === 'glass' ? glass : solid, cap); m.count = 0; m.frustumCulled = false; m.castShadow = l !== 'glass'; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m);
+      } grp.sets.push(S);
+    }
+    return grp;
+  }
+  writeCars(w) {
+    const o = w.cur, sets = w.mesh.sets, cam = LOD.cam, c = cam.position, e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], q = this.q.car || [0, 40], cnt = sets.map(() => ({ near: 0, mid: 0, far: 0 })), H = [];
+    let budget = q[2] || 0;
+    for (let a = 0; a < o.length; a += 6) {
+      const x = o[a] - c.x, z = o[a + 1] - c.z, d = x * x + z * z + c.y * c.y * 0.6; if (d < 19600) H.push([d, a]); if (d > 2500 && x * fx + z * fz < 0) continue;
+      const v = o[a + 4], ty = Math.floor(v) % 10, liv = Math.floor(v / 10), k = Math.min(1, (v % 1) * 1.01), S = sets[ty], C = cnt[ty]; let l = 'far'; if (d < q[0] * q[0] && budget > 0 && C.near < 14) { l = 'near'; budget--; } else if (d < q[1] * q[1] && C.mid < 160) l = 'mid';
+      const i = C[l]++, dx = o[a + 2] * k, dz = o[a + 3] * k;
+      for (const m of l === 'near' ? [S.near, S.glass] : [S[l]]) { if (i >= m.instanceMatrix.count) continue; const M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, j = i * 16; M[j] = dz; M[j + 1] = 0; M[j + 2] = -dx; M[j + 4] = M[j + 6] = 0; M[j + 5] = k; M[j + 8] = dx; M[j + 9] = 0; M[j + 10] = dz; M[j + 12] = o[a]; M[j + 13] = 0; M[j + 14] = o[a + 1]; M[j + 15] = 1; P[i * 4] = ty; P[i * 4 + 1] = o[a + 5]; P[i * 4 + 2] = liv; }
+    }
+    sets.forEach((S, t) => { for (const l of ['near', 'glass', 'mid', 'far']) { const m = S[l], n = Math.min(m.instanceMatrix.count, cnt[t][l === 'glass' ? 'near' : l]); m.count = n; m.visible = n > 0; if (n) for (const [b, s] of [[m.instanceMatrix, 16], [m.geometry.attributes.iP, 4]]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * s); b.needsUpdate = true; } } });
+    H.sort((a, b) => a[0] - b[0]); RU.uCarN.value = Math.min(H.length, MAXCARS); for (let i = 0; i < RU.uCarN.value; i++) { const a = H[i][1], v = o[a + 4]; RU.uCarA.value[i].set(o[a], o[a + 1], o[a + 2], o[a + 3]); RU.uCarB.value[i].set(Math.floor(v) % 10, o[a + 5], Math.floor(v / 10), 0); }
   }
   birdMesh(n) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.28, 0.06, 0, -0.1, -0.06, 0, -0.1, 0.03, 0, 0.12, 0.62, 0, -0.08, 0.03, 0, -0.08, -0.03, 0, 0.12, -0.03, 0, -0.08, -0.62, 0, -0.08, 0, 0, -0.08, 0.09, 0, -0.3, -0.09, 0, -0.3], 3));
@@ -67,6 +105,7 @@ export class Life {
     const m = new THREE.InstancedMesh(g, std({ color: 0xd8d4cc, side: THREE.DoubleSide }, { vsHead: 'attribute vec2 iP;\n', vs: 'transformed.y+=abs(position.x)*sin(uTime*11.+iP.y*3.)*.75;' }), n); m.count = 0; m.frustumCulled = false; return m;
   }
   write(w) {
+    if (w.kind === 'cars') return this.writeCars(w);
     const o = w.cur, m = w.mesh, M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, n = Math.min(o.length / 6, m.instanceMatrix.count);
     if (w.near) { // people close to the camera get a sculpted body, everyone else the light one
       const c = LOD.cam.position, R = this.q.heroR ** 2, cnt = [0, 0, 0], cap = this.q.hero; let j = 0;
@@ -80,8 +119,8 @@ export class Life {
       const a = i * 6, k = i * 16;
       if (w.kind === 'birds') { const vx = o[a + 3], vy = o[a + 4], vz = o[a + 5], s = Math.hypot(vx, vy, vz) || 1, hx = Math.hypot(vx, vz) || 1, fx = vx / s, fy = vy / s, fz = vz / s, rx = vz / hx, rz = -vx / hx; M[k] = rx; M[k + 1] = 0; M[k + 2] = rz; M[k + 4] = fy * rz - 0; M[k + 5] = fz * rx - fx * rz; M[k + 6] = -fy * rx; M[k + 8] = fx; M[k + 9] = fy; M[k + 10] = fz; M[k + 12] = o[a]; M[k + 13] = o[a + 1]; M[k + 14] = o[a + 2]; M[k + 15] = 1; P[i * 2 + 1] = i % 97; }
       else {
-        const dx = o[a + 2], dz = o[a + 3], car = w.kind === 'cars', bus = car && o[a + 4] > 1.0, e = car ? Math.min(1, bus ? o[a + 4] / 2 : o[a + 4]) : 1, sx = e * (bus ? 1.15 : 1), sy = e * (bus ? 1.7 : 1), sz = e * (bus ? 1.6 : 1);
-        M[k] = dz * sx; M[k + 1] = 0; M[k + 2] = -dx * sx; M[k + 5] = sy; M[k + 8] = dx * sz; M[k + 9] = 0; M[k + 10] = dz * sz; M[k + 12] = o[a]; M[k + 13] = car ? 0 : G.curb; M[k + 14] = o[a + 1]; M[k + 15] = 1; P[i * 2] = car ? 0 : o[a + 4]; P[i * 2 + 1] = o[a + 5];
+        const dx = o[a + 2], dz = o[a + 3];
+        M[k] = dz; M[k + 1] = 0; M[k + 2] = -dx; M[k + 5] = 1; M[k + 8] = dx; M[k + 9] = 0; M[k + 10] = dz; M[k + 12] = o[a]; M[k + 13] = G.curb; M[k + 14] = o[a + 1]; M[k + 15] = 1; P[i * 2] = o[a + 4]; P[i * 2 + 1] = o[a + 5];
       }
     }
     m.count = n; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iP.needsUpdate = true;

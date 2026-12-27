@@ -2,6 +2,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ, rng } from './citydata.js';
 import { std, patch, merge, box, cyl, U } from './gfx.js';
+import { statics } from './dress.js';
+import { MAXCARS } from './rt.js';
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S3 = new THREE.Vector3(), C = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
 
@@ -87,9 +89,10 @@ const FACADE = {
   }
   diffuseColor.rgb=bc;`,
   rough: 'roughnessFactor=gRgh;', metal: 'metalnessFactor=gMet;',
-  normal: 'normal=normalize(normal+gN);', emissive: 'totalEmissiveRadiance+=gEm;',
+  normal: 'normal=normalize(normal+gN);', emissive: 'totalEmissiveRadiance+=gEm;', rt: 'gWin*step(distance(wPos,wCam),700.)',
 };
 
+const h2 = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 function inst(geo, mat, n, cast = true, recv = true) {
   const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.count = n; m.castShadow = cast; m.receiveShadow = recv; m.frustumCulled = false; m.matrixAutoUpdate = false; return m;
 }
@@ -128,7 +131,7 @@ function boxesMesh(list) {
 
 function groundMat() {
   return std({ color: 0x3a3b3d, roughness: 0.9 }, {
-    fsHead: `float gW;vec3 gE;`,
+    fsHead: `float gW;vec3 gE;\n#ifndef RTL\nuniform vec4 uCarA[${MAXCARS}],uCarB[${MAXCARS}];uniform int uCarN;\n#endif\n`,
     color: /* glsl */`{
     vec2 pt=vec2(${G.px}.,${G.pz}.);vec2 w=wPos.xz;vec2 r=(fract(w/pt+vec2(${G.cols % 2 ? .5 : 0}.,${G.rows % 2 ? .5 : 0}.)+.5)-.5)*pt; // offset from nearest road centre
     float D=length(wPos-wCam),fade=exp(-D*.006);bool avX=abs(r.x)<${G.ax}.,avZ=abs(r.y)<${G.sz}.;
@@ -150,8 +153,10 @@ function groundMat() {
     // pools of lamp light
     vec2 lp=vec2(avX?abs(r.x)-${G.ax}.:(fract(w.x/22.)-.5)*22.,avX?(fract(w.y/22.)-.5)*22.:abs(r.y)-${G.sz}.);
     gE=vec3(1.,.66,.34)*uNight*exp(-dot(lp,lp)*.022)*a*5.5;
+    // the dark under each car
+    if(D<140.)for(int i=0;i<uCarN;i++){vec4 p=uCarA[i];vec2 q=w-p.xy;if(dot(q,q)>46.)continue;float ty=uCarB[i].x;vec2 h=ty>4.5?vec2(1.2,5.7):ty>3.5?vec2(1.,3.4):vec2(.86,2.2);vec2 e=abs(vec2(dot(q,vec2(p.w,-p.z)),dot(q,p.zw)))-h;float s=length(max(e,0.))+min(max(e.x,e.y),0.);float o=1.-.86*smoothstep(.55,-.35,s);a*=o;gE*=o;}
     diffuseColor.rgb=a;}`,
-    rough: 'roughnessFactor=mix(.88,.06,gW);', emissive: 'totalEmissiveRadiance+=gE;',
+    rough: 'roughnessFactor=mix(.88,.06,gW);', emissive: 'totalEmissiveRadiance+=gE;', rt: 'gW*step(distance(wPos,wCam),500.)',
     normal: 'normal=normalize(mix(normal+ (vn(wPos.xz*20.)-.5)*.05,normal,gW));',
   });
 }
@@ -188,11 +193,11 @@ export function buildView(scene, city, q) {
 
   /* trims: parapets, cornices, fire escapes, bulkheads, billboards */
   const T = []; const trim = (x0, y0, z0, x1, y1, z1, c) => T.push([x0, y0, z0, x1, y1, z1, c]);
-  const tanks = [], acs = [], masts = [], trees = [], signs = [];
+  const props = city.props = []; const tanks = [], acs = [], ducts = [], dishes = [], stairs = [], hydr = [], lights = [], masts = [], trees = [], signs = [];
   const C2 = (c, k) => { C.set(c).multiplyScalar(k); return C.getHex(); };
   for (const { b, last, ins, bare } of city.roofs) {
-    const pw = 0.35, ph = b.style === 2 ? 0.5 : 0.95, o = b.style === 0 ? 0.45 : 0.15, y = b.y1, c = C2(b.col, b.style === 2 ? 0.5 : 0.95);
-    const cw = b.style === 0 ? 0.7 : 0.35;
+    const pw = 0.35, ph = b.style === 2 ? 0.5 : 0.95, o = b.style === 0 && !bare ? 0.22 : 0.15, y = b.y1, c = C2(b.col, b.style === 2 ? 0.5 : 0.95);
+    const cw = 0.35;
     trim(b.x0 - o, y - cw, b.z0 - o, b.x1 + o, y + 0.12, b.z0 + pw, c); trim(b.x0 - o, y - cw, b.z1 - pw, b.x1 + o, y + 0.12, b.z1 + o, c);
     trim(b.x0 - o, y - cw, b.z0, b.x0 + pw, y + 0.12, b.z1, c); trim(b.x1 - pw, y - cw, b.z0, b.x1 + o, y + 0.12, b.z1, c);
     if (bare || !last) continue;
@@ -205,16 +210,13 @@ export function buildView(scene, city, q) {
     const spot = () => [cx + (R() - 0.5) * (w - 5), cz + (R() - 0.5) * (d - 5)];
     if (b.y1 < 95 && b.style !== 2 && R() < 0.62 && w > 9 && d > 9) { const [x, z] = spot(); tanks.push([x, y, z, 0.85 + R() * 0.4]); city.insert({ x0: x - 1.5, x1: x + 1.5, y0: y + 2.4, y1: y + 6, z0: z - 1.5, z1: z + 1.5, prop: 1 }); }
     for (let k = 0; k < 2 + R() * 4; k++) { const [x, z] = spot(); acs.push([x, y, z, R() < 0.5 ? 0 : Math.PI / 2, 0.8 + R() * 0.7]); }
+    { const e = h2(b.seed), at = (k, w1) => [b.x0 + 3 + h2(b.seed + k) * (w - 6), y, b.z0 + 3 + h2(b.seed + k + 0.5) * (d - 6), ((h2(b.seed + k + 0.2) * 4) | 0) * Math.PI / 2, w1, e]; if (w > 12 && d > 12) { if (e < 0.4) ducts.push(at(1, 1)); if (e > 0.45) dishes.push(at(2, 1)); } }
     if (R() < 0.12 && b.y1 < 60) for (let k = 0; k < 7; k++) { const [x, z] = spot(); trees.push([x, y, z, 0.35 + R() * 0.25]); }
     if (b.y1 > 120) masts.push([cx, y, cz, 14 + R() * 24]);
     if (b.y1 > 24 && b.y1 < 75 && R() < 0.17 && w > 12) signs.push([cx, y, R() < 0.5 ? b.z0 + 1 : b.z1 - 1, 0, w * 0.7, (R() * 6) | 0]);
     if (b.style === 0 && b.y0 === 0) { // fire escape on one street face
       const s = R() < 0.5 ? -1 : 1, z = s < 0 ? b.z0 : b.z1, x = cx + (R() - 0.5) * w * 0.4;
-      for (let f = 1; f * b.fh < b.y1 - 2; f++) {
-        const fy = f * b.fh + 0.35; trim(x - 2.2, fy, s < 0 ? z - 1.1 : z, x + 2.2, fy + 0.07, s < 0 ? z : z + 1.1, 0x2a2624);
-        trim(x - 2.2, fy + 0.9, s < 0 ? z - 1.1 : z + 1.05, x + 2.2, fy + 0.96, s < 0 ? z - 1.05 : z + 1.1, 0x2a2624); trim(x - 2.2, fy + 0.45, s < 0 ? z - 1.1 : z + 1.05, x + 2.2, fy + 0.49, s < 0 ? z - 1.05 : z + 1.1, 0x2a2624);
-        for (const e of [-2.2, -0.75, 0.75, 2.15]) trim(x + e, fy, s < 0 ? z - 1.1 : z + 1.05, x + e + 0.05, fy + 0.95, s < 0 ? z - 1.05 : z + 1.1, 0x2a2624);
-      }
+      const m = Math.max(1, Math.floor(w / b.ww)), cw1 = w / m, xe = b.x0 + (Math.round((x - b.x0) / cw1 - 0.5) + 0.5) * cw1; for (let f = 1; f * b.fh < b.y1 - 2; f++) stairs.push([xe, f * b.fh + 0.05, z, s < 0 ? Math.PI : 0, 1, 0.5]);
     }
   }
   // the foundry yard: cranes and containers (boss arena)
@@ -240,13 +242,9 @@ export function buildView(scene, city, q) {
   for (const [x, y, z, r, s] of acs) { const a = (r ? 0.68 : 1.02) * s, c = (r ? 1.02 : 0.68) * s; city.insert({ x0: x - a, x1: x + a, y0: y, y1: y + 1.32 * s, z0: z - c, z1: z + c, prop: 1 }); }
   city.posts = [];
   /* rooftop props */
-  const wood = 0x7b5a3e, tk = merge([
-    { g: cyl(1.45, 1.55, 3, 0, 4, 0, 14), c: wood }, { g: new THREE.ConeGeometry(1.75, 1.2, 14).translate(0, 6.1, 0), c: 0x3f3a36 },
-    ...[2.9, 3.6, 4.4, 5.2].map(y => ({ g: cyl(1.6, 1.6, 0.07, 0, y, 0, 14), c: 0x2f2b29 })),
-    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ g: box(0.16, 2.5, 0.16, x, 1.25, z), c: 0x35302d })), { g: box(2.2, 0.12, 0.1, 0, 1.4, 1), c: 0x35302d }, { g: box(2.2, 0.12, 0.1, 0, 1.4, -1), c: 0x35302d }]);
-  const tkm = inst(tk, std({ vertexColors: true, roughness: 0.9 }), tanks.length); tanks.forEach((t, i) => put(tkm, i, t[0], t[1], t[2], t[3], 1, t[3], i)); group.add(tkm);
+  tanks.forEach((t, i) => { t.splice(3, 1, i * 1.7, (t[3] + 1) / 2, 0.5); });
   const ac = merge([{ g: box(2, 1.1, 1.3, 0, 0.75, 0), c: 0x9da09c }, { g: cyl(0.45, 0.45, 0.12, -0.45, 1.35, 0, 12), c: 0x2f3133 }, { g: cyl(0.45, 0.45, 0.12, 0.5, 1.35, 0, 12), c: 0x2f3133 }, { g: box(2.05, 0.2, 1.35, 0, 0.1, 0), c: 0x4b4d4d }, { g: box(0.35, 0.35, 2.6, 1.3, 0.35, 0.8), c: 0x83878a }]);
-  const acm = inst(ac, std({ vertexColors: true, roughness: 0.6, metalness: 0.3 }), acs.length); acs.forEach((t, i) => put(acm, i, t[0], t[1], t[2], t[4], t[4], t[4], t[3])); group.add(acm);
+  const acm = inst(ac, std({ vertexColors: true, roughness: 0.6, metalness: 0.3 }, { vsHead: 'uniform vec3 uEye;uniform float uNR;\n', vs: 'if(distance(instanceMatrix[3].xyz,uEye)<uNR)transformed*=0.;' }), acs.length); acs.forEach((t, i) => put(acm, i, t[0], t[1], t[2], t[4], t[4], t[4], t[3])); group.add(acm);
   const ma = merge([{ g: cyl(0.06, 0.28, 1, 0, 0.5, 0, 6), c: 0xb9b5ad }, { g: box(1.6, 0.012, 0.08, 0, 0.6, 0), c: 0xb9b5ad }, { g: box(0.08, 0.012, 1.6, 0, 0.75, 0), c: 0xb9b5ad }, { g: cyl(0.3, 0.3, 0.018, 0, 1, 0, 8), c: 0xff3322, e: 1 }]);
   masts.push([city.spire.x, city.spire.y, city.spire.z, 34]);
   const mam = inst(ma, std({ vertexColors: true, roughness: 0.5, metalness: 0.4 }, { vsHead: GLOWV, vs: 'vG=glow;', fsHead: 'varying float vG;', emissive: 'totalEmissiveRadiance+=vColor.rgb*vG*(.4+9.*pow(.5+.5*sin(uTime*2.2),8.));' }), masts.length); masts.forEach((t, i) => put(mam, i, t[0], t[1], t[2], 1, t[3], 1)); group.add(mam);
@@ -276,10 +274,17 @@ export function buildView(scene, city, q) {
     if (b.type === 1) for (let k = 0; k < 95; k++) { const x = b.x0 + 4 + R() * (b.x1 - b.x0 - 8), z = b.z0 + 4 + R() * (b.z1 - b.z0 - 8); const p = Math.min(Math.abs(Math.sin(x * 0.055 + Math.sin(z * 0.04) * 1.4) * 18), Math.abs(Math.sin(z * 0.075 + Math.sin(x * 0.05)) * 13)); if (p > 3) trees.push([x, G.curb, z, 0.9 + R() * 0.9]); }
     if (b.type === 2) for (let k = 0; k < 26; k++) { const t = (k / 26) * Math.PI * 2; trees.push([(b.x0 + b.x1) / 2 + Math.cos(t) * 36, G.curb, (b.z0 + b.z1) / 2 + Math.sin(t) * 26, 0.8]); }
   }
-  const lg = merge([{ g: cyl(0.07, 0.12, 6.4, 0, 3.2, 0, 7), c: 0x2d3a3a }, { g: cyl(0.2, 0.26, 0.7, 0, 0.35, 0, 8), c: 0x2d3a3a }, { g: box(0.1, 0.1, 1.9, 0, 6.35, -0.85), c: 0x2d3a3a }, { g: box(0.34, 0.12, 0.8, 0, 6.28, -1.6), c: 0x2d3a3a }, { g: box(0.26, 0.06, 0.66, 0, 6.2, -1.6), c: 0xffc27a, e: 1 }]);
-  const lm = inst(lg, GLOWMAT({ roughness: 0.6 }, '(.15+uNight*9.)'), lamps.length); lamps.forEach(t => city.posts.push({ x: t[0], y: G.curb, z: t[1] })); trees.forEach(t => city.posts.push({ x: t[0], y: t[1], z: t[2] })); lamps.forEach((t, i) => put(lm, i, t[0], G.curb, t[1], 1, 1, 1, t[2])); group.add(lm);
-  const fg = merge([{ g: box(1.7, 0.08, 0.5, 0, 0.45, 0), c: 0x7a5534 }, { g: box(1.7, 0.5, 0.07, 0, 0.75, 0.24), c: 0x7a5534 }, { g: box(0.08, 0.45, 0.5, -0.7, 0.22, 0), c: 0x24282a }, { g: box(0.08, 0.45, 0.5, 0.7, 0.22, 0), c: 0x24282a }, { g: cyl(0.27, 0.23, 0.95, 1.7, 0.47, 0, 10), c: 0x2c5a55 }]);
-  const fm = inst(fg, std({ vertexColors: true }), flat.length); flat.forEach((t, i) => put(fm, i, t[0], G.curb, t[1], 1, 1, 1, t[2])); group.add(fm);
+  lamps.forEach(t => city.posts.push({ x: t[0], y: G.curb, z: t[1] })); trees.forEach(t => city.posts.push({ x: t[0], y: t[1], z: t[2] }));
+  // traffic lights on the far corner of every crossing, a hydrant and a letterbox on most blocks
+  for (let i = 0; i <= G.cols; i++) for (let j = 0; j <= G.rows; j++) { const x = roadX(i), z = roadZ(j), a = G.ax + 0.9, c = G.sz + 0.9; for (const [px, pz, ry, ax] of [[x + a, z - c, 0, 1], [x - a, z + c, Math.PI, 1], [x + a, z + c, -Math.PI / 2, 0], [x - a, z - c, Math.PI / 2, 0]]) if (Math.abs(px) < EXT.x - 2 && Math.abs(pz) < EXT.z - 2) { lights.push([px, G.curb, pz, ry, 1, ax ? 0.75 : 0.25]); city.posts.push({ x: px, y: G.curb, z: pz }); } }
+  city.blocks.forEach((b, i) => { if (h2(i) < 0.8) hydr.push([b.x0 + 8 + h2(i + 0.3) * 30, G.curb, b.z1 - 0.8, 0, 1, h2(i + 0.6)]); if (h2(i + 9) < 0.7) hydr.push([b.x1 - 9 - h2(i + 0.7) * 30, G.curb, b.z0 + 0.8, Math.PI, 1, h2(i + 0.8)]); });
+  const loose = { tank: tanks, duct: ducts, dish: dishes, lamp: lamps.map(t => [t[0], G.curb, t[1], t[2], 1, 0.03]), bench: flat.map(t => [t[0], G.curb, t[1], t[2], 1, 0.03]), hydrant: hydr, signal: lights };
+  for (const [k, l] of Object.entries(loose)) group.add(statics(k, l));
+  for (const [k, l] of Object.entries({ ...loose, hvac: acs.map(t => [t[0], t[1], t[2], t[3], t[4], 0.5]) })) for (const p of l) props.push([k, p[0], p[1], p[2], p[3], p[4], p[5], 1]);
+  for (const p of stairs) props.push(['escape', p[0], p[1], p[2], p[3], 1, 0.5, 0]);
+  // the Halyard Spire wears finned buttresses on every setback
+  const fins = [], sp = city.spire; for (const [r, y] of [[22, 60], [18.5, 150], [15, 230], [11, 296], [7, 338]]) for (const [a, c] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const ry = Math.atan2(a, c) - Math.atan2(-1, 1), k = r > 12 ? 1.25 : 0.8, ox = -1.5 * k, oz = 1.5 * k; fins.push([sp.x + a * (r + 0.3) - (Math.cos(ry) * ox + Math.sin(ry) * oz), y - 8 * k, sp.z + c * (r + 0.3) - (-Math.sin(ry) * ox + Math.cos(ry) * oz), ry, k, 0.5]); }
+  group.add(statics('spirefin', fins, 'near'));
 
   const tr = rng(9), parts = [{ g: cyl(0.1, 0.19, 3.2, 0, 1.6, 0, 6), c: 0x54422f }];
   const blobs = q.leaf > 1 ? 7 : 4;
@@ -293,7 +298,7 @@ export function buildView(scene, city, q) {
   trees.forEach((t, i) => { put(tmm, i, t[0], t[1], t[2], t[3], t[3], t[3], i * 2.4); tmm.setColorAt(i, C.setHSL(0.13 + R() * 0.12, 0.25, 0.72 + R() * 0.2)); }); group.add(tmm);
 
   /* harbour */
-  const wat = std({ color: 0x1d3f49, roughness: 0.12, metalness: 0.1 }, {
+  const wat = std({ color: 0x1d3f49, roughness: 0.12, metalness: 0.1 }, { rt: 'step(wd,900.)',
     color: 'float wd=length(wPos-wCam);', normal: `{vec2 w=wPos.xz;float t=uTime,k=1./(1.+wd*.0035);vec2 g=vec2(0);for(int i=0;i<5;i++){float fi=float(i);vec2 d=vec2(cos(fi*2.4+.6),sin(fi*2.4+.6));float fr=.09*pow(1.9,fi);g+=d*cos(dot(w,d)*fr+t*(.9+fi*.35)+vn(w*fr*.4)*4.)*.11;}g+=(vec2(vn(w*1.1+t),vn(w*1.1-t+7.))-.5)*.35*k;normal=normalize((viewMatrix*vec4(normalize(vec3(-g.x*k,1.,-g.y*k)),0.)).xyz);}`,
   });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), wat); water.position.y = -2.4; group.add(water);

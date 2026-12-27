@@ -1,4 +1,5 @@
 // Fighting: the Magpies, their guns, and the Gantry. Hero moves are lunges with real travel and hit-stop.
+import { clip, gait, strike } from './moves.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { Figure, POSE } from './rig.js';
 import { std, merge, box, cyl } from './gfx.js';
@@ -82,29 +83,30 @@ export class Enemy {
   wrap(n) { if (!this.alive || this.st === 'reel') return; this.bind += this.k.heavy ? n * 0.4 : n; this.f.u.wrap.value = Math.min(1, this.bind / 100); if (this.bind >= 100) { const w = this.wall(5); if (w) this.reelTo(w); else { this.set('bound'); this.out(true); } } else { this.set('stag'); this.g.release(this); } }
   update(dt) {
     const g = this.g, h = g.pl.p, c = g.city; this.t += dt; this.tt += dt; this.f.u.flash.value = Math.max(0, this.f.u.flash.value - dt * 5); this.cd -= dt;
-    const dx = h.x - this.p.x, dz = h.z - this.p.z, d = Math.hypot(dx, dz), dy = h.y - 0.95 - this.p.y, to = Math.atan2(dx, dz); let P = POSE.guard(this.tt), k = 12, spin = 0, want = null, sp = 0;
+    const dx = h.x - this.p.x, dz = h.z - this.p.z, d = Math.hypot(dx, dz), dy = h.y - 0.95 - this.p.y, to = Math.atan2(dx, dz); let P = clip('guard', this.tt), k = 12, spin = 0, want = null, sp = 0;
     if (!this.alive) { this.outT += dt; if (this.outT > (this.ties || this.st === 'tied' ? 40 : 7)) this.gone = true; }
     if (HELD.includes(this.st)) return this.held(dt);
     const fl = this.fl = c.topAt(this.p.x, this.p.z, this.p.y + 0.9);
     switch (this.st) {
-      case 'idle': P = POSE.idle(this.tt); k = 6; if (Math.hypot(d, dy) < 34 && Math.abs(dy) < 16 && !g.pl.stealth) { this.set('hunt'); g.alert(); } break;
+      case 'idle': P = clip(this.kind === 'thug' ? 'idleB' : 'idle', this.tt); if (Math.hypot(d, dy) < 34 && Math.abs(dy) < 16 && !g.pl.stealth) { this.set('hunt'); g.alert(); } break;
       case 'hunt': {
         this.yaw += ang(to - this.yaw) * Math.min(1, dt * 8);
         const far = this.k.gun ? 12 : g.token(this) ? 1.6 : 4.4; const reach = Math.abs(dy) < 2.2;
         if (this.k.gun) { P = POSE.aimGun; if (this.cd < 0 && d < 38 && g.gunTurn() && c.clear(this.chest, h, 1)) { this.set('aim'); break; } }
-        else if (g.token(this) && reach && d < 2.3 && this.cd < 0) { this.set('wind'); g.warn(this, 0.55); break; }
+        else if (g.token(this) && reach && d < 2.3 && this.cd < 0) { this.move = this.k.heavy ? 'lunge' : ['cross', 'hook', 'lunge', 'highkick'][(Math.random() * 4) | 0]; this.set('wind'); g.warn(this, 0.55); break; }
         this.slot += dt * 0.22; const ox = h.x + Math.sin(this.slot) * far, oz = h.z + Math.cos(this.slot) * far; const mx = ox - this.p.x, mz = oz - this.p.z, m = Math.hypot(mx, mz);
         if (m > 0.7 && d < 60) { want = Math.atan2(mx, mz); sp = this.k.speed * (d > 9 ? 1.35 : m > 3 ? 1 : 0.55); }
         break; }
-      case 'wind': P = POSE.windup; k = 15; this.yaw += ang(to - this.yaw) * Math.min(1, dt * 9); if (this.t > (this.k.heavy ? 0.75 : 0.55)) { this.set('hit'); this.v.x = Math.sin(this.yaw) * 7; this.v.z = Math.cos(this.yaw) * 7; } break;
-      case 'hit': P = this.k.heavy ? POSE.slam : POSE.crossR; k = 30; if (!this.did && this.t > 0.09) { this.did = true; if (d < 2.4 * this.k.scale && Math.abs(dy) < 1.9) g.hurtHero(this.k.dmg, this.p, this.k.heavy); } if (this.t > 0.42) { this.did = false; this.cd = R(1.1, 2.6); this.set('hunt'); g.release(this); } break;
+      case 'wind': P = strike(this.move, this.t * 0.8, (this.k.heavy ? 0.75 : 0.55) * 0.8 + 0.12, 1); this.yaw += ang(to - this.yaw) * Math.min(1, dt * 9); if (this.t > (this.k.heavy ? 0.75 : 0.55)) { this.set('hit'); this.v.x = Math.sin(this.yaw) * 7; this.v.z = Math.cos(this.yaw) * 7; } break;
+      case 'hit': P = strike(this.move, this.t, 0.1, 1.2, 1.2); if (!this.did && this.t > 0.09) { this.did = true; if (d < 2.4 * this.k.scale && Math.abs(dy) < 1.9) g.hurtHero(this.k.dmg, this.p, this.k.heavy); } if (this.t > 0.42) { this.did = false; this.cd = R(1.1, 2.6); this.set('hunt'); g.release(this); } break;
       case 'aim': { P = POSE.aimGun; this.yaw += ang(to - this.yaw) * Math.min(1, dt * 7); const m = this.muzzle(); g.laser(this, m, h, Math.min(1, this.t / 0.9)); if (this.t > 0.55 && !this.warned) { this.warned = true; g.warn(this, 0.4); } if (this.t > 0.95) { this.warned = false; g.shoot(this, m, h.clone()); this.cd = R(1.6, 3.2); this.set('hunt'); } break; }
-      case 'stag': P = POSE.hitB; k = 28; if (this.t > (this.k.heavy ? 0.28 : 0.55) + (this.bind > 0 ? 0.5 : 0)) this.set('hunt'); break;
+      case 'stag': if (this.t < 0.09) { P = POSE.hitB; k = 34; } else P = clip('stagger', (this.t - 0.09) * 1.5); if (this.t > (this.k.heavy ? 0.28 : 0.55) + (this.bind > 0 ? 0.5 : 0)) this.set('hunt'); break;
       case 'fly': P = POSE.hitB; k = 10; spin = this.alive ? -0.5 : -this.t * 5; if (this.p.y <= fl + 0.02 && this.v.y <= 0 && this.t > 0.12) { this.set('down'); g.fx.dust(this.p, 6, 2.5); } break;
-      case 'down': P = POSE.lie; k = 14; spin = -1.45; if (this.alive && this.t > 1.25) this.set('hunt'); break;
+      case 'down': P = clip('knock', 0.42 + this.t); if (this.alive && this.t > 1.05) this.set('up'); break;
+      case 'up': P = clip('getup', this.t * 1.35); if (this.t > 0.82) this.set('hunt'); break;
       case 'bound': P = POSE.wrapped; k = 14; spin = -1.5 * Math.min(1, this.t * 3); break;
     }
-    if (want !== null) { this.v.x += (Math.sin(want) * sp - this.v.x) * Math.min(1, dt * 8); this.v.z += (Math.cos(want) * sp - this.v.z) * Math.min(1, dt * 8); const s = Math.hypot(this.v.x, this.v.z); if (s > 1.2) { this.ph = (this.ph || 0) + dt * (5 + s * 0.8); P = POSE.run(this.ph, Math.min(0.7, s / 11)); k = 20; } }
+    if (want !== null) { this.v.x += (Math.sin(want) * sp - this.v.x) * Math.min(1, dt * 8); this.v.z += (Math.cos(want) * sp - this.v.z) * Math.min(1, dt * 8); const s = Math.hypot(this.v.x, this.v.z); if (s > 1.2) { P = gait(this, s, dt, 'walkB'); } }
     else { const f = Math.exp(-dt * (this.st === 'fly' ? 0.6 : 6)); this.v.x *= f; this.v.z *= f; }
     this.v.y -= 24 * dt * (g.airHold > 0 && this.st === 'fly' && this.alive ? 0.12 : 1);
     // walls and roof edges
@@ -115,7 +117,7 @@ export class Enemy {
     if (this.st === 'fly' && this.v.y < -17) { // nobody falls to the street: a line always catches them
       const an = V(this.p.x, this.p.y + 9, this.p.z); g.lines.fire(o => o.copy(this.chest), an, { life: 3 }); this.f.u.wrap.value = 1; this.v.set(0, 0, 0); this.set('hang'); this.out(true); }
     if (this.st === 'hang') { P = POSE.wrapped; this.v.set(0, 0, 0); }
-    const r = this.f.root; r.position.set(this.p.x, this.p.y + 0.98 * this.k.scale - (this.st === 'down' || this.st === 'bound' ? Math.min(1, this.t * 5) * 0.8 * this.k.scale : 0), this.p.z); r.rotation.set(0, this.yaw, 0); const pv = this.f.pivot.rotation; pv.x += (spin - pv.x) * (Math.abs(spin) > 1.6 ? 1 : Math.min(1, dt * 12)); this.f.pose(P, dt, k);
+    const r = this.f.root; r.position.set(this.p.x, this.p.y + 0.98 * this.k.scale - (this.st === 'bound' ? Math.min(1, this.t * 5) * 0.8 * this.k.scale : 0), this.p.z); r.rotation.set(0, this.yaw, 0); const pv = this.f.pivot.rotation; pv.x += (spin - pv.x) * (Math.abs(spin) > 1.6 ? 1 : Math.min(1, dt * 12)); this.f.pose(P, dt, k);
     if (P === POSE.aimGun) { // rifle on Kite, free hand under the barrel
       const w = Math.min(1, this.t * 6), to = V(h.x, h.y + 0.35, h.z); r.updateMatrixWorld(true); this.f.aim('uaR', 'faR', to, w); this.f.b.uaR.updateWorldMatrix(false, true);
       const hold = this.f.b.haR.localToWorld(V(-0.36, -0.03, 0.03)); this.f.aim('uaL', 'faL', hold, w);
@@ -174,7 +176,10 @@ export class Gantry {
 }
 
 /* ---------- hero side ---------- */
-const CHAIN = [{ pose: 'jabL', d: 15, dur: 0.27, hit: 0.11 }, { pose: 'crossR', d: 17, dur: 0.28, hit: 0.11 }, { pose: 'kick', d: 22, dur: 0.38, hit: 0.15, push: 9 }, { pose: 'upper', d: 30, dur: 0.46, hit: 0.16, push: 12, launch: 8, big: true }];
+const CHAINS = [
+  [{ clip: 'jab', d: 15, dur: 0.33, hit: 0.14 }, { clip: 'cross', d: 17, dur: 0.36, hit: 0.15 }, { clip: 'sidekick', d: 22, dur: 0.45, hit: 0.19, push: 9 }, { clip: 'spinkick', d: 30, dur: 0.58, hit: 0.2, push: 12, launch: 8, big: true }],
+  [{ clip: 'jab', d: 15, dur: 0.33, hit: 0.14 }, { clip: 'hook', d: 17, dur: 0.36, hit: 0.15 }, { clip: 'highkick', d: 22, dur: 0.47, hit: 0.19, push: 9 }, { clip: 'upper', d: 30, dur: 0.55, hit: 0.19, push: 12, launch: 8, big: true }],
+  [{ clip: 'lunge', d: 16, dur: 0.36, hit: 0.16 }, { clip: 'jab', d: 15, dur: 0.32, hit: 0.13 }, { clip: 'cross', d: 18, dur: 0.36, hit: 0.15, push: 7 }, { clip: 'jumpkick', d: 30, dur: 0.6, hit: 0.22, push: 13, launch: 8, big: true }]];
 export class Combat {
   constructor(o) { Object.assign(this, o); this.list = []; this.hp = 100; this.maxHp = 100; this.focus = 0; this.combo = 0; this.comboT = 0; this.best = 0; this.ammo = 8; this.ammoT = 0; this.net = 0; this.act = null; this.chain = 0; this.chainT = 0; this.inv = 0; this.airHold = 0; this.slow = 0; this.stop = 0; this.alertT = 0; this.warnT = 0; this.tok = []; this.hurtT = 0; this.boss = null; this.downed = 0; this.lasers = []; this.dmg = 1; this.regen = 0; }
   spawn(kind, x, z, y) { const e = new Enemy(this, kind, x, z, y ?? this.city.topAt(x, z)); this.list.push(e); return e; }
@@ -225,7 +230,7 @@ export class Combat {
   pick(range, dir) { let b = null, s = 1e9; const p = this.pl.p; for (const e of this.targets()) { const q = e.chest, dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dy, dz); if (d > range) continue; const a = Math.acos(Math.max(-1, Math.min(1, (dx * dir.x + dz * dir.z) / (Math.hypot(dx, dz) || 1)))); const k = d + a * 3.2 + (e.st === 'down' ? 3 : 0); if (k < s) { s = k; b = e; } } return b; }
   lunge(e, m, reach) {
     const p = this.pl, q = e.chest, d = V(p.p.x - q.x, 0, p.p.z - q.z); if (d.lengthSq() < 0.01) d.set(0, 0, 1); d.normalize(); const to = V(q.x + d.x * reach, e.node ? q.y : e.p.y + 0.95, q.z + d.z * reach); if (!e.node && p.state !== 'ground' && e.st === 'fly') to.y = e.p.y + 0.95;
-    p.yaw = Math.atan2(-d.x, -d.z); this.act = { ...m, pose: POSE[m.pose], t: 0, from: p.p.clone(), to, e, hitD: false }; this.wasAir = p.state !== 'ground'; p.set('scripted'); p.v.set(0, 0, 0);
+    p.yaw = Math.atan2(-d.x, -d.z); this.act = { ...m, pose: m.clip ? strike(m.clip, 0, m.hit) : POSE[m.pose], t: 0, from: p.p.clone(), to, e, hitD: false }; this.wasAir = p.state !== 'ground'; p.set('scripted'); p.v.set(0, 0, 0);
   }
   update(dt, inp, wish) {
     const p = this.pl; this.comboT -= dt; if (this.comboT < 0) this.combo = 0; this.chainT -= dt; this.inv -= dt; this.airHold -= dt; this.net -= dt; this.hurtT = Math.max(0, this.hurtT - dt * 2); this.warnT -= dt; this.regen -= dt; if (this.regen < 0 && !this.downed && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * (this.active ? 1.5 : 14)); this.ammoT += dt; if (this.ammoT > 1.3 && this.ammo < 8) { this.ammo++; this.ammoT = 0; } this.alertT -= dt;
@@ -236,10 +241,10 @@ export class Combat {
     const dir = p.hasInput ? p.move.clone().normalize() : V(Math.sin(inp.yaw), 0, Math.cos(inp.yaw)); const free = !this.act || (this.act.hitD && this.act.t > this.act.dur * 0.62) || this.act.free;
     this.hold = inp.attack ? (this.hold || 0) + dt : 0;
     if (near && free && p.state !== 'launch' && p.locked <= 0) {
-      if (inp.finishP && this.focus >= 100) { const e = this.pick(8, dir); if (e && !e.node) { this.focus = 0; this.inv = 1.6; this.lunge(e, { pose: 'slam', d: 999, dur: 0.8, hit: 0.34, push: 16, launch: 10, big: true, fin: true, k: 14 }, 1); this.slow = 0.9; this.cam.fin = 1; this.snd.play('slow'); return; } }
-      if (inp.strikeP) { const e = this.pick(30, dir); if (e && this.city.clear(p.p, e.chest, 1.2)) { const D = e.chest.distanceTo(p.p); this.lines.fire(o => this.hero.hand(1, o), e.chest, { life: 0.4 }); this.snd.play('line'); this.lunge(e, { pose: 'kick', d: 20, dur: 0.2 + D * 0.016, hit: 0.1 + D * 0.0145, push: 10, pull: true, delay: 0.07 }, e.node ? 1.2 : 0.95); this.inv = Math.max(this.inv, 0.3); return; } }
-      if (inp.attackP) { const air = p.state !== 'ground', e = this.pick(air ? 11 : 8, dir); if (e) { if (this.chainT < 0) this.chain = 0; const m = CHAIN[this.chain % 4]; const D = e.chest.distanceTo(p.p); this.lunge(e, { ...m, hit: m.hit + Math.max(0, D - 2) * 0.012, dur: m.dur + Math.max(0, D - 2) * 0.012 }, m.pose === 'kick' ? 1.15 : 0.88); this.chain++; this.chainT = 0.95; this.snd.play('whiff'); return; } }
-      if (this.hold > 0.3 && !this.rose && p.state === 'ground') { const e = this.pick(4, dir); if (e && !e.k.heavy) { this.rose = true; this.lunge(e, { pose: 'upper', d: 14, dur: 0.36, hit: 0.13, launch: 12.5, push: 0.6, rise: true }, 0.9); return; } }
+      if (inp.finishP && this.focus >= 100) { const e = this.pick(8, dir); if (e && !e.node) { this.focus = 0; this.inv = 1.6; this.lunge(e, { clip: 'spinkick', d: 999, dur: 0.8, hit: 0.34, push: 16, launch: 10, big: true, fin: true, k: 14 }, 1); this.slow = 0.9; this.cam.fin = 1; this.snd.play('slow'); return; } }
+      if (inp.strikeP) { const e = this.pick(30, dir); if (e && this.city.clear(p.p, e.chest, 1.2)) { const D = e.chest.distanceTo(p.p); this.lines.fire(o => this.hero.hand(1, o), e.chest, { life: 0.4 }); this.snd.play('line'); this.lunge(e, { clip: 'jumpkick', d: 20, dur: 0.2 + D * 0.016, hit: 0.1 + D * 0.0145, push: 10, pull: true, delay: 0.07 }, e.node ? 1.2 : 0.95); this.inv = Math.max(this.inv, 0.3); return; } }
+      if (inp.attackP) { const air = p.state !== 'ground', e = this.pick(air ? 11 : 8, dir); if (e) { if (this.chainT < 0) this.chain = 0; if (this.chain % 4 === 0) this.set4 = ((this.set4 ?? 2) + 1) % 3; const m = CHAINS[this.set4][this.chain % 4]; const D = e.chest.distanceTo(p.p); this.lunge(e, { ...m, hit: m.hit + Math.max(0, D - 2) * 0.012, dur: m.dur + Math.max(0, D - 2) * 0.012 }, /kick/.test(m.clip) ? 1.15 : 0.92); this.chain++; this.chainT = 0.95; this.snd.play('whiff'); return; } }
+      if (this.hold > 0.3 && !this.rose && p.state === 'ground') { const e = this.pick(4, dir); if (e && !e.k.heavy) { this.rose = true; this.lunge(e, { clip: 'upper', d: 14, dur: 0.36, hit: 0.13, launch: 12.5, push: 0.6, rise: true }, 0.9); return; } }
     }
     if (!inp.attack) this.rose = false;
     if (inp.shootP && this.ammo > 0 && p.locked <= 0) { const e = this.pick(38, dir); if (e && !e.node) { this.ammo--; this.ammoT = 0; const h = this.sh = -(this.sh || 1); const c = e.chest; this.lines.fire(o => this.hero.hand(h, o), c, { life: 0.18 }); this.snd.play('line', 0.7); this.fx.burst(c, 8, 3, { c: 0xffe0a0, k: 2, life: 0.3, size: 0.08 }); e.wrap(34); if (p.state === 'ground') { p.yaw = Math.atan2(c.x - p.p.x, c.z - p.p.z); this.act = { pose: POSE.shoot(h), t: 0, dur: 0.16, free: true, k: 34 }; } } }
@@ -248,12 +253,12 @@ export class Combat {
     if (inp.gadgetP && this.net <= 0) { this.net = 12; this.fx.ring(V(p.p.x, p.p.y - 0.9, p.p.z), 11, 0xffd080, 0.55); this.snd.play('zip'); this.shake(0.5); for (const e of this.list) if (e.alive && e.p.distanceTo(p.p) < 11) { this.lines.fire(o => o.copy(p.p), e.chest, { life: 0.4 }); e.wrap(70); } }
     if (inp.healP && this.focus >= 34 && this.hp < this.maxHp) { this.focus -= 34; this.hp = Math.min(this.maxHp, this.hp + 38); this.snd.play('heal'); this.fx.burst(p.p, 22, 2.5, { c: 0x9ff0c0, k: 2, life: 0.8, size: 0.1, grav: -3 }); }
     if (inp.dodgeP && (p.state === 'ground' || this.act) && !(this.act?.dodge)) {
-      const tight = this.warnT > 0 && this.warnT < 0.5; this.act = { dodge: true, pose: POSE.tuck, t: 0, dur: 0.36, dir: p.hasInput ? p.move.clone().normalize() : dir.clone().negate(), k: 26 }; this.inv = 0.42; p.set('scripted'); this.snd.play('dodge'); this.act.y = Math.atan2(this.act.dir.x, this.act.dir.z); p.yaw = this.act.y;
+      const tight = this.warnT > 0 && this.warnT < 0.5; this.act = { dodge: true, pose: clip('roll', 0.1), t: 0, dur: 0.5, dir: p.hasInput ? p.move.clone().normalize() : dir.clone().negate(), k: 26 }; this.inv = 0.42; p.set('scripted'); this.snd.play('dodge'); this.act.y = Math.atan2(this.act.dir.x, this.act.dir.z); p.yaw = this.act.y;
       if (tight) { this.slow = 0.75; this.focus = Math.min(100, this.focus + 12); this.snd.play('slow'); this.score(20, 'Perfect dodge'); this.inv = 0.9; }
     }
-    const a = this.act; if (!a) return; a.t += dt;
+    const a = this.act; if (!a) return; a.t += dt; if (a.clip) a.pose = strike(a.clip, a.t, a.hit, a.fin ? 0.8 : 1.55, a.fin ? 0.7 : 1.15);
     if (a.free) { if (a.t > a.dur) this.act = null; return; }
-    if (a.dodge) { a.spin = Math.min(1, a.t / a.dur) * 6.283; a.axis = [1, 0, 0]; p.v.set(a.dir.x * 17, -3, a.dir.z * 17); p.moveCollide(dt); if (a.t > a.dur) { this.act = null; p.set(p.p.y - 0.96 <= this.city.topAt(p.p.x, p.p.z, p.p.y) + 0.1 ? 'ground' : 'air'); p.v.multiplyScalar(0.5); } return; }
+    if (a.dodge) { a.pose = clip('roll', 0.1 + a.t * 2.6); const dv = 15 - a.t * 12; p.v.set(a.dir.x * dv, -3, a.dir.z * dv); p.moveCollide(dt); if (a.t > a.dur) { this.act = null; p.set(p.p.y - 0.96 <= this.city.topAt(p.p.x, p.p.z, p.p.y) + 0.1 ? 'ground' : 'air'); p.v.multiplyScalar(0.5); } return; }
     const st = a.delay || 0, u = Math.max(0, Math.min(1, (a.t - st) / Math.max(0.02, a.hit - st))), s = u * u * (3 - 2 * u); if (!a.hitD) { p.p.lerpVectors(a.from, a.to, s); if (a.pull) p.p.y += Math.sin(u * 3.14) * 0.8; if (a.pose === POSE.kick) { a.spin = (1 - u) * -3.6; } }
     if (a.t >= a.hit && !a.hitD) {
       a.hitD = true; a.spin = 0; const e = a.e; if (e.alive) { this.combo++; this.comboT = 3.2; this.best = Math.max(this.best, this.combo); const dm = a.d * this.dmg * (1 + Math.min(0.6, this.combo * 0.02)); e.hurt(dm, p.p, { launch: a.launch || (e.st === 'fly' ? 4.5 : 0), push: a.push || 4, heavy: a.big }); this.focus = Math.min(100, this.focus + 4.5); const c = e.chest; this.fx.burst(c, a.big ? 34 : 16, a.big ? 13 : 8, { c: 0xffd9a0, k: 3, life: 0.28, size: 0.11 }); if (a.big) this.fx.ring(V(c.x, e.p.y ?? c.y, c.z), 3.4, 0xffcf90, 0.35); this.snd.play(a.big ? 'heavy' : 'hit'); this.shake(a.big ? 0.65 : 0.28); this.stop = a.big ? 0.095 : 0.05; this.score(a.big ? 12 : 6); }

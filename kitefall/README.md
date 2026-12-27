@@ -1,6 +1,6 @@
 # Kitefall
 
-An original 3D swinging action game for the browser. No build step and no paid assets: models, textures, sound and music are generated in code.
+An original 3D swinging action game for the browser. No build step and no paid assets: textures, sound and music are generated in code, cars and building parts are modelled in Blender by script, and movement comes from free motion capture.
 
 Run it from a web server (modules and workers do not load from `file://`):
 
@@ -12,5 +12,15 @@ Run it from a web server (modules and workers do not load from `file://`):
 - `js/bones.js` skeleton, `js/rig.js` materials, suits and poses, `js/combat.js` fights and the boss
 - `js/story.js` chapters, races, crimes, kites; `js/audio.js` score and effects
 - `js/crowd.worker.js` citizens, traffic and birds on spare CPU cores
+
+- `js/rt.js` ray tracer that runs in the shaders: reflections and bounced light (Off, On, Max)
+- `js/motion.js` motion capture clips, built by `tools/motion.py`; `js/moves.js` plays and blends them
+- `tools/blender/vehicles.py` and `buildings.py` model the cars and the facade parts and pack them into `js/vehicles.js` and `js/facades.js`; `js/models.js` loads them
+- `js/dress.js` and `js/dress.worker.js` place facade parts and street furniture near the camera
+- `models/` the same models as `.blend` and `.glb` files, to open and edit (the game does not load these)
+
+## Credits
+
+The motion data was obtained from mocap.cs.cmu.edu, the CMU Graphics Lab Motion Capture Database, which was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne.
 
 `vendor/` holds three.js r170 (MIT).
