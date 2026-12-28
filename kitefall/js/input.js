@@ -1,10 +1,11 @@
 // Keyboard + mouse, gamepad, and touch, folded into one state object.
+export const DEFAULT_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'lt', ArrowLeft: 'lt', KeyD: 'rt', ArrowRight: 'rt', ShiftLeft: 'swing', ShiftRight: 'swing', Space: 'jump', KeyC: 'dive', KeyE: 'launch', KeyF: 'strike', KeyR: 'shoot', KeyQ: 'finish', KeyG: 'gadget', KeyT: 'link', KeyH: 'heal', KeyX: 'trick', KeyJ: 'attack', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3', Digit4: 'p4', KeyV: 'surge', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Tab: 'map', Enter: 'ok' };
 export class Input {
   constructor(el, sens) {
     this.s = { mx: 0, my: 0, yaw: 0 }; this.k = {}; this.pr = {}; this.dx = this.dy = 0; this.sens = sens; this.el = el; this.active = false; this.device = 'keys'; this.touch = { mx: 0, my: 0 }; this.pad = {}; this.edge = 0;
-    const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'dn', ArrowDown: 'dn', KeyA: 'lt', ArrowLeft: 'lt', KeyD: 'rt', ArrowRight: 'rt', ShiftLeft: 'swing', ShiftRight: 'swing', Space: 'jump', KeyC: 'dive', KeyE: 'launch', KeyF: 'strike', KeyR: 'shoot', KeyQ: 'finish', KeyG: 'gadget', KeyT: 'link', KeyH: 'heal', KeyX: 'trick', KeyJ: 'attack', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3', Digit4: 'p4', KeyV: 'surge', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Tab: 'map', Enter: 'ok' };
-    addEventListener('keydown', e => { const a = map[e.code]; if (!a) return; if (this.active || a === 'pause' || a === 'map') { if (e.code !== 'Escape') e.preventDefault(); } this.device = 'keys'; if (!e.repeat) this.down(a); });
-    addEventListener('keyup', e => { const a = map[e.code]; if (a) this.up(a); }); addEventListener('blur', () => { this.k = {}; this.edge = 0; });
+    this.map = { ...DEFAULT_KEYS };
+    addEventListener('keydown', e => { if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; } const a = this.map[e.code]; if (!a) return; if (this.active || a === 'pause' || a === 'map') { if (e.code !== 'Escape') e.preventDefault(); } this.device = 'keys'; if (!e.repeat) this.down(a); });
+    addEventListener('keyup', e => { const a = this.map[e.code]; if (a) this.up(a); }); addEventListener('blur', () => { this.k = {}; this.edge = 0; });
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('mousedown', e => { if (!this.active) return; this.lock(); this.device = 'keys'; this.down(e.button === 2 ? 'swing' : e.button === 1 ? 'strike' : 'attack'); if (e.button === 1) e.preventDefault(); });
     addEventListener('mouseup', e => this.up(e.button === 2 ? 'swing' : e.button === 1 ? 'strike' : 'attack'));
@@ -12,8 +13,13 @@ export class Input {
       // without mouse capture, holding the cursor at a side turns the view; it must first have been away from the sides, so a click on a menu there does not count
       const u = e.clientX / innerWidth, side = u < 0.05 ? (u - 0.05) / 0.05 : u > 0.95 ? (u - 0.95) / 0.05 : 0; if (!side) this.free = true; this.edge = l || !this.free ? 0 : side; });
     document.documentElement.addEventListener('mouseleave', () => { this.edge = 0; });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.active && this.wasLocked) { this.wasLocked = false; this.onUnlock?.(); } if (document.pointerLockElement) { this.wasLocked = true; this.edge = 0; } });
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && !this.active) { document.exitPointerLock(); return; } if (!document.pointerLockElement && this.active && this.wasLocked) { this.wasLocked = false; this.onUnlock?.(); } if (document.pointerLockElement) { this.wasLocked = true; this.edge = 0; } });
   }
+  /* key binding: one main key per action; taking a key that is in use swaps the two actions */
+  keyOf(a) { return Object.keys(this.map).find(c => this.map[c] === a); }
+  rebind(a, code) { const old = this.keyOf(a), b = this.map[code]; if (b === a || b === 'pause' || b === 'ok') return; delete this.map[old]; if (b) this.map[old] = b; this.map[code] = a; this.k = {}; this.custom = true; }
+  binds() { return this.custom ? { ...this.map } : null; }
+  setBinds(m) { this.map = m ? { ...m, Escape: 'pause', Enter: 'ok' } : { ...DEFAULT_KEYS }; this.custom = !!m; this.k = {}; }
   // forget the mouse whenever play starts or stops
   still() { this.dx = this.dy = this.edge = 0; this.free = false; }
   // browsers refuse to capture the mouse again right after Escape, so a refusal is tried once more a moment later, and on every click

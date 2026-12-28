@@ -11,6 +11,7 @@ Run it from a web server (modules and workers do not load from `file://`):
 - `tools/sculpt.mjs` sculpts every character; run `node tools/sculpt.mjs` after a change to rebuild `js/bodies.js`
 - `js/bones.js` skeleton, `js/rig.js` materials, suits and poses, `js/combat.js` fights and the boss, `js/storm.js` the lightning powers (1 to 4, V)
 - `js/traffic.js` cars as solid things: standing on them, being hit, punching, denting, carrying, throwing and blowing them up
+- `js/extras.js` achievements, lessons, key binding, comfort settings and controller menus
 - `js/blast.js` fireballs, smoke, scorch marks and torn metal
 - `js/retro.js` the City of Tomorrow, the world The Concept leaves behind after chapter 7; shaders ask `retro(position)` whether the rewrite has reached them
 - `js/anormal.js` the Anormal Family and The Concept (story chapters 5 to 7)
@@ -31,3 +32,5 @@ The motion data was obtained from mocap.cs.cmu.edu, the CMU Graphics Lab Motion 
 Voices were made with Kokoro (Apache-2.0) through kokoro-onnx (MIT). They are synthetic; no actor was recorded or copied.
 
 `vendor/` holds three.js r170 (MIT).
+
+Typeface: Barlow by Jeremy Tribby, SIL Open Font License (`fonts/OFL.txt`).

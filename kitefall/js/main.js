@@ -11,6 +11,7 @@ import { Kite, Figure, Lines, SUITS, loadBodies, LOD } from './rig.js';
 import { Life, FX } from './life.js';
 import { Combat } from './combat.js';
 import { Traffic } from './traffic.js';
+import { Extras, keyName } from './extras.js';
 import { Blast } from './blast.js';
 import { Retro } from './retro.js';
 import { Story, CHAPTERS, ARC } from './story.js';
@@ -34,8 +35,9 @@ const params = window.KITEFALL || {}; if (params.q) save.q = params.q; if (param
 const tick = () => new Promise(r => setTimeout(r, 16)), load = async (p, t) => { $('#bar').style.width = p + '%'; $('#ltext').textContent = t; await tick(); };
 
 /* ---------- interface ---------- */
-const LABEL = { keys: { swing: 'Shift', jump: 'Space', launch: 'E', dive: 'C', strike: 'F', link: 'T', ok: 'Enter', powers: '1, 2, 3 and 4', surge: 'V', p1: '1', p2: '2', p3: '3', p4: '4' }, pad: { swing: 'R2', jump: 'Cross / A', launch: 'L2', dive: 'Circle / B', strike: 'Triangle / Y', link: 'D-pad down', ok: 'Start', powers: 'L1 with the face buttons', surge: 'L3 + R3', p1: 'L1 \u25A1', p2: 'L1 \u2715', p3: 'L1 \u25CB', p4: 'L1 \u25B3' }, touch: { swing: 'Swing', jump: 'Jump', launch: 'Point', dive: 'Dive', strike: 'Strike', link: 'Link', ok: 'the prompt', powers: 'the green buttons', surge: 'Storm', p1: '', p2: '', p3: '', p4: '' } };
-const fmt = s => (s || '').replace(/\{(\w+)\}/g, (_, k) => LABEL[input?.device || 'keys'][k] || k);
+const LABEL = { keys: { attack: 'the left mouse button', heal: 'H', swing: 'Shift', jump: 'Space', launch: 'E', dive: 'C', strike: 'F', link: 'T', ok: 'Enter', powers: '1, 2, 3 and 4', surge: 'V', p1: '1', p2: '2', p3: '3', p4: '4' }, pad: { attack: 'Square / X', heal: 'D-pad up', swing: 'R2', jump: 'Cross / A', launch: 'L2', dive: 'Circle / B', strike: 'Triangle / Y', link: 'D-pad down', ok: 'Start', powers: 'L1 with the face buttons', surge: 'L3 + R3', p1: 'L1 \u25A1', p2: 'L1 \u2715', p3: 'L1 \u25CB', p4: 'L1 \u25B3' }, touch: { attack: 'Hit', heal: 'the health bar', swing: 'Swing', jump: 'Jump', launch: 'Point', dive: 'Dive', strike: 'Strike', link: 'Link', ok: 'the prompt', powers: 'the green buttons', surge: 'Storm', p1: '', p2: '', p3: '', p4: '' } };
+const label = k => { const d = input?.device || 'keys'; if (d === 'keys' && input && k !== 'ok' && !(k === 'attack' || k === 'swing' && !input.custom)) { if (k === 'powers') return ['p1', 'p2', 'p3', 'p4'].map(a => keyName(input.keyOf(a))).join(', ').replace(/, ([^,]*)$/, ' and $1'); const c = input.keyOf(k); if (c) return keyName(c); } return LABEL[d][k] ?? k; };
+const fmt = s => (s || '').replace(/\{(\w+)\}/g, (_, k) => label(k));
 let input, sayT = 0, banT = 0, toastT = 0, lastGoal = ''; const sayQ = [];
 const ui = {
   goal(t, h) { const k = t + '|' + (h || '') + (input?.device || ''); if (k === lastGoal) return; lastGoal = k; $('#goal').hidden = !t; $('#gt').textContent = t || ''; $('#gh').textContent = fmt(h); },
@@ -91,9 +93,9 @@ async function start() {
     const want = V(pl.p.x, pl.p.y + 0.62 - C.low * 0.3, pl.p.z).addScaledVector(r, 0.42).addScaledVector(v, -0.012 * sp01); if (C.foc.distanceToSquared(want) > 900) C.foc.copy(want); C.foc.x += (want.x - C.foc.x) * Math.min(1, rdt * 26); C.foc.z += (want.z - C.foc.z) * Math.min(1, rdt * 26); C.foc.y += (want.y - C.foc.y) * Math.min(1, rdt * 15);
     let d = C.d; const h = city.ray(C.foc.x, C.foc.y, C.foc.z, -f.x, -f.y, -f.z, C.d + 0.5); if (h) d = Math.max(0.9, h.t - 0.4); const cd = traffic.ray(C.foc, V(-f.x, -f.y, -f.z), d); if (cd < d) d = Math.max(0.9, cd - 0.3); C.dd = d < (C.dd ?? d) ? d : (C.dd ?? d) + (d - (C.dd ?? d)) * Math.min(1, rdt * 5);
     C.pos.copy(C.foc).addScaledVector(f, -C.dd); const fl = city.topAt(C.pos.x, C.pos.z, C.pos.y + 0.6) + 0.35; if (C.pos.y < fl) C.pos.y = fl;
-    cam.shake *= Math.exp(-rdt * 6); const k = cam.shake * 0.16 + sp01 ** 3 * 0.018; cam.position.copy(C.pos).add(V((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k)); cam.up.set(0, 1, 0); cam.lookAt(C.pos.clone().add(f));
+    cam.shake *= Math.exp(-rdt * 6); const k = (cam.shake * 0.16 + sp01 ** 3 * 0.018) * (save.opt?.shake ?? 1); cam.position.copy(C.pos).add(V((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k)); cam.up.set(0, 1, 0); cam.lookAt(C.pos.clone().add(f));
     let roll = 0; if (pl.state === 'swing') { const a = V().copy(pl.anchor).sub(pl.p).normalize(); roll = clamp(a.dot(r) * -0.35 - (hero.lean || 0) * 0.16, -0.2, 0.2); } else if (fly) roll = -(hero.lean || 0) * 0.13; C.roll += (roll - C.roll) * Math.min(1, rdt * 4); cam.rotateZ(C.roll);
-    const fov = 60 + sp01 * 27 + (pl.zipT > 0 ? 7 : 0) - (combat.slow > 0 ? 5 : 0); C.fov += (fov - C.fov) * Math.min(1, rdt * 5); if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); C.f = f; combat.aim = f;
+    const fov = 60 + (save.opt?.fov || 0) + sp01 * 27 + (pl.zipT > 0 ? 7 : 0) - (combat.slow > 0 ? 5 : 0); C.fov += (fov - C.fov) * Math.min(1, rdt * 5); if (Math.abs(cam.fov - C.fov) > 0.01) { cam.fov = C.fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); C.f = f; combat.aim = f;
   }
 
   /* ---------- autopilot: flies behind the menu, and tests the swing ---------- */
@@ -108,7 +110,7 @@ async function start() {
   /* ---------- movement events ---------- */
   let rope = null, stepPh = 0, dived = 0;
   function events() {
-    for (const e of pl.events) {
+    for (const e of pl.events) { extras?.event(e);
       story.event(e); const p = pl.p;
       if (e.type === 'attach') { lines.drop(rope); const h = e.hand; rope = lines.fire(o => hero.hand(h, o), e.at, { hold: true }); snd.play('line'); fx.burst(e.at, 6, 3, { c: 0xffe0a8, k: 2, life: 0.3, size: 0.1 }); }
       else if (e.type === 'release') { lines.drop(rope); rope = null; snd.play('release'); if (e.perfect) { combat.bark('Kite', 'swing', null, 0.1); snd.play('perfect'); if (mode === 'play') { combat.storm.gain(6); style += 15; pop('Clean release', 15); } fx.burst(p, 18, 5, { c: 0xffd08a, k: 2.5, life: 0.35, size: 0.07 }, pl.v.clone().multiplyScalar(0.6)); } if (e.perfect || e.jump || Math.random() < 0.4) { pl.flipD = pl.flip = 0.62; pl.flipS = Math.random() < 0.6 ? -1 : 1; } }
@@ -140,7 +142,7 @@ async function start() {
   }
   // the power buttons: a shade drains as each one recharges
   const pw = Object.keys(POWERS).map(k => { const b = document.createElement('button'); b.type = 'button'; b.dataset.a = k; b.setAttribute('aria-label', POWERS[k].name); b.innerHTML = `<i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${{ p1: 'M7 20l3-7H6l7-10-2 7h5L9 20zM3 5l2 2M21 5l-2 2M12 1v1', p2: 'M2 8h9l-3 4h13M2 16h7l3-4M17 8l4 4-4 4', p3: 'M12 2v13M7 10l5 6 5-6M2 21h20M4 17l-2-2M20 17l2-2', p4: 'M12 9l3 3-3 3-3-3zM2 4l5 4M22 4l-5 4M2 20l5-4M22 20l-5-4', surge: 'M12 2l7 8-7 12L5 10zM5 10h14M12 2v20' }[k]}"/></svg><b></b>`; $('#pw').append(b); return { k, b, i: b.firstChild, t: b.lastChild }; }); input.setupTouch($('#touch'));
-  const powerHud = () => { const st = combat.storm; for (const o of pw) { const left = o.k === 'surge' ? (st.on ? 0 : 1 - st.charge / 100) : st.cd[o.k] / POWERS[o.k].cd; o.i.style.transform = `scaleY(${left.toFixed(3)})`; o.b.classList.toggle('ready', left <= 0); o.b.classList.toggle('live', o.k === 'surge' && st.on); const t = LABEL[input.device][o.k]; if (o.t.textContent !== t) o.t.textContent = t; } if (combat.active && !save.stormTip) { save.stormTip = true; persist(); ui.say('Your lines are holding a charge from the storm. Let it out with {powers}. When the kite fills up, press {surge}.', 'Odile'); } };
+  const powerHud = () => { const st = combat.storm; for (const o of pw) { const left = o.k === 'surge' ? (st.on ? 0 : 1 - st.charge / 100) : st.cd[o.k] / POWERS[o.k].cd; o.i.style.transform = `scaleY(${left.toFixed(3)})`; o.b.classList.toggle('ready', left <= 0); o.b.classList.toggle('live', o.k === 'surge' && st.on); const t = label(o.k); if (o.t.textContent !== t) o.t.textContent = t; } if (combat.active && !save.stormTip) { save.stormTip = true; persist(); ui.say('Your lines are holding a charge from the storm. Let it out with {powers}. When the kite fills up, press {surge}.', 'Odile'); } };
   // a thin health bar over anyone who has been hurt
   const bars = Array.from({ length: 10 }, () => { const e = document.createElement('div'); e.className = 'eb'; e.hidden = true; e.append(document.createElement('i')); $('#marks').before(e); return e; });
   const barHud = show => { let n = 0; if (show) for (const e of combat.list) { if (!e.alive || e.boss || e.hp >= e.max || n >= bars.length) continue; pv.set(e.p.x, e.p.y + 2.08 * e.k.scale, e.p.z); const d = pv.distanceTo(cam.position); if (d > 40) continue; pv.project(cam); if (pv.z > 1) continue; const b = bars[n++]; b.hidden = false; b.style.transform = `translate(${(pv.x * 0.5 + 0.5) * innerWidth}px,${(-pv.y * 0.5 + 0.5) * innerHeight}px) scale(${clamp(9 / d, 0.45, 1).toFixed(2)})`; b.firstChild.style.width = Math.max(3, e.hp / e.max * 100) + '%'; } for (; n < bars.length; n++) bars[n].hidden = true; };
@@ -160,8 +162,11 @@ async function start() {
   $('#perfb').onclick = () => { perfOn = !perfOn; $('#perf').hidden = !perfOn; $('#perfb').setAttribute('aria-pressed', perfOn); };
   for (const [id, k, f] of [['#v-music', 'music', v => snd.setVol('music', v)], ['#v-sfx', 'sfx', v => snd.setVol('sfx', v)], ['#v-voice', 'voice', v => { snd.vol.voice = v; }], ['#v-sens', 'sens', v => { input.sens = v; }]]) { $(id).value = save[k]; $(id).oninput = e => { save[k] = +e.target.value; f(save[k]); persist(); }; } for (const [id, k] of [['#v-inv', 'invert'], ['#v-asst', 'assist']]) { $(id).checked = save[k]; $(id).onchange = e => { save[k] = e.target.checked; persist(); }; } $('#v-easy').checked = save.ease < 1; $('#v-easy').onchange = e => { combat.ease = save.ease = e.target.checked ? 0.4 : 1; persist(); };
 
+  const extras = new Extras({ save, persist, pl, combat, traffic, story, input, snd, fmt, mode: () => mode, back: () => open('play'), relabel: () => { lastGoal = ''; }, wipe: () => { try { localStorage.removeItem(KEY); } catch { /* private mode */ } location.reload(); } });
+
   /* ---------- frame ---------- */
   function sim(rdt) {
+    extras?.menuPad(rdt); extras?.update(rdt);
     const inp = input.read(rdt); if (mode === 'play' && inp.pauseP) { open('pause'); return rdt; } if (inp.mapP && (mode === 'play' || mode === 'map')) open(mode === 'play' ? 'map' : 'play'); else if (mode === 'pause' && inp.pauseP) open('play'); if (mode === 'pause' || mode === 'map') return 0;
     combat.slow = Math.max(0, combat.slow - rdt); combat.stop = Math.max(0, combat.stop - rdt); const k = combat.stop > 0 ? 0.04 : combat.slow > 0 ? 0.28 : 1, dt = rdt * k; T += dt; U.uTime.value += dt;
     const act = mode === 'menu' || params.auto ? pilot(dt) : inp; act.yaw = mode === 'menu' || params.auto ? act.yaw : C.yaw; const dodging = combat.active && pl.state === 'ground'; if (dodging) act.dive = false;
@@ -178,7 +183,7 @@ async function start() {
     camera(dt, rdt); if (mode === 'menu') menuCam(rdt); const A = combat.act; let ao = null; if (A) { ao = { pose: A.pose, k: A.k, spin: A.spin, axis: A.axis, load: A.load }; } else if (combat.downed) ao = { pose: { ...{} }, k: 6 }; hero.update(dt, pl, T, ao); hero.cloth(Math.max(dt, 1e-3), pl.v, T); lines.update(dt); fx.update(dt); blast.update(dt, cam);
     if (pl.speed > 34 && Math.random() < 0.7) { const a = Math.random() * 6.28, r = 2 + Math.random() * 3.4, d = pl.v.clone().normalize(), u = V(-d.z, 0, d.x).normalize(), w = u.clone().cross(d), q = pl.p.clone().addScaledVector(d, 16).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); fx.add(q.x, q.y, q.z, 0, 0, 0, { c: 0xfff0d8, k: 0.5, life: 0.4, size: 0.035 }); }
     if (!params.noLife && mode !== 'pause') life.update(dt, T, pl.p); dress.update(cam, q); U.uEye.value.copy(cam.position); if (rtOn()) { kiteCapsules(hero.b); RU.uSuit.value.set(SUITS[save.suit].c[0]); RU.uSuit2.value.set(SUITS[save.suit].c[1]); } U.uHero.value.copy(pl.p); atmo.follow(pl.p); U.uInvView.value.copy(cam.matrixWorld);
-    const o = post.mOut.uniforms; o.time.value = real % 60; o.hurt.value += ((combat.hurtT * 0.7 + (combat.hp < 30 ? 0.22 + 0.1 * Math.sin(real * 6) : 0)) - o.hurt.value) * 0.3; o.focus.value += ((combat.slow > 0 ? 0.8 : 0) - o.focus.value) * 0.15; o.sp.value += (clamp((pl.speed - 26) / 40, 0, 1) - o.sp.value) * 0.1; pv.copy(pl.p).project(cam); o.hero.value.set(pv.x * 0.5 + 0.5, pv.y * 0.5 + 0.5); post.render(scene, cam, U.uSunDir.value, rdt); hud(rdt);
+    const o = post.mOut.uniforms; o.time.value = real % 60; o.hurt.value += ((combat.hurtT * 0.7 + (combat.hp < 30 ? 0.22 + 0.1 * Math.sin(real * 6) : 0)) - o.hurt.value) * 0.3; o.focus.value += ((combat.slow > 0 ? 0.8 : 0) - o.focus.value) * 0.15; o.sp.value += ((save.opt.blur ? clamp((pl.speed - 26) / 40, 0, 1) : 0) - o.sp.value) * 0.1; pv.copy(pl.p).project(cam); o.hero.value.set(pv.x * 0.5 + 0.5, pv.y * 0.5 + 0.5); post.render(scene, cam, U.uSunDir.value, rdt); hud(rdt);
     snd.frame(mode === 'play' ? pl.speed : pl.speed * 0.4, pl.p.y, combat.active ? 2 : pl.speed > 17 ? 1 : 0);
     if (banT > 0 && (banT -= rdt) <= 0) $('#ban').classList.remove('on'); if (toastT > 0 && (toastT -= rdt) <= 0) $('#toast').classList.remove('on'); if (sayT > 0) { if ((sayT -= rdt) <= 0) $('#say').hidden = true; } else if (sayQ.length && mode === 'play') { const [t, w, raw] = sayQ.shift(), id = snd.vo?.LINES[raw]; if (snd.vo && !id && params.manual) console.warn('NO VOICE ' + raw); if (id) { snd.hush(); snd.speak(id, { story: true }).then(d => { if (d) sayT = Math.max(1, d + 0.35); }); } $('#say b').textContent = w; $('#say span').textContent = t; $('#say').hidden = false; sayT = 2.2 + t.length * 0.055; snd.play('radio'); }
   }
@@ -198,7 +203,7 @@ async function start() {
   sim(1 / 60); draw(1 / 60, 1 / 60); await load(100, 'Ready'); $('#load').hidden = true; open('menu');
   if (hd?.p && Date.now() - hd.at < 60000) { begin(); story.abort(); pl.spawn(hd.p[0], hd.p[1], hd.p[2], hd.yaw); C.yaw = hd.yaw; open('pause'); }
   hot?.snapshot?.(() => (mode === 'play' || mode === 'pause' ? { p: [pl.p.x, city.topAt(pl.p.x, pl.p.z), pl.p.z], yaw: C.yaw, at: Date.now() } : {}));
-  window.__kf = { blast, dress, traffic, retro, setWorld, setR, pl, hero, combat, story, city, cam, C, scene, renderer, post, life, atmo, input, save, open, begin, setTime, setQ, pilot, sim, draw, U, get mode() { return mode; }, get fps() { return fps; }, step(n = 1, dt = 1 / 60, show = true) { for (let i = 0; i < n; i++) { real += dt; const d = sim(dt); if (show && i === n - 1) draw(d, dt); else { camera(d, dt); hero.update(d, pl, T, combat.act ? { pose: combat.act.pose, k: combat.act.k, spin: combat.act.spin, axis: combat.act.axis, load: combat.act.load } : null); hero.cloth(d || 1e-3, pl.v, T); lines.update(d); fx.update(d); blast.update(d, cam); } } } };
+  window.__kf = { extras, blast, dress, traffic, retro, setWorld, setR, pl, hero, combat, story, city, cam, C, scene, renderer, post, life, atmo, input, save, open, begin, setTime, setQ, pilot, sim, draw, U, get mode() { return mode; }, get fps() { return fps; }, step(n = 1, dt = 1 / 60, show = true) { for (let i = 0; i < n; i++) { real += dt; const d = sim(dt); if (show && i === n - 1) draw(d, dt); else { camera(d, dt); hero.update(d, pl, T, combat.act ? { pose: combat.act.pose, k: combat.act.k, spin: combat.act.spin, axis: combat.act.axis, load: combat.act.load } : null); hero.cloth(d || 1e-3, pl.v, T); lines.update(d); fx.update(d); blast.update(d, cam); } } } };
   if (!params.manual) requestAnimationFrame(t => { last = t; frame(t); });
 }
 start().catch(e => { console.error(e); $('#ltext').textContent = 'Something failed while loading: ' + e.message; });
