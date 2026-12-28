@@ -220,6 +220,16 @@ Object.assign(CAST, {
     const co = U(0.05, off(A.torso, 0.024), off(A.armS, 0.02), cap(0, 1.1, 0, 0, 0.66, 0, 0.13, 0.215, 0.92), ell(0.055, 1.33, 0.075, 0.055, 0.05, 0.045)); add(disp(cut(cut(co, (x, y) => 0.7 - y, 0.01), x => x - 0.67, 0.008), foldArm(0.005, 5), foldTorso(0.006, 8, 1.08), (x, y, z) => 0.004 * ss(1.0, 0.7, y) * nz(Math.atan2(x, z) * 4, y * 2, 3) + (z > 0 ? 0.004 * ss(0.03, 0.02, x) : 0)), 0, CANVAS, { h: 0.0105, w: 0.045 });
     add(band(U(0.03, off(A.torso, 0.024)), 0.009, (x, y) => y - 1.09, 0.018), 9, LEATHER, { h: 0.0085 }); add((x, y, z) => smax(abs(hypot(x, z + 0.012) - 0.082) - 0.013, abs(y - 1.5 + z * 0.3) - 0.032, 0.012), 0, CANVAS, { h: 0.0085, w: 'chest' });
     add(cut(off(U(0.02, A.leg, A.glute), 0.004), (x, y) => y - 0.95), 2, CLOTH, { h: 0.0105 }); const b = boots(A, { top: 0.38, w: 1.04 }); add(b.up, 9, LEATHER, { h: 0.0085, half: 1 }); add(b.sole, 9, RUBBER, { h: 0.0085, half: 1, w: 'ftL' }); return L; },
+  // the Blank: a bare white figure with no face; the scratches are painted by the shader
+  blank() { const A = anatomy({ m: 0.9, w: 0.95 }), L = [], add = (f, c, t, o = {}) => L.push({ f, c, t, ...o });
+    const head = U(0.03, ell(0, 1.716, -0.012, 0.0765, 0.09, 0.095), ell(0, 1.735, 0.03, 0.06, 0.05, 0.055), ell(0, 1.655, 0.02, 0.06, 0.082, 0.066), ell(0, 1.612, 0.042, 0.032, 0.032, 0.034)), foot = U(0.03, ell(0.108, 0.036, 0.05, 0.041, 0.034, 0.112), cap(0.105, 0.2, -0.018, 0.105, 0.05, -0.018, 0.034, 0.036));
+    add(cut(U(0.045, A.trunk, A.neck, A.armS, ell(0, 1.325, 0.024, 0.136, 0.15, 0.092), ell(0, 1.12, 0.0, 0.118, 0.17, 0.088)), (x, y) => max(y - 1.56, x - 0.69), 0.002), 0, CLOTH, { h: 0.0092 });
+    add((x, y, z) => smin(head(x, y, z), smax(A.neck(x, y, z), 1.48 - y, 0.01), 0.022), 0, CLOTH, { h: 0.0062, w: 'headskin' }); add(hand(0), 0, CLOTH, { h: 0.0068, half: 1, w: 0.012 }); add(foot, 0, CLOTH, { h: 0.0075, half: 1 }); return L; },
+  // the Anormal Family: one suit pattern cut for four very different people
+  tome() { return family({ m: 1.22, w: 1.16, belly: 0.3, arm: 1.08 }, { jaw: 1.12, nose: 1.15, heavy: 0.6 }, 1.25, (add, H) => { hairCap(add, H); add((x, y, z) => { const d = H.solid(x, y, z) - 0.009 - 0.0025 * ridge(x * 42, y * 24, z * 42); return smax(smax(d, y - 1.648 + 0.35 * max(0, 0.05 - z), 0.006), smax(-0.012 - z, 0.0085 - hypot(x * 0.55, (y - 1.621) * 1.5), 0.004), 0.005); }, 8, HAIR, { h: 0.0048, w: 'head' }); }); },
+  ines() { return family({ m: 0.85, w: 0.86, bust: 1 }, { jaw: 0.84, nose: 0.82, brow: 0.75 }, 0.7, (add, H) => add((x, y, z) => { const d = min(H.cran(x, y, z) - 0.015, cap(0.03, 1.7, -0.05, 0.05, 1.45, -0.075, 0.064, 0.05)(x, y, z)); return smax(d, smax(z - 0.045 + ss(1.72, 1.78, y) * -0.07, 1.385 - y, 0.01), 0.012) - 0.0035 * ridge(x * 34, y * 7, z * 34); }, 8, HAIR, { h: 0.0068, w: 'hood' })); },
+  lina() { return family({ m: 0.92, w: 0.94, belly: 0.75, arm: 0.92, bust: 1.1 }, { jaw: 0.95, nose: 1.08, brow: 0.8 }, 0.8, (add, H) => { hairCap(add, H); add((x, y, z) => ell(0, 1.785, -0.085, 0.044, 0.04, 0.042)(x, y, z) - 0.003 * ridge(x * 60 + y * 20, y * 40, z * 50), 8, HAIR, { h: 0.0055, w: 'head' }); add(ring(EX, EY, 0.098, 0.0185, 0.0018), 7, METAL, { h: 0.0026, half: 1, w: 'head' }); add(cap(0, 1.688, 0.103, 0.014, 1.687, 0.099, 0.0018, 0.0018), 7, METAL, { h: 0.0026, w: 'head' }); }); },
+  bento() { return family({ m: 0.86, w: 0.86 }, { jaw: 0.9, nose: 0.78, brow: 0.8 }, 0.9, (add, H) => { add((x, y, z) => { const d = H.cran(x, y, z) - 0.014 - 0.011 * ridge(x * 26, y * 20, z * 26); return smax(d, 1.728 - y - 1.0 * max(0, 0.02 - z), 0.008); }, 8, HAIR, { h: 0.006, w: 'head' }); }); },
   cit2() { const A = anatomy({ m: 0.92, w: 0.93 }), L = [], add = (f, c, t, o = {}) => L.push({ f, c, t, ...o }), H = headForm({ jaw: 0.95, nose: 1.1 }); face(add, H, A); add(hand(0), 4, SKIN, { h: 0.007, half: 1, w: 0.012 }); brows(add, H); beanie(add, H, 6);
     add(disp(cut(cut(U(0.045, off(A.torso, 0.025), off(A.armS, 0.021), off(ell(0, 0.98, -0.01, 0.145, 0.11, 0.108), 0.034)), (x, y) => 0.92 - y, 0.014), x => x - 0.68, 0.01), foldArm(0.007, 12), foldTorso(0.007, 14, 1.0)), 0, CLOTH, { h: 0.0105 });
     add(disp(sub(U(0.03, ell(0, 1.5, -0.105, 0.105, 0.055, 0.062), cap(0.095, 1.5, -0.05, 0.03, 1.47, 0.085, 0.028, 0.02)), ell(0, 1.545, -0.07, 0.078, 0.05, 0.06), 0.012), (x, y, z) => 0.004 * ridge(x * 14, y * 26, z * 18)), 0, CLOTH, { h: 0.0095, w: 'chest' });
@@ -227,6 +237,14 @@ Object.assign(CAST, {
     cargoless(add, A, 2, 0.02); const b = boots(A, { top: 0.15, w: 1.04 }); add(b.up, 1, CANVAS, { h: 0.0085, half: 1 }); add(b.sole, 1, RUBBER, { h: 0.0075, half: 1, w: 'ftL' }); return L; },
 });
 function cargoless(add, A, c, o) { add(disp(cut(cut(U(0.03, off(U(0.03, A.glute, A.leg, ell(0, 0.965, -0.004, 0.137, 0.1, 0.1)), o), cap(0.107, 0.6, 0, 0.107, 0.12, -0.012, 0.06 + o * 0.4, 0.058 + o * 0.4)), (x, y) => y - 1.04, 0.008), (x, y) => 0.075 - y, 0.01), foldLeg(0.007, 5, 0.16)), c, CANVAS, { h: 0.0105 }); }
+function family(body, headO, k, hair) {
+  const A = anatomy(body), L = [], add = (f, c, t, o = {}) => L.push({ f, c, t, ...o }), H = headForm(headO); face(add, H, A); hair(add, H); brows(add, H, k);
+  const suit = disp(cut(cut(body.bust ? U(0.04, A.all, ell(0.055, 1.325, 0.07, 0.056 * body.bust, 0.052, 0.045), ell(0.045, 0.945, -0.02, 0.115, 0.1, 0.095)) : A.all, x => x - 0.675, 0.004), (x, y) => y - 1.525, 0.004), foldLeg(0.0028, 3, 0.4), foldArm(0.0022, 6)); add(off(suit, 0.005), 0, CANVAS, { h: 0.0092 });
+  add((x, y, z) => smax(abs(A.neck(x, y, z) - 0.008) - 0.006, abs(y - 1.522) - 0.02, 0.006), 1, CANVAS, { h: 0.0058, w: 'chest' });
+  add(off(hand(0.002), 0), 5, LEATHER, { h: 0.007, half: 1, w: 0.012 }); add(band(A.armS, 0.013, x => x - 0.648, 0.026), 1, RUBBER, { h: 0.0062 });
+  add(band(U(0.03, A.torso, A.glute, A.leg), 0.014, (x, y) => y - 1.0, 0.022), 9, LEATHER, { h: 0.0075 }); add(rbox(0, 1.0, 0.112 + (body.belly || 0) * 0.045, 0.034, 0.025, 0.014, 0.006), 7, METAL, { h: 0.0055, w: 'hips' });
+  const b = boots(A, { top: 0.34, w: 1.02 }); add(b.up, 5, LEATHER, { h: 0.0078, half: 1 }); add(b.sole, 9, RUBBER, { h: 0.0068, half: 1, w: 'ftL' }); return L;
+}
 function smaxF(a, b, k) { return (x, y, z) => smax(a(x, y, z), b(x, y, z), k); }
 function face(add, H, A, n = 1) {
   add((x, y, z) => { const h = H.f(x, y, z); return h > 0.06 && y > 1.7 ? h : smin(h, smax(A.neck(x, y, z), 1.45 - y, 0.01), 0.022); }, 4, SKIN, { h: 0.0034, w: 'headskin' }); add(H.eye, 13, EYE, { h: 0.0034, half: 1, w: 'head' });
@@ -327,7 +345,7 @@ function build(name, hs) {
 if (!isMainThread) parentPort.postMessage(build(workerData.name, workerData.hs));
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../js/bodies.js'), only = process.argv.slice(2), data = fs.existsSync(out) ? (await import(out)).BODIES : {}, t0 = Date.now();
-  const jobs = Object.keys(CAST).filter(k => !only.length || only.includes(k)).flatMap(k => k.startsWith('cit') ? [[k, 3.5]] : k === 'kite' ? [[k, 1.2], [k, 2.4]] : [[k, 1.35], [k, 2.7]]); let at = 0;
+  const jobs = Object.keys(CAST).filter(k => !only.length || only.includes(k)).flatMap(k => k.startsWith('cit') ? [[k, 3.5]] : k === 'blank' ? [[k, 1.4], [k, 2.9]] : ['tome', 'ines', 'lina', 'bento'].includes(k) ? [[k, 1.75], [k, 3.2]] : k === 'kite' ? [[k, 1.2], [k, 2.4]] : [[k, 1.35], [k, 2.7]]); let at = 0;
   await Promise.all([0, 1, 2, 3].map(async () => { while (at < jobs.length) { const [name, hs] = jobs[at++]; const r = await new Promise((ok, no) => new Worker(fileURLToPath(import.meta.url), { workerData: { name, hs } }).on('message', ok).on('error', no)); data[name + (hs > 2 ? '1' : '0')] = { n: r.n, i: r.i, z: r.z }; console.log(name, hs, 'verts', r.n, 'tris', r.i / 3, (r.z.length / 1024 | 0) + 'KB', hs === 1 ? r.rep : ''); } }));
   fs.writeFileSync(out, '// Generated by tools/sculpt.mjs. Do not edit by hand.\nexport const BODIES = ' + JSON.stringify(data) + ';\n'); console.log('done', ((Date.now() - t0) / 1000).toFixed(1) + 's', (fs.statSync(out).size / 1e6).toFixed(2) + 'MB');
 }

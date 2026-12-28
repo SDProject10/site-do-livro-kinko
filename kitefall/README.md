@@ -1,6 +1,6 @@
 # Kitefall
 
-An original 3D swinging action game for the browser. No build step and no paid assets: textures, sound and music are generated in code, cars and building parts are modelled in Blender by script, and movement comes from free motion capture.
+An original 3D swinging action game for the browser. No build step and no paid assets: textures, sound and music are generated in code, voices are synthetic, cars and building parts are modelled in Blender by script, and movement comes from free motion capture.
 
 Run it from a web server (modules and workers do not load from `file://`):
 
@@ -9,7 +9,9 @@ Run it from a web server (modules and workers do not load from `file://`):
 - `js/player.js` movement; `TUNE` at the top holds the swing feel
 - `js/citydata.js` city layout and collision, `js/cityview.js` how it is drawn
 - `tools/sculpt.mjs` sculpts every character; run `node tools/sculpt.mjs` after a change to rebuild `js/bodies.js`
-- `js/bones.js` skeleton, `js/rig.js` materials, suits and poses, `js/combat.js` fights and the boss
+- `js/bones.js` skeleton, `js/rig.js` materials, suits and poses, `js/combat.js` fights and the boss, `js/storm.js` the lightning powers (1 to 4, V)
+- `js/anormal.js` the Anormal Family and the Blank (story chapters 5 to 7)
+- `tools/voices.py` records every spoken line with Kokoro and packs them into `js/voices.js`; run it after changing dialogue (`list` prints the script)
 - `js/story.js` chapters, races, crimes, kites; `js/audio.js` score and effects
 - `js/crowd.worker.js` citizens, traffic and birds on spare CPU cores
 
@@ -22,5 +24,7 @@ Run it from a web server (modules and workers do not load from `file://`):
 ## Credits
 
 The motion data was obtained from mocap.cs.cmu.edu, the CMU Graphics Lab Motion Capture Database, which was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne.
+
+Voices were made with Kokoro (Apache-2.0) through kokoro-onnx (MIT). They are synthetic; no actor was recorded or copied.
 
 `vendor/` holds three.js r170 (MIT).

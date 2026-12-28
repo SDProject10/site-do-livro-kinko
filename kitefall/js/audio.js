@@ -9,7 +9,7 @@ export class Sound {
   start() {
     if (this.on) { this.c.resume?.(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(); this.on = true;
-    const out = c.createDynamicsCompressor(); out.threshold.value = -16; out.ratio.value = 5; out.connect(c.destination);
+    const out = c.createDynamicsCompressor(); out.threshold.value = -16; out.ratio.value = 5; out.connect(c.destination); this.out = out; this.loadVoices();
     this.music = c.createGain(); this.sfx = c.createGain(); this.music.gain.value = this.vol.music * 0.55; this.sfx.gain.value = this.vol.sfx; this.music.connect(out); this.sfx.connect(out);
     const len = c.sampleRate * 2.6, ir = c.createBuffer(2, len, c.sampleRate); for (let h = 0; h < 2; h++) { const d = ir.getChannelData(h); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.6; }
     this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.5; this.rev.connect(rg); rg.connect(this.music); this.revS = c.createGain(); this.revS.gain.value = 0.22; this.revS.connect(this.rev);
@@ -19,7 +19,20 @@ export class Sound {
     this.lay = {}; for (const k of ['pad', 'bass', 'ost', 'drum', 'brass']) { const g = c.createGain(); g.gain.value = 0; g.connect(this.music); const s = c.createGain(); s.gain.value = k === 'bass' || k === 'drum' ? 0.12 : 0.55; g.connect(s); s.connect(this.rev); this.lay[k] = g; }
     this.step = 0; this.next = c.currentTime + 0.1; this.timer = setInterval(() => this.sched(), 60);
   }
-  setVol(k, v) { this.vol[k] = v; if (this.on) this[k].gain.setTargetAtTime(k === 'music' ? v * 0.55 : v, this.c.currentTime, 0.05); }
+  // spoken lines load after the game does; until then the subtitles carry on alone
+  async loadVoices() { if (this.vo) return; try { this.vo = await import('./voices.js'); this.buf = {}; } catch { this.vo = null; } }
+  async clip(id) { if (this.buf[id]) return this.buf[id]; const s = atob(this.vo.CLIPS[id]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return (this.buf[id] = await this.c.decodeAudioData(u.buffer)); }
+  async speak(id, { v = 1, pan = 0, story = false } = {}) {
+    if (!this.on || !this.vo?.CLIPS[id] || !(this.vol.voice > 0)) return; const turn = story ? (this.turn = (this.turn || 0) + 1) : 0;
+    let b; try { b = await this.clip(id); } catch { return; } if (story && turn !== this.turn) return; const c = this.c, s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner?.(); s.buffer = b; g.gain.value = v * this.vol.voice * 1.5; s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(this.out); } else g.connect(this.out); if (!story) g.connect(this.revS);
+    if (story) { this.hush(); this.line = s; this.lineEnd = c.currentTime + b.duration; this.music.gain.setTargetAtTime(this.vol.music * 0.24, c.currentTime, 0.12); this.music.gain.setTargetAtTime(this.vol.music * 0.55, c.currentTime + b.duration, 0.5); } s.start(); this.said = (this.said || 0) + 1; return b.duration;
+  }
+  hush() { try { this.line?.stop(); } catch { /* already over */ } this.line = null; this.lineEnd = 0; }
+  // a short shout, picked so the same one is not heard twice running; never over a story line
+  shout(who, ev, o = {}) {
+    if (!this.on || !this.vo) return; const t = this.c.currentTime, L = this.vo.BARKS[who]?.[ev]; if (!L || t < (this.lineEnd || 0) + 0.2 || t < (this.nextShout || 0)) return; this.heard ||= {}; const k = who + ev; let i = (Math.random() * L.length) | 0; if (L.length > 1 && i === this.heard[k]) i = (i + 1) % L.length; this.heard[k] = i; this.nextShout = t + (o.gap ?? 1.7); this.speak(L[i], o);
+  }
+  setVol(k, v) { this.vol[k] = v; if (this.on && this[k]) this[k].gain.setTargetAtTime(k === 'music' ? v * 0.55 : v, this.c.currentTime, 0.05); }
   frame(speed, alt, mode) { // mode: 0 calm, 1 flying, 2 fight
     if (!this.on) return; const t = this.c.currentTime, s = Math.min(1, speed / 62), g = (p, v, k = 0.12) => p.setTargetAtTime(v, t, k);
     g(this.wind.g.gain, s * s * 0.55); g(this.wind.fl.frequency, 280 + s * 1150); g(this.wind2.g.gain, s ** 3 * 0.14); g(this.city.g.gain, 0.34 * Math.exp(-Math.max(0, alt) / 45) + 0.05);

@@ -20,11 +20,11 @@ async function unpack(b) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(M, 4));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2); return g;
 }
-export async function loadBodies(names = ['kite', 'thug', 'striker', 'gunner', 'bruiser', 'cit0', 'cit1', 'cit2']) { await Promise.all(names.flatMap(k => [0, 1].map(async l => { if (BODIES[k + l]) { GEO[k + l] ||= await unpack(BODIES[k + l]); delete BODIES[k + l]; } }))); }
+export async function loadBodies(names = ['kite', 'thug', 'striker', 'gunner', 'bruiser', 'cit0', 'cit1', 'cit2', 'blank', 'tome', 'ines', 'lina', 'bento']) { await Promise.all(names.flatMap(k => [0, 1].map(async l => { if (BODIES[k + l]) { GEO[k + l] ||= await unpack(BODIES[k + l]); delete BODIES[k + l]; } }))); }
 
 const PAINT = {
   vsHead: 'attribute vec4 aM;varying vec3 vB;varying vec3 vBN;varying vec4 vM;\n', vs: 'vB=position;vBN=normal;vM=aM;',
-  fsHead: /* glsl */`varying vec3 vB;varying vec3 vBN;varying vec4 vM;uniform vec3 pal[16];uniform float kind,flash,wrap,seed,storm;float sR,sM,sH,sA;vec3 sE;
+  fsHead: /* glsl */`varying vec3 vB;varying vec3 vBN;varying vec4 vM;uniform vec3 pal[16];uniform float kind,flash,wrap,seed,storm,scar;float sR,sM,sH,sA;vec3 sE;
   float ln(float d,float w){float a=fwidth(d);return smoothstep(w+a,max(0.,w-a),abs(d));}
   float st(float d,float along,float w){return ln(d,w)*smoothstep(.25,.4,abs(fract(along*170.)-.5));}      // a line of stitches
   float kd(vec2 e){return abs(e.x)*(e.y>0.?1.45:.78)+abs(e.y)*(e.y>0.?1.:.72);}                               // the kite emblem
@@ -57,7 +57,9 @@ const paint = u => ({
       if(T==11){sE=pal[3]*(1.4+1.2*uNight+.5*sin(uTime*2.4));}
       if(C==12){float s=sin(ang*2.);c*=.9+.1*s;float bd=fract((b.y+cos(ang)*.012)*30.);if(bd<.16)c=mix(c,pal[1]*1.1+.1,.55);}
       if(C==6&&T==0){float k=an.y>.8?0.:1.;sti=max(sti,.6*mid*smoothstep(.3,.45,abs(fract((q.x+q.y)*140.)-.5)));}
-    }else if(kind<9.){                                                                                // ---- the Magpies
+    }else if(kind>5.5&&kind<6.5){                                                                      // ---- the Anormal Family: one sleeve and the other leg in their own colour
+      if(C==0){if(arm&&b.x>0.&&ax>.235)c=pal[1];if(leg&&b.x<0.&&b.y<.8)c=pal[1];if(arm)seam=max(seam,ln(ax-.235,.0016));if(leg)seam=max(seam,ln(b.y-.8,.0016));if(!arm&&!leg){float s=b.y-1.27-b.x*.62;if(abs(s)<.034)c=pal[1];if(abs(abs(s)-.047)<.0045)c=vec3(.72,.68,.6);sti=max(sti,st(abs(s)-.04,b.x,.0009));seam=max(seam,ln(ax-.128,.0013));}sti=max(sti,st(ax-.245,b.y,.0009)*(arm?1.:0.));}
+    }else if(kind<4.5){                                                                                // ---- the Magpies
       if(C==0&&T<=1&&kind<1.5){float oe=ax-.026-max(0.,b.y-1.22)*.2;if(b.z>.03&&oe<.0075&&b.y>1.08&&b.y<1.5){float t=step(.45,fract(b.y*150.));c=mix(vec3(.1,.1,.1),vec3(.62,.6,.55),t);sM=.8*t;sR=.4;}if(arm){float w=ax-.30-.055*abs(sin(ang*.5+.4));if(w>0.&&w<.115){float f=fract((ax-.03*abs(sin(ang*4.)))*26.);c=mix(c,pal[1],step(.22,f));}}else if(b.z<0.){float v=b.y-1.33-ax*.55;for(int i=0;i<3;i++){float d=v+float(i)*.036;if(abs(d)<.011&&ax<.135-float(i)*.03)c=pal[1];}}seam=max(seam,ln(ax-.205,.0015)*step(1.3,b.y));sti=max(sti,st(ax-.212,b.y+b.z,.0009)*step(1.3,b.y));}
       if(C==0&&kind>1.5&&kind<2.5){if(arm){if(ax>.3&&ax<.318||ax>.326&&ax<.336)c=pal[3];}else{float s=ax-(.06+(b.y-1.)*.12);if(b.z>0.&&s<0.)c=pal[2];seam=max(seam,ln(s,.0016)*step(0.,b.z));if(b.z<0.){float d=abs(ax-(1.4-b.y)*.5);if(d<.012&&b.y<1.4&&b.y>1.1)c=pal[3];}if(ax<.0035&&b.z>.05&&b.y<1.5){c=vec3(.4);sR=.35;sM=.8;}}}
       if(C==0&&kind>2.5&&kind<3.5){float g=fract(b.y*22.),h=fract((arm?ax:b.x)*22.);seam=max(seam,ln(ax-.2,.0014)*step(1.3,b.y));if(arm&&ax>.26&&ax<.3)c=pal[3];if(ax>.652)c*=.25;}
@@ -94,6 +96,8 @@ const paint = u => ({
     if(b.y<.4&&T!=6)c=mix(c,vec3(.2,.17,.14),.32*smoothstep(.3,.0,b.y)*(.4+.8*n1));
     sA=mix(.22,1.,smoothstep(0.,.9,ao));if(T==9||T==8)sA=mix(.6,1.,ao);c*=mix(.45,1.,sA);
     if(wrap>0.){float w=step(.62,sin(b.y*46.+b.x*13.+sin(b.z*30.)));if(b.y<wrap*1.7&&b.y>.3){c=mix(c,vec3(.95,.86,.66),w);sE+=vec3(.9,.6,.25)*w*.35;sR=mix(sR,.6,w);sM*=1.-w;sH+=w*.002*mid;}}
+    if(kind>4.5&&kind<5.5){                                                                          // the Blank: plaster white, scratched through to something dark
+      c=vec3(.86,.85,.82)*(.93+.08*n1);sR=.74;vec2 p0=vec2(b.x+b.z*.75,b.y+b.z*.22);float s=0.;for(int i=0;i<3;i++){float k=float(i),sz=3.2+k*3.1;vec2 p=p0*sz+k*7.3+seed*19.;vec2 id=floor(p),f=fract(p)-.5;float h=h21(id+k*3.),a=.5+(h21(id+9.)-.5)*1.5+(h>.8?1.6:0.);f=mat2(cos(a),-sin(a),sin(a),cos(a))*f;float n=h21(id+4.)>.55?3.:1.;float x=f.x+.018*sin(f.y*23.+h*40.)+.01*sin(f.y*71.);if(n>2.)x=abs(x)>.1?9.:mod(x+.033,.066)-.033;float w=.0105*(1.-smoothstep(.2,.44,abs(f.y)))*(.5+h),aa=max(.002,length(fwidth(p0))*sz*.7);if(h>.38/scar)s=max(s,smoothstep(w+aa,max(0.,w-aa),abs(x))*step(.001,w));}c=mix(c,vec3(.03,.028,.03),s*.93);sH-=s*.0016*mid;sR=mix(sR,.95,s);sM=0.;c*=mix(.5,1.,sA);if(scar>1.)sE+=vec3(3.)*s*(scar-1.);}
     if(storm>.01){float q0=floor(uTime*13.);float v=abs(vn(b.xy*9.+b.z*6.+q0*3.7)-.5)+abs(vn(b.zy*17.-q0*2.3)-.5)*.5;sE+=vec3(.2,1.,.68)*(smoothstep(.1,.0,v)*2.6+.05)*min(1.,storm);}
     diffuseColor.rgb=c;sE+=vec3(1.,.95,.85)*flash;}`.replace("if(b.y>1.47)c=mix(pal[0],pal[2],step(.0,hypot2(b)-.0));", 'if(b.y>1.478&&ax<.12)c=pal[1];'),
   rough: 'roughnessFactor=sR;', metal: 'metalnessFactor=sM;', normal: 'normal=bump(normal,sH,-vViewPosition);',
@@ -108,7 +112,7 @@ export function walkers(name, n) {
     f.pose(p, 1, 1e3); f.g = 0.45; f.root.position.set(0, 0.98, 0); f.root.updateMatrixWorld(true); m.skeleton.update();
     for (let i = 0; i < N; i++) { const o = (k * rows * W + i) * 4; a.fromBufferAttribute(g0.attributes.position, i); b.fromBufferAttribute(g0.attributes.normal, i).multiplyScalar(0.02).add(a); m.applyBoneTransform(i, a); m.applyBoneTransform(i, b); a.applyMatrix4(m.matrixWorld); b.applyMatrix4(m.matrixWorld); b.sub(a).normalize(); P[o] = a.x; P[o + 1] = a.y; P[o + 2] = a.z; Q[o] = b.x; Q[o + 1] = b.y; Q[o + 2] = b.z; }
   }
-  const tex = d => { const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, u = { tP: { value: tex(P) }, tN: { value: tex(Q) }, kind: { value: 10 }, flash: { value: 0 }, wrap: { value: 0 }, storm: { value: 0 } };
+  const tex = d => { const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, u = { tP: { value: tex(P) }, tN: { value: tex(Q) }, kind: { value: 10 }, flash: { value: 0 }, wrap: { value: 0 }, storm: { value: 0 }, scar: { value: 1 } };
   const vh = `uniform sampler2D tP,tN;attribute vec2 iP;attribute vec4 aM;varying vec3 vB;varying vec3 vBN;varying vec4 vM;flat varying float seed;\nvec3 fet(sampler2D t){float f=fract(iP.x/6.2831853)*${F}.;int a=int(f),v=gl_VertexID;ivec2 c=ivec2(v%${W},v/${W});return mix(texelFetch(t,c+ivec2(0,(a%${F})*${rows}),0).xyz,texelFetch(t,c+ivec2(0,((a+1)%${F})*${rows}),0).xyz,fract(f));}\n`;
   const p0 = paint(u), civ = s => s.replace(/pal\[C\]/g, 'civ(C)').replace(/pal\[C==8\?14:C\]/g, 'civ(C)').replace(/pal\[(\d+)\]/g, 'civ($1)');
   const mat = std({ color: 0xffffff }, { ...p0, vsHead: vh, vsn: 'objectNormal=fet(tN);', vs: 'vB=position;vBN=normal;vM=aM;seed=fract(iP.y*.6180339);transformed=fet(tP)*(.94+.11*fract(iP.y*.37));',
@@ -135,15 +139,16 @@ export const GANG = {
   bruiser: () => [col(0x241d1b), col(0xcfc9ba), col(0x33363c), col(0xc7a13e), 0, col(0xcac4b6), col(0x3a3532), col(0x8c7a55), 0, col(0x211a17)],
 };
 const gangPal = k => { const p = GANG[k](); p[4] = col(pick(SKINS)); p[8] ||= col(0x222222); p[13] = col(pick(IRIS), 0.55); p[14] = col(pick(HAIRS)); return p; };
-const KINDS = { kite: 0, thug: 1, striker: 2, gunner: 3, bruiser: 4 };
+const KINDS = { kite: 0, thug: 1, striker: 2, gunner: 3, bruiser: 4, blank: 5, tome: 6, ines: 6, lina: 6, bento: 6 };
+export { col, SKINS as SKIN_TONES };
 
 export class Figure {
   constructor(scene, { body, palette, geo, scale = 1 }) {
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root);
     this.b = {}; const bones = [];
     for (const n of NAMES) { const [p, x, y, z] = J[n], b = new THREE.Bone(), q = p ? J[p] : null; b.position.set(x - (q ? q[1] : 0), y - (q ? q[2] : 0), z - (q ? q[3] : 0)); b.name = n; this.b[n] = b; bones.push(b); if (p) this.b[p].add(b); }
-    this.u = { pal: { value: Array.from({ length: 16 }, () => new THREE.Color(0.2, 0.2, 0.2)) }, kind: { value: KINDS[body] ?? 10 }, flash: { value: 0 }, wrap: { value: 0 }, storm: { value: 0 }, seed: { value: Math.random() } };
-    this.colors(palette || gangPal(body));
+    this.u = { pal: { value: Array.from({ length: 16 }, () => new THREE.Color(0.2, 0.2, 0.2)) }, kind: { value: KINDS[body] ?? 10 }, flash: { value: 0 }, wrap: { value: 0 }, storm: { value: 0 }, scar: { value: 1 }, seed: { value: Math.random() } };
+    this.colors(palette || (GANG[body] ? gangPal(body) : []));
     this.mat = std({ color: 0xffffff }, paint(this.u)); this.lods = [0, 1].map(l => new THREE.SkinnedMesh(geo || GEO[body + l], this.mat)); this.mesh = this.lods[0]; this.gripR = 0; this.gripL = 0; this.g = 0.35;
     this.body.position.y = -0.98; this.pivot = new THREE.Group(); this.root.remove(this.body); this.root.add(this.pivot); this.pivot.add(this.body);
     this.body.add(this.b.hips); this.body.add(...this.lods); this.body.updateMatrixWorld(true);

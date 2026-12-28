@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ, rng } from './citydata.js';
 import { std } from './gfx.js';
 import { Gantry } from './combat.js';
+import { Ally, Blank, FAMILY } from './anormal.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = (a, b) => a + Math.random() * (b - a);
 
 export const CHAPTERS = [
@@ -10,7 +11,11 @@ export const CHAPTERS = [
   { name: 'Loose cargo', text: 'A stolen courier drone is loose over midtown.' },
   { name: 'Three quiet towers', text: 'The Magpies have jammed the harbour radio.' },
   { name: 'The Gantry', text: 'Something very large is awake in the foundry yard.' },
+  { name: 'The Anormal Family', text: 'Four strangers in mismatched suits are fighting something white.' },
+  { name: 'Torn pages', text: 'Pieces of the city are being crossed out of history.' },
+  { name: 'The Blank', text: 'It wants every story to start over, without anyone in it.' },
 ];
+export const ARC = 4; // the first four chapters are the Magpies; the rest are the Family's, open from the start
 const glow = (c, k = 2.5, op = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: op < 1, opacity: op, depthWrite: op >= 1, side: THREE.DoubleSide });
 
 export class Story {
@@ -36,7 +41,7 @@ export class Story {
 
   run(list, name) { this.q = list.slice(); this.busy = name; this.next(); }
   next() { const s = this.step = this.q.shift() || null; if (s) { s.t = 0; this.ui.goal(s.text, s.hint); s.start?.call(this, s); } else { this.busy = null; this.ui.goal(''); } }
-  abort() { this.q = []; this.step?.stop?.call(this, this.step); this.step = null; this.busy = null; this.c.clear(); this.drone.visible = false; this.killRings(); this.ui.goal(''); this.ui.timer(''); }
+  abort() { this.q = []; this.step?.stop?.call(this, this.step); this.step = null; this.busy = null; this.c.clear(); this.part(); this.sky?.(null); this.ui.boss(''); this.drone.visible = false; this.killRings(); this.ui.goal(''); this.ui.timer(''); }
   say(t, who = 'Odile') { this.ui.say(t, who); }
 
   /* step makers */
@@ -45,7 +50,8 @@ export class Story {
   fight(at, kinds, text, line) { return { text, at, fight: true, start(s) { this.squad(at, kinds); s.list = this.c.list.slice(-kinds.length); if (line) this.say(line); }, tick(s) { const left = s.list.filter(e => e.alive).length; if (left !== s.left) { s.left = left; this.ui.goal(text, `${left} left`); } if (!left) this.next(); } }; }
 
   chapter(n) {
-    this.abort(); const p = this.pl; this.ui.banner(CHAPTERS[n].name, `Chapter ${n + 1}`); const fin = { text: '', start() { this.save.ch = Math.max(this.save.ch, n + 1); this.xp(400); this.snd.play('done'); this.ui.banner(n === 3 ? 'Port Solace sleeps easy' : 'Chapter complete', '+400 xp'); this.persist(); this.next(); if (n === 3) this.say('That is the harbour quiet again. Go on, enjoy the wind. You have earned it.'); } };
+    this.abort(); this.ui.hush?.(); const p = this.pl; this.ui.banner(CHAPTERS[n].name, `Chapter ${n + 1}`); const fin = { text: '', start() { if (n < ARC) this.save.ch = Math.max(this.save.ch, n + 1); else this.save.arc = Math.max(this.save.arc || 0, n - ARC + 1); this.xp(400); this.snd.play('done'); this.ui.banner(n === 3 ? 'Port Solace sleeps easy' : n === 6 ? 'History holds' : 'Chapter complete', '+400 xp'); this.persist(); this.next(); if (n >= ARC) this.leave = 9; if (n === 3) this.say('That is the harbour quiet again. Go on, enjoy the wind. You have earned it.'); } };
+    if (n >= ARC) return this.arc(n, fin);
     if (n === 0) { const at = this.roof(p.p.x + 120, p.p.z + 120, 20, 70); this.run([
       this.do('Leap off and swing', 'Hold {swing} in the air', e => e.type === 'attach', 3, 'Morning, Kite. Cables are rewound and the wind is behind you. Off you go.'),
       this.do('Let go on the upswing for a boost', 'Release {swing} as you rise past the bottom', e => e.type === 'release' && e.perfect, 2, 'Let go while you are still climbing. That is where the speed lives.'),
@@ -54,6 +60,25 @@ export class Story {
     if (n === 1) this.run([this.go(this.roof(190, 40, 45, 150), 'Get above midtown', 12, 'A courier drone has gone astray with the hospital post aboard. Get up high.'), this.chase(), this.fight(this.roof(190, 120, 20, 90), ['striker', 'gunner', 'thug', 'gunner'], 'Clear the thieves\u2019 roof', 'Got it. Their controller is on this roof, and he brought friends. Two have rifles.'), fin], 'ch');
     if (n === 2) { const ex = [], L = [], T = [['thug', 'gunner', 'striker', 'thug'], ['bruiser', 'gunner', 'striker'], ['bruiser', 'thug', 'striker', 'gunner', 'striker']], S = ['Three jammers, three towers. Start with the nearest.', 'One down. The next lot have hired a big fellow.', 'Last one. They know you are coming.'];[[-320, 60], [-60, -120], [210, 200]].forEach(([x, z], i) => { const a = this.roof(x, z, 28, 130, ex); ex.push(a); L.push(this.go(a, `Reach jammer ${i + 1} of 3`, 12, S[i]), this.fight(a, T[i], 'Shut down the jammer crew')); }); this.run([...L, fin], 'ch'); }
     if (n === 3) { const Y = this.city.yard; this.run([this.go({ x: Y.x, y: 1, z: Y.z }, 'Go to the foundry yard', 30, 'That was not thunder. They have woken the old Gantry in the foundry yard.'), { text: 'Break the four glowing couplings', hint: 'Get close and press {strike} to cable in', at: { x: Y.x, y: 9, z: Y.z }, start() { this.c.boss = new Gantry(this.c, Y.x, Y.z + 6); this.say('Swing in close and hit the couplings on its flanks. Mind the feet.'); this.ui.boss('The Gantry'); }, tick(s) { const b = this.c.boss; if (!b) return; const tot = b.nodes.reduce((a, q) => a + q.max, 0), hp = b.nodes.reduce((a, q) => a + Math.max(0, q.hp), 0); this.ui.bossHp(hp / tot); if (!b.nodes.slice(0, 4).some(q => q.alive) && !s.c) { s.c = 1; this.ui.goal('Strike the core on its back', 'Use {strike} from above'); } if (!b.alive) { s.e = (s.e || 0) + 1 / 60; if (s.e > 3.4) { this.ui.boss(''); this.c.clear(); this.next(); } } }, stop() { this.ui.boss(''); } }, fin], 'ch'); }
+  }
+  /* ---------- the Anormal Family ---------- */
+  meet(at) { if (this.c.allies.length) return; Object.keys(FAMILY).forEach((k, i) => { const a = i * 1.57 + 0.5, x = at.x + Math.sin(a) * 2.6, z = at.z + Math.cos(a) * 2.6; this.c.allies.push(new Ally(this.c, k, x, this.city.topAt(x, z, at.y + 3), z, i)); }); this.leave = 0; if (this.save.arc) this.c.bark('Tomé', 'join', null, 0.5); }
+  part() { this.c.allies.forEach(a => { this.fx.burst(a.chest, 24, 4, { c: a.k.tint, k: 2.5, life: 0.6, size: 0.13 }); a.dispose(); }); this.c.allies = []; this.leave = 0; }
+  talk(lines, text = 'Hear them out') { return { text, start(s) { s.d = 0; for (const [w, t] of lines) { this.say(t, w); s.d += 1.8 + t.length * 0.042; } }, tick(s) { if (s.t > s.d) this.next(); } }; }
+  page(at, i, n, line) { return { text: `Catch the torn page (${i} of ${n})`, at, start(s) { if (line) this.say(...line); const m = s.m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.25, 6, 1), glow(0xf6f2e8, 2.2)); const P = m.geometry.attributes.position; for (let q = 0; q < P.count; q++) P.setZ(q, Math.sin(P.getX(q) * 5) * 0.1); this.scene.add(m); }, tick(s) { const p = this.pl.p, y = at.y + 1.9 + Math.sin(s.t * 2) * 0.35; s.m.position.set(at.x, y, at.z); s.m.rotation.set(0.25, s.t * 1.8, 0.2); if (Math.random() < 0.3) this.fx.add(at.x + R(-0.6, 0.6), y + R(-0.6, 0.6), at.z + R(-0.6, 0.6), 0, 1, 0, { c: 0xf6f2e8, k: 2, life: 0.8, size: 0.08 }); if (Math.hypot(p.x - at.x, p.z - at.z) < 3.6 && Math.abs(p.y - y) < 3.6) { this.snd.play('pick'); this.fx.burst(s.m.position, 40, 7, { c: 0xf6f2e8, k: 3, life: 0.6, size: 0.13 }); this.xp(30); s.stop.call(this, s); this.next(); } }, stop(s) { s.m?.removeFromParent(); s.m?.geometry.dispose(); } }; }
+  arc(n, fin) {
+    const p = this.pl.p, Y = this.city.yard, call = at => ({ text: '', start() { this.meet(at); this.next(); } });
+    if (n === 4) { const at = this.roof(p.x + 90, p.z - 80, 22, 80), b = this.roof(at.x + 90, at.z - 70, 22, 90, [at]); this.run([
+      { ...this.go(at, 'Find out who is fighting up there', 13, 'There is a fight on a roof near you, and it is nobody I know. Four people. And something white.'), }, call(at), this.fight(at, ['draft', 'draft', 'draft', 'draft'], 'Help the strangers', 'They have no faces, Kite. They look like someone started drawing a person and gave up.'),
+      this.talk([['Tomé', 'Nice cables. We are the Anormal Family. I am Tomé, and I weigh whatever I feel like.'], ['Inês', 'Inês. I am usually in three places. Sorry about that.'], ['Bento', 'Bento! I skip the boring seconds.'], ['Vó Lina', 'And I am the grandmother. I sew. Tonight I am sewing yesterday back onto today.'], ['Vó Lina', 'The thing that made those is called the Blank. It wants to rewrite history until none of us were ever in it.']], 'Meet the Anormal Family'),
+      this.go(b, 'Follow the white shapes', 12, 'More of them two roofs over. Take your new friends.'), this.fight(b, ['draft', 'draftBig', 'draft', 'draft', 'draft'], 'Clear the roof together'), fin], 'ch'); }
+    if (n === 5) { const ex = [], at = [[-120, -60], [40, -190], [190, -40], [120, 150]].map(([x, z]) => { const r = this.roof(p.x * 0.3 + x, p.z * 0.3 + z, 26, 120, ex); ex.push(r); return r; }); this.run([call({ x: p.x, y: p.y, z: p.z }),
+      this.page(at[0], 1, 4, ['The bakery on Fourth is gone. Not closed. Nobody remembers it but us. Pages are blowing over the roofs, catch them.', 'Vó Lina']), this.fight(at[0], ['draft', 'draft', 'draft', 'draft'], 'Keep the page safe'), this.page(at[1], 2, 4, ['I just forgot my own middle name. Hurry, please.', 'Bento']), this.page(at[2], 3, 4, ['The ferry bell stopped ringing a minute ago, and my log says there never was a ferry.', 'Odile']), this.fight(at[2], ['draftBig', 'draft', 'draft', 'draft', 'draftBig'], 'Hold the roof'), this.fight(at[2], ['draft', 'draft', 'draft', 'draft', 'draft', 'draft'], 'Hold it a little longer', 'More of them. It is running out of ideas, so it is copying itself.'),
+      this.page(at[3], 4, 4, ['Last one. I can hear it writing.', 'Inês']), this.talk([['The Blank', 'You are holding a mistake. I am correcting it.'], ['Tomé', 'It talks. I liked it better when it did not talk.'], ['Vó Lina', 'It will finish at the foundry yard, where there is room. So that is where we stop it.']], 'Something is listening'), fin], 'ch'); }
+    if (n === 6) this.run([this.go({ x: Y.x, y: 1, z: Y.z }, 'Go to the foundry yard', 30, 'The sky over the foundry has gone pale. All four of them are with you. So am I.'), call({ x: this.city.yard.x, y: 0, z: Y.z + 14 }),
+      { text: 'Stop the Blank', hint: 'Dodge the black lines. When it rises to rewind, hit it hard', at: { x: Y.x, y: 2, z: Y.z }, fight: true, start(s) { const b = s.b = new Blank(this.c, Y.x, Y.z - 6, k => this.sky?.(k)); b.arena = true; this.c.list.push(b); this.ui.boss('The Blank'); this.say('I have read this night many times. It is better without you.', 'The Blank'); this.say('Its lines strike out whatever they cross. Do not stand on them, dear.', 'Vó Lina'); },
+        tick(s, dt) { const b = s.b; s.at = null; this.ui.bossHp(b.hp / b.max); if (!b.alive) { s.e = (s.e || 0) + dt; if (s.e > 3.8) { this.ui.boss(''); this.sky?.(null); this.next(); } } }, stop() { this.ui.boss(''); this.sky?.(null); } },
+      this.talk([['The Blank', 'Then I was wrong. Write that down.'], ['Bento', 'The bakery is back! It smells like it never left!'], ['Tomé', 'You ever want a fifth chair at the table, Kite, it is yours.'], ['Vó Lina', 'We will look in on you. Families do.']], 'It is over'), fin], 'ch');
   }
   chase() { return { text: 'Stay close to the drone', start(s) { s.k = 0; const p = this.pl.p; s.i = Math.round(p.x / G.px + G.cols / 2); s.j = Math.round(p.z / G.pz + G.rows / 2); s.i = Math.max(1, Math.min(G.cols - 1, s.i)); s.j = Math.max(1, Math.min(G.rows - 1, s.j)); s.d = [0, -1]; this.drone.visible = true; this.drone.position.set(roadX(s.i), 45, roadZ(s.j)); s.at = this.drone.position; this.say('There! Keep on its tail and your cable will hook it.'); this.pickTurn(s); },
     tick(s, dt) { const D = this.drone.position, p = this.pl.p, d = D.distanceTo(p), sp = d < 16 ? 36 : d < 40 ? 29 : d < 80 ? 19 : 8, to = V(roadX(s.i), s.y, roadZ(s.j)).sub(D), L = to.length(); if (L < 9) this.pickTurn(s); to.divideScalar(L || 1); D.addScaledVector(to, sp * dt); this.drone.rotation.y += Math.atan2(Math.sin(Math.atan2(to.x, to.z) - this.drone.rotation.y), Math.cos(Math.atan2(to.x, to.z) - this.drone.rotation.y)) * dt * 5; this.fx.add(D.x, D.y, D.z, R(-1, 1), R(-1, 1), R(-1, 1), { c: 0xff7040, k: 2, life: 0.7, size: 0.16 }); s.k = Math.max(0, Math.min(1, s.k + dt * (d < 24 ? 0.085 : -0.01))); if (d < 7) s.k += dt * 0.25; this.ui.goal('Stay close to the drone', `Hooked ${Math.round(s.k * 100)}%`); if (s.k >= 1) { this.lines.fire(o => this.hero.hand(1, o), D.clone(), { life: 0.5 }); this.snd.play('line'); this.fx.burst(D, 50, 10, { c: 0xffc070, k: 3, life: 0.6, size: 0.2 }); this.drone.visible = false; this.xp(120); this.next(); } }, stop() { this.drone.visible = false; } }; }
@@ -70,17 +95,18 @@ export class Story {
   }
   level() { return 1 + Math.floor(Math.sqrt(this.save.xp / 220)); }
   xp(n) { const a = this.level(); this.save.xp += n; const b = this.level(); if (b > a) { this.ui.banner(`Level ${b}`, 'More health, harder hits, faster cables'); this.snd.play('done'); } this.apply(); this.persist(); }
-  apply() { const l = this.level(); this.c.maxHp = 100 + (l - 1) * 8; this.c.dmg = 1 + (l - 1) * 0.05; this.pl.boost = 1 + Math.min(0.2, (l - 1) * 0.015); }
+  apply() { const l = this.level(); this.c.level = l; this.c.tough = 1 + (l - 1) * 0.06; this.c.maxHp = 100 + (l - 1) * 8; this.c.dmg = 1 + (l - 1) * 0.05; this.pl.boost = 1 + Math.min(0.2, (l - 1) * 0.015); }
   event(e) { this.step?.on?.call(this, this.step, e); }
 
   update(dt, inp) {
-    this.time += dt; const p = this.pl.p, M = this.marks; M.length = 0; const s = this.step; if (s) { s.t += dt; s.tick?.call(this, s, dt); }
+    this.time += dt; if (this.leave > 0 && (this.leave -= dt) <= 0) this.part(); const p = this.pl.p, M = this.marks; M.length = 0; const s = this.step; if (s) { s.t += dt; s.tick?.call(this, s, dt); }
     if (this.step?.at) M.push({ ...pick(this.step.at), c: '#ffb04a', k: 'goal' });
     let near = null;
     if (!this.busy) {
       if (this.save.ch < 4 && this.hub) { M.push({ ...this.hub, y: this.hub.y + 2, c: '#ffb04a', k: 'story', label: CHAPTERS[this.save.ch].name }); if (dist(p, this.hub) < 7) near = { t: `Start chapter ${this.save.ch + 1}: ${CHAPTERS[this.save.ch].name}`, f: () => this.chapter(this.save.ch) }; }
+      const ar = ARC + (this.save.arc || 0); if (ar < CHAPTERS.length && this.hub2) { M.push({ ...this.hub2, y: this.hub2.y + 2, c: '#f4f1ea', k: 'story', label: CHAPTERS[ar].name }); if (dist(p, this.hub2) < 7) near = { t: `Start chapter ${ar + 1}: ${CHAPTERS[ar].name}`, f: () => this.chapter(ar) }; }
       for (const r of this.races) { const q = r.start; if (Math.hypot(q.x - p.x, q.z - p.z) < 420) M.push({ x: q.x, y: q.y + 2, z: q.z, c: '#7ff0e0', k: 'race', label: r.name }); if (dist(p, q) < 6) { const b = this.save.races[r.id]; near = { t: `Run ${r.name}${b ? `. Best ${b.t} s` : ''}`, f: () => this.race(r) }; } }
-      if (this.crimeAt) { const c = this.crimeAt; c.t -= dt; M.push({ x: c.x, y: c.y + 2, z: c.z, c: '#ff6a4d', k: 'crime', label: c.label }); if (dist(p, c) < 48) { this.crimeAt = null; this.run([this.fight(c, c.kinds, c.label), { text: '', start() { this.xp(140); this.ui.banner('Street cleared', '+140 xp'); this.snd.play('done'); this.next(); } }], 'crime'); } else if (c.t < 0) this.crimeAt = null; } else if ((this.crimeT -= dt) < 0) { this.crimeT = R(35, 70); this.crime(); }
+      if (this.crimeAt) { const c = this.crimeAt; c.t -= dt; M.push({ x: c.x, y: c.y + 2, z: c.z, c: '#ff6a4d', k: 'crime', label: c.label }); if (dist(p, c) < 48) { this.crimeAt = null; if ((this.save.arc || 0) > 2 && Math.random() < 0.6) { this.meet(c); this.say('We were passing. Mind if we join?', 'Tomé'); } this.run([{ ...this.fight(c, c.kinds, c.label) }, { text: '', start() { this.leave = 7; this.xp(140); this.ui.banner('Street cleared', '+140 xp'); this.snd.play('done'); this.next(); } }], 'crime'); } else if (c.t < 0) this.crimeAt = null; } else if ((this.crimeT -= dt) < 0) { this.crimeT = R(35, 70); this.crime(); }
     }
     this.near = near; if (near && inp.okP) near.f();
     for (const k of this.kites) if (k.m.visible) { const d = Math.hypot(k.x - p.x, k.y - p.y, k.z - p.z); if (d < 200) { k.m.rotation.y = this.time * 1.4 + k.i; k.m.position.y = k.y + Math.sin(this.time * 2 + k.i) * 0.2; if (d < 90) M.push({ x: k.x, y: k.y + 1, z: k.z, c: '#ffd9a0', k: 'kite', small: d > 45 }); if (d < 2.6) { k.m.visible = false; this.save.kites.push(k.i); this.snd.play('pick'); this.fx.burst(V(k.x, k.y, k.z), 40, 6, { c: 0xffb050, k: 3, life: 0.8, size: 0.13 }); this.ui.toast(`Lost kite ${this.save.kites.length} of ${this.kites.length}`); this.xp(45); } } }

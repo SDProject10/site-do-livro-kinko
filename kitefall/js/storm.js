@@ -5,7 +5,7 @@ import { clip } from './moves.js';
 import { POSE } from './rig.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = (a, b) => a + Math.random() * (b - a), MINT = 0x8dffd2;
 export const POWERS = {
-  p1: { name: 'Thunderclap', cd: 7 }, p2: { name: 'Live wire', cd: 5 }, p3: { name: 'Skyfall', cd: 10 }, p4: { name: 'Reel in', cd: 12 }, surge: { name: 'Stormheart', cd: 0 },
+  p1: { name: 'Thunderclap', cd: 9 }, p2: { name: 'Live wire', cd: 6 }, p3: { name: 'Skyfall', cd: 13 }, p4: { name: 'Reel in', cd: 14 }, surge: { name: 'Stormheart', cd: 0 },
 };
 
 /* ---------- lightning: jagged ribbons that always face the camera ---------- */
@@ -40,7 +40,7 @@ export class Storm {
   burst(p, r) { const n = 9, t = R(0, 6); for (let i = 0; i < n; i++) { const a = t + i / n * 6.283, q = r * R(0.6, 1), e = V(p.x + Math.sin(a) * q, 0, p.z + Math.cos(a) * q); e.y = this.c.city.topAt(e.x, e.z, p.y + 1.5) + 0.1; if (Math.abs(e.y - p.y) > 3) e.y = p.y; this.arcs.fire(V(p.x, p.y + 0.3, p.z), e, { life: R(0.25, 0.5), w: 0.2 }); } this.c.fx.ring(p, r, MINT, 0.55); }
   hold(dur, run, o = {}) { const c = this.c, p = c.pl; c.unlink(); c.act = { storm: true, t: 0, dur, run, pose: POSE.windup, k: 26, ...o }; c.inv = Math.max(c.inv, dur + 0.15); p.set('scripted'); }
   end(vx = 0, vy = 0, vz = 0) { const c = this.c, p = c.pl; c.act = null; p.v.set(vx, vy, vz); p.set(p.p.y - 0.96 <= c.city.topAt(p.p.x, p.p.z, p.p.y) + 0.12 && vy <= 0 ? 'ground' : 'air'); }
-  spend(k) { this.cd[k] = POWERS[k].cd * (this.on ? 0.4 : 1); this.c.pop(POWERS[k].name); }
+  spend(k) { this.cd[k] = POWERS[k].cd * (this.on ? 0.4 : 1); this.c.pop(POWERS[k].name); this.c.bark('Kite', k, null, 0.6); }
 
   // called while Kite is free to act; true when a power started
   use(inp, dir) {
@@ -100,7 +100,7 @@ export class Storm {
   }
   // Stormheart: a kite of lightning opens behind him; for a while every blow arcs and wounds close
   ignite() {
-    const c = this.c, p = c.pl; this.charge = 0; this.heat = 14; for (const k in this.cd) this.cd[k] = 0; c.slow = Math.max(c.slow, 0.5); c.inv = Math.max(c.inv, 0.8); c.snd.play('surge'); c.shake(1); const y = p.yaw, sx = Math.cos(y), sz = -Math.sin(y), P = (r, u) => o => o.set(p.p.x + sx * r - Math.sin(y) * 0.6, p.p.y + u, p.p.z + sz * r - Math.cos(y) * 0.6);
+    const c = this.c, p = c.pl; this.charge = 0; this.heat = 14; for (const k in this.cd) this.cd[k] = 0; c.slow = Math.max(c.slow, 0.5); c.inv = Math.max(c.inv, 0.8); c.snd.play('surge'); c.bark('Kite', 'surge'); c.shake(1); const y = p.yaw, sx = Math.cos(y), sz = -Math.sin(y), P = (r, u) => o => o.set(p.p.x + sx * r - Math.sin(y) * 0.6, p.p.y + u, p.p.z + sz * r - Math.cos(y) * 0.6);
     for (const [a, b] of [[P(0, 3.1), P(1.7, 1.1)], [P(1.7, 1.1), P(0, -0.9)], [P(0, -0.9), P(-1.7, 1.1)], [P(-1.7, 1.1), P(0, 3.1)], [P(0, 3.1), P(0, -0.9)], [P(-1.7, 1.1), P(1.7, 1.1)]]) this.arcs.fire(a, b, { life: 1, w: 0.2, jag: 0.3 });
     this.arcs.fire(V(p.p.x + 5, p.p.y + 48, p.p.z - 4), P(0, 3.1), { life: 0.6, w: 0.5, jag: 1.6 }); const g = V(p.p.x, p.p.y - 0.95, p.p.z); c.fx.ring(g, 11, MINT, 0.7); this.spark(p.p, 70, 15); c.onStorm?.(); for (const e of c.targets()) if (!e.node && e.p.distanceTo(p.p) < 10) this.shock(e, 15, p.p, { push: 7 });
   }
