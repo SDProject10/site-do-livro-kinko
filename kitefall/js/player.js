@@ -22,6 +22,7 @@ export class Player {
     this.anchor = V(); this.real = V(); this.L = 0;
     this.n = V(0, 0, 1);                      // wall normal
     this.wallBox = null;
+    this.pushT = 0;                           // how long Kite has pushed at a wall on foot
     this.zipCd = 0; this.zips = 0; this.holdT = 0; this.coyote = 0; this.regrab = 0;
     this.jumpBuf = 9; this.lift = 0;
     this.target = null; this.launchTo = null;
@@ -82,8 +83,13 @@ export class Player {
     if (c.wall) {
       const b = c.box;
       if (b.y1 - (this.p.y - HALF) < 1.5 && speedIn > 2) { this.v.y = 7.5; this.p.y += 0.05; this.v.x = c.vx * 0.9; this.v.z = c.vz * 0.9; this.set('air'); this.emit('vault'); return; }
-      if (inp.swing && this.hasInput && this.move.dot(this.n) < -0.45) { this.wall(b, 15); return; }
-    }
+      // Keep pushing at a building and Kite climbs it, no button needed. The short wait lets you brush past a
+      // wall, longer in a fight; cars are only climbed with the swing button.
+      if (this.hasInput && this.move.dot(this.n) < -0.45) {
+        this.pushT += dt;
+        if (inp.swing || !b.car && this.pushT > (this.guard ? 0.45 : 0.12)) { this.wall(b, 15); return; }
+      } else this.pushT = 0;
+    } else this.pushT = 0;
     if (c.ground) { this.coyote = 0; if (this.p.y > 0) this.safe.copy(this.p); }
     else if ((this.coyote += dt) > 0.09) { this.set('air'); if (this.v.y < 0) this.v.y = 0; }
   }
@@ -123,7 +129,8 @@ export class Player {
       this.v.y = Math.max(this.v.y, 7); this.v.x = c.vx * 0.85; this.v.z = c.vz * 0.85; this.emit('vault'); return;
     }
     if (inp.dive) return;
-    if (into > 1 || inp.swing) this.wall(c.box, Math.max(inp.swing ? 12 : 0, into * 0.55 + Math.max(0, this.v.y) * 0.7));
+    const push = this.hasInput && !c.box.car && this.move.dot(this.n) < -0.45;
+    if (into > 1 || inp.swing || push) this.wall(c.box, Math.max(inp.swing || push ? 12 : 0, into * 0.55 + Math.max(0, this.v.y) * 0.7));
   }
   land(inp) {
     const f = this.fallV;
@@ -312,13 +319,13 @@ export class Player {
   }
 
   /* ---------- walls ---------- */
-  wall(box, sp) { this.wallBox = box; this.wallSp = clamp(sp, 0, 30); this.set('wall'); this.zips = 0; this.v.set(0, 0, 0); this.emit('wall'); }
+  wall(box, sp) { this.wallBox = box; this.wallSp = clamp(sp, 0, 30); this.pushT = 0; this.set('wall'); this.zips = 0; this.v.set(0, 0, 0); this.emit('wall'); }
   s_wall(dt, inp) {
     const n = this.n, b = this.wallBox, p = this.p;
     const into = -(this.move.x * n.x + this.move.z * n.z);
     const tx = n.z, tz = -n.x, lat = this.move.x * tx + this.move.z * tz;
-    const run = inp.swing && this.hasInput;
-    this.wallSp += ((run ? 17 : this.hasInput ? 4.2 : 0) - this.wallSp) * Math.min(1, dt * (run ? 1.6 : 6));
+    const run = this.hasInput, fling = run && inp.swing; // the button only adds the big leap off the top
+    this.wallSp += ((run ? 17 : 0) - this.wallSp) * Math.min(1, dt * (run ? 1.6 : 6));
     const s = this.hasInput ? this.wallSp : 0;
     const k = 1 - Math.exp(-dt * 12), vy = (Math.abs(into) > 0.2 ? into : 0) * s + (run && Math.abs(lat) > 0.7 ? 1.5 : 0);
     this.v.x += (tx * lat * s - this.v.x) * k; this.v.z += (tz * lat * s - this.v.z) * k; this.v.y += (vy - this.v.y) * k;
@@ -333,13 +340,13 @@ export class Player {
     p.addScaledVector(this.v, dt);
     if (n.x) p.x = n.x > 0 ? b.x1 + RAD : b.x0 - RAD; else p.z = n.z > 0 ? b.z1 + RAD : b.z0 - RAD;
     if (p.y > b.y1 - 0.1) { // over the top with whatever speed you brought
-      const up = run ? 11 + this.wallSp * 0.35 : 6.5, f = run ? 8 + this.wallSp * 0.3 : 4.5;
+      const up = fling ? 11 + this.wallSp * 0.35 : 6.5, f = fling ? 8 + this.wallSp * 0.3 : 4.5;
       this.v.set(-n.x * f, up, -n.z * f); this.p.y = b.y1 + HALF * 0.6; this.regrab = 0.25; this.set('air'); this.emit('vault'); return;
     }
     const off = n.x ? p.z < b.z0 - 0.1 || p.z > b.z1 + 0.1 : p.x < b.x0 - 0.1 || p.x > b.x1 + 0.1;
     if (off) { this.v.addScaledVector(n, -2); if (run) this.v.multiplyScalar(1.15); this.v.y = Math.max(this.v.y, 4); this.regrab = 0.05; this.set('air'); return; }
     if (p.y < b.y0 - 0.2) { this.set('air'); return; }
-    if (p.y - HALF < this.city.floor(p.x, p.z) + 0.02) { p.y = this.city.floor(p.x, p.z) + HALF; if (!run) { this.p.addScaledVector(n, 0.1); this.set('ground'); } }
+    if (p.y - HALF < this.city.floor(p.x, p.z) + 0.02) { p.y = this.city.floor(p.x, p.z) + HALF; if (!run || into < -0.3) { this.p.addScaledVector(n, 0.1); this.set('ground'); } }
   }
 
   tricks(dt, inp) {
