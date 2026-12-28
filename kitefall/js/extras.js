@@ -39,6 +39,7 @@ export class Extras {
     this.t = 0; this.tipT = 0; this.gap = 8; this.top = null; this.show = []; this.showT = 0; this.pad = {};
     const tap = (ob, m, f) => { const q = ob[m]; ob[m] = (...a) => { const r = q.apply(ob, a); if (this.mode() === 'play') f(r, ...a); return r; }; }, up = k => { this.n[k]++; this.dirty = true; };
     tap(this.combat, 'onDown', () => up('ko')); tap(this.traffic, 'hook', () => up('lift')); tap(this.traffic, 'throw', () => up('throw')); tap(this.traffic, 'punch', () => up('punch')); tap(this.traffic, 'explode', () => up('boom')); tap(this.combat, 'doLink', () => { if (this.wasLink && !this.combat.link) up('link'); }); tap(this.combat.storm, 'spend', () => up('power')); tap(this.combat.storm, 'ignite', () => up('surge')); tap(this.combat, 'shake', (_, a) => this.rumble(a));
+    if (globalThis.desktop?.quit) { $('#quit').hidden = false; $('#quit').onclick = () => { this.persist(); globalThis.desktop.quit(); }; }
     this.wasLink = null; this.lastHp = this.combat.hp; this.tabs(); this.options(); this.input.setBinds(s.binds); this.controls(); this.apply();
   }
   event(e) { if (this.mode() !== 'play') return; const n = this.n; if (e.type === 'attach') n.attach++; else if (e.type === 'release' && e.perfect) n.perfect++; else if (e.type === 'trickEnd') n.trick++; else return; this.dirty = true; }

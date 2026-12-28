@@ -101,7 +101,9 @@ const paint = u => ({
     if(storm>.01){float q0=floor(uTime*13.);float v=abs(vn(b.xy*9.+b.z*6.+q0*3.7)-.5)+abs(vn(b.zy*17.-q0*2.3)-.5)*.5;sE+=vec3(.2,1.,.68)*(smoothstep(.1,.0,v)*2.6+.05)*min(1.,storm);}
     diffuseColor.rgb=c;sE+=vec3(1.,.95,.85)*flash;}`.replace("if(b.y>1.47)c=mix(pal[0],pal[2],step(.0,hypot2(b)-.0));", 'if(b.y>1.478&&ax<.12)c=pal[1];'),
   rough: 'roughnessFactor=sR;', metal: 'metalnessFactor=sM;', normal: 'normal=bump(normal,sH,-vViewPosition);',
-  emissive: `totalEmissiveRadiance+=sE;{float rim=pow(1.-max(dot(normalize(vViewPosition),normal),0.),4.);totalEmissiveRadiance+=rim*sA*(1.-sM)*(diffuseColor.rgb*.4+.015)*mix(uFogSun,uFogCol,uNight*.5)*.7;}`,
+  emissive: `totalEmissiveRadiance+=sE;{float rim=pow(1.-max(dot(normalize(vViewPosition),normal),0.),4.);totalEmissiveRadiance+=rim*sA*(1.-sM)*(diffuseColor.rgb*.4+.015)*mix(uFogSun,uFogCol,uNight*.5)*.7;
+    // after dark: street glow from below and a cool edge from the sky, so nobody is lost against the road
+    float ed=pow(1.-max(dot(normalize(vViewPosition),normal),0.),2.6);totalEmissiveRadiance+=uNight*((diffuseColor.rgb*.8+.03)*(vec3(.42,.28,.16)*(.75-.35*wNrm.y)+vec3(.07,.1,.15))+ed*vec3(.12,.17,.27)*(.6+.4*wNrm.y));}`,
 });
 
 /* ---------- citizens: a baked walk cycle, so thousands can share one draw ---------- */

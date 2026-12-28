@@ -1,0 +1,9 @@
+{
+  "name": "kitefall",
+  "productName": "Kitefall",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Kitefall for Windows, Linux and Steam Deck",
+  "main": "main.cjs",
+  "scripts": { "start": "electron .", "pack": "node pack.cjs" }
+}
