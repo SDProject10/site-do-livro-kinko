@@ -40,7 +40,7 @@ export class Retro {
     const sp = city.spire, hm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.4, 2.3), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }); this.rings = [54, 44, 34].map((r, k) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.5, 8, 96), hm); m.position.set(sp.x, 318, sp.z); m.userData.k = k; this.g.add(m); return m; });
     this.solids.forEach(b => city.insert(b)); this.set(false);
   }
-  set(on) { if (this.on === on && !this.run && this.made) return; this.made = true; U.uRetro.value = on ? 1 : 0; this.on = on; this.run = null; const w = U.uWave.value; w.set(0, 0, on ? 1e5 : -100, 0); this.g.visible = on; this.solids.forEach(b => { b.off = !on; }); this.city.old?.forEach(b => { b.off = on; }); this.view.ads?.(on); if (!on) this.traffic.guests = []; }
+  set(on) { if (this.on === on && !this.run && this.made) return; this.made = true; U.uRetro.value = on ? 1 : 0; this.on = on; this.run = null; const w = U.uWave.value; w.set(0, 0, on ? 1e5 : -100, 0); this.g.visible = on; this.solids.forEach(b => { b.off = !on; }); this.view.ads?.(on); if (!on) this.traffic.guests = []; }
   wave(x, z, time = 9) { U.uWave.value.set(x, z, 0, 1); this.g.visible = true; this.on = true; this.run = { t: 0, time }; U.uRetro.value = 1; this.view.ads?.(true); }
   update(dt) {
     if (!this.on) return; this.t += dt; if (this.run) { const r = this.run, u = Math.min(1, (r.t += dt) / r.time); U.uWave.value.z = 1500 * u ** 1.7; if (u >= 1) this.set(true); }

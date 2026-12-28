@@ -1,7 +1,7 @@
 // Port Solace, drawn: facades, streets, rooftops, trees, water.
 import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ, rng } from './citydata.js';
-import { planCrowns, buildCrowns, buildRoofLife, buildHills } from './skyline.js';
+import { buildHills } from './skyline.js';
 import { std, patch, merge, box, cyl, U } from './gfx.js';
 import { statics } from './dress.js';
 import { MAXCARS } from './rt.js';
@@ -184,7 +184,6 @@ function groundMat() {
 export function buildView(scene, city, q) {
   const R = rng(4242), group = new THREE.Group(); scene.add(group);
   const casters = [];
-  const crowns = planCrowns(city);
   /* buildings and the far shore */
   const bm = boxesMesh(city.boxes); group.add(bm); casters.push(bm); bm.renderOrder = 1; bm.userData.solid = true;
   const shore = [];
@@ -225,20 +224,19 @@ export function buildView(scene, city, q) {
     trim(b.x0 - o, y - cw, b.z0 - o, b.x1 + o, y + 0.12, b.z0 + pw, c); trim(b.x0 - o, y - cw, b.z1 - pw, b.x1 + o, y + 0.12, b.z1 + o, c);
     trim(b.x0 - o, y - cw, b.z0, b.x0 + pw, y + 0.12, b.z1, c); trim(b.x1 - pw, y - cw, b.z0, b.x1 + o, y + 0.12, b.z1, c);
     if (bare || !last) continue;
-    const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, cr = crowns.get(b), keep = [acs, ducts, dishes, signs].map(l => l.length);
+    const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
     if (w > 11 && d > 11) {
       const bx = cx + (R() - 0.5) * (w - 10), bz = cz + (R() - 0.5) * (d - 10);
-      const s = { x0: bx - 2.2, x1: bx + 2.2, y0: y, y1: y + 3, z0: bz - 1.8, z1: bz + 1.8, prop: 1 }; if (!cr) { city.insert(s);
-      trim(s.x0, y, s.z0, s.x1, y + 3, s.z1, C2(b.col, 0.8)); trim(s.x0 - 0.2, y + 3, s.z0 - 0.2, s.x1 + 0.2, y + 3.15, s.z1 + 0.2, 0x3a3835); trim(bx - 0.5, y, s.z1, bx + 0.5, y + 2.1, s.z1 + 0.06, 0x7a3324); }
+      const s = { x0: bx - 2.2, x1: bx + 2.2, y0: y, y1: y + 3, z0: bz - 1.8, z1: bz + 1.8, prop: 1 }; city.insert(s);
+      trim(s.x0, y, s.z0, s.x1, y + 3, s.z1, C2(b.col, 0.8)); trim(s.x0 - 0.2, y + 3, s.z0 - 0.2, s.x1 + 0.2, y + 3.15, s.z1 + 0.2, 0x3a3835); trim(bx - 0.5, y, s.z1, bx + 0.5, y + 2.1, s.z1 + 0.06, 0x7a3324);
     }
     const spot = () => [cx + (R() - 0.5) * (w - 5), cz + (R() - 0.5) * (d - 5)];
-    if (b.y1 < 95 && b.style !== 2 && R() < 0.62 && w > 9 && d > 9) { const [x, z] = spot(); const t = [x, y, z, 0.85 + R() * 0.4]; tankN++; if (!cr) tanks.push(t); }
+    if (b.y1 < 95 && b.style !== 2 && R() < 0.62 && w > 9 && d > 9) { const [x, z] = spot(); tanks.push([x, y, z, 0.85 + R() * 0.4]); tankN++; }
     for (let k = 0; k < 2 + R() * 4; k++) { const [x, z] = spot(); acs.push([x, y, z, R() < 0.5 ? 0 : Math.PI / 2, 0.8 + R() * 0.7]); }
     { const e = h2(b.seed), at = (k, w1) => [b.x0 + 3 + h2(b.seed + k) * (w - 6), y, b.z0 + 3 + h2(b.seed + k + 0.5) * (d - 6), ((h2(b.seed + k + 0.2) * 4) | 0) * Math.PI / 2, w1, e]; if (w > 12 && d > 12) { if (e < 0.4) ducts.push(at(1, 1)); if (e > 0.45) dishes.push(at(2, 1)); } }
     if (R() < 0.12 && b.y1 < 60) for (let k = 0; k < 7; k++) { spot(); R(); } // (rooftop trees stood here; the draws stay so the rest of the city keeps its place)
-    if (b.y1 > 120) { const t = 14 + R() * 24; if (!cr) masts.push([cx, y, cz, t]); else if (cr.k === 'copper' || cr.k === 'dome' || cr.k === 'needle') masts.push([cx, y + cr.H * 0.97, cz, t * 0.45]); }
+    if (b.y1 > 120) masts.push([cx, y, cz, 14 + R() * 24]);
     if (b.y1 > 24 && b.y1 < 75 && R() < 0.17 && w > 12) signs.push([cx, y, R() < 0.5 ? b.z0 + 1 : b.z1 - 1, 0, w * 0.7, (R() * 6) | 0]);
-    if (cr) [acs, ducts, dishes, signs].forEach((l, i) => { l.length = keep[i]; });
     if (b.style === 0 && b.y0 === 0) { // fire escape on one street face
       const s = R() < 0.5 ? -1 : 1, z = s < 0 ? b.z0 : b.z1, x = cx + (R() - 0.5) * w * 0.4;
       const m = Math.max(1, Math.floor(w / b.ww)), cw1 = w / m, xe = b.x0 + (Math.round((x - b.x0) / cw1 - 0.5) + 0.5) * cw1; for (let f = 1; f * b.fh < b.y1 - 2; f++) stairs.push([xe, f * b.fh + 0.05, z, s < 0 ? Math.PI : 0, 1, 0.5]);
@@ -269,7 +267,6 @@ export function buildView(scene, city, q) {
 
   // rooftop units are solid, and posts are remembered: both can hold a tied-up Magpie
   for (const [x, y, z, r, s] of acs) { const a = (r ? 0.68 : 1.02) * s, c = (r ? 1.02 : 0.68) * s; city.insert({ x0: x - a, x1: x + a, y0: y, y1: y + 1.32 * s, z0: z - c, z1: z + c, prop: 1 }); }
-  casters.push(...buildCrowns(group, city, crowns)); buildRoofLife(group, city, crowns, q);
   city.posts = [];
   /* rooftop props */
   tanks.forEach((t, i) => { t.splice(3, 1, i * 1.7, (t[3] + 1) / 2, 0.5); });
