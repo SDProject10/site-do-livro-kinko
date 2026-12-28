@@ -111,7 +111,7 @@ function sectors(m, size = 330) {
       const q = new Float32Array(ids.length * a.itemSize); ids.forEach((i, o) => { for (let e = 0; e < a.itemSize; e++) q[o * a.itemSize + e] = a.array[i * a.itemSize + e]; }); g.setAttribute(n, new THREE.InstancedBufferAttribute(q, a.itemSize));
     }
     const s = new THREE.InstancedMesh(g, m.material, ids.length); ids.forEach((i, o) => { m.getMatrixAt(i, M4); s.setMatrixAt(o, M4); if (m.instanceColor) { m.getColorAt(i, C); s.setColorAt(o, C); } });
-    s.castShadow = m.castShadow; s.receiveShadow = m.receiveShadow; s.matrixAutoUpdate = false; s.computeBoundingSphere(); return s;
+    s.castShadow = m.castShadow; s.receiveShadow = m.receiveShadow; s.renderOrder = m.renderOrder; Object.assign(s.userData, m.userData); s.matrixAutoUpdate = false; s.computeBoundingSphere(); return s;
   });
 }
 
@@ -169,18 +169,18 @@ export function buildView(scene, city, q) {
   const R = rng(4242), group = new THREE.Group(); scene.add(group);
   const casters = [];
   /* buildings and the far shore */
-  const bm = boxesMesh(city.boxes); group.add(bm); casters.push(bm);
+  const bm = boxesMesh(city.boxes); group.add(bm); casters.push(bm); bm.renderOrder = 1; bm.userData.solid = true;
   const shore = [];
   for (let i = 0; i < 520; i++) {
     const a = R() * Math.PI * 2, r = 1250 + R() * 900, x = Math.cos(a) * r * 1.12, z = Math.sin(a) * r;
     const w = 24 + R() * 40, h = 14 + R() * R() * 150 * (0.4 + 0.6 * Math.abs(Math.sin(a * 2.5)));
     shore.push({ x0: x - w / 2, x1: x + w / 2, y0: 0, y1: h, z0: z - w / 2, z1: z + w / 2, style: [0, 1, 2, 3][(R() * 4) | 0], col: [0x9c7a64, 0xb9a88e, 0x5a7383, 0xa9a59b][(R() * 4) | 0], fh: 4, ww: 3, seed: R() * 90, shops: 0 });
   }
-  const sm = boxesMesh(shore); sm.castShadow = false; group.add(sm);
+  const sm = boxesMesh(shore); sm.castShadow = false; group.add(sm); sm.renderOrder = 1; sm.userData.solid = true;
   const land = new THREE.Mesh(new THREE.RingGeometry(1130, 2500, 64).rotateX(-Math.PI / 2), std({ color: 0x5a5f4c, roughness: 1 })); land.position.y = -0.6; group.add(land);
 
   /* streets, sidewalks, parks */
-  const gr = new THREE.Mesh(new THREE.PlaneGeometry(EXT.x * 2 + 44, EXT.z * 2 + 44).rotateX(-Math.PI / 2), groundMat()); gr.receiveShadow = true; group.add(gr);
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(EXT.x * 2 + 44, EXT.z * 2 + 44).rotateX(-Math.PI / 2), groundMat()); gr.receiveShadow = true; group.add(gr); gr.renderOrder = 2; gr.userData.solid = true;
   const wallG = new THREE.Mesh(new THREE.BoxGeometry(EXT.x * 2 + 45, 5, EXT.z * 2 + 45).translate(0, -2.55, 0), std({ color: 0x6d655a })); group.add(wallG);
   const slab = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), std({ color: 0xffffff, roughness: 0.92 }, {
     color: /* glsl */`{vec2 w=wPos.xz;float D=length(wPos-wCam),fd=exp(-D*.012);float n=fbm(w*.4);
@@ -308,7 +308,7 @@ export function buildView(scene, city, q) {
   const wat = std({ color: 0x1d3f49, roughness: 0.12, metalness: 0.1 }, { rt: 'step(wd,900.)',
     color: 'float wd=length(wPos-wCam);', normal: `{vec2 w=wPos.xz;float t=uTime,k=1./(1.+wd*.0035);vec2 g=vec2(0);for(int i=0;i<5;i++){float fi=float(i);vec2 d=vec2(cos(fi*2.4+.6),sin(fi*2.4+.6));float fr=.09*pow(1.9,fi);g+=d*cos(dot(w,d)*fr+t*(.9+fi*.35)+vn(w*fr*.4)*4.)*.11;}g+=(vec2(vn(w*1.1+t),vn(w*1.1-t+7.))-.5)*.35*k;normal=normalize((viewMatrix*vec4(normalize(vec3(-g.x*k,1.,-g.y*k)),0.)).xyz);}`,
   });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), wat); water.position.y = -2.4; group.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), wat); water.position.y = -2.4; group.add(water); water.renderOrder = 3;
   // two long bridges out to the mainland
   const br = [];
   for (const [ax, z] of [[1, roadZ(7)], [-1, roadZ(5)]]) {
@@ -331,7 +331,7 @@ export function buildView(scene, city, q) {
 
   // split big instanced sets into sectors so the ones out of view cost nothing
   for (const m of [...group.children]) if (m.isInstancedMesh && m.count > 200) {
-    const parts = sectors(m); group.remove(m); parts.forEach(p => group.add(p)); if (casters.includes(m)) casters.splice(casters.indexOf(m), 1, ...parts);
+    const parts = sectors(m, m === tmm ? 160 : 330); group.remove(m); parts.forEach(p => group.add(p)); if (casters.includes(m)) casters.splice(casters.indexOf(m), 1, ...parts);
   }
-  return { group, casters, ads: swapAds };
+  return { group, casters, solids: group.children.filter(m => m.userData.solid), ads: swapAds };
 }

@@ -31,10 +31,16 @@ onmessage = e => {
   }
   const out = [], tr = [];
   [near, far].forEach((S, l) => S.forEach((L, k) => {
-    const n = L.length / 3; if (!n) { out.push(null); return; } const M = new Float32Array(n * 16), C = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { const [, px, py, pz, ry, s, seed] = L[i * 3], col = L[i * 3 + 1], u = props_u(L[i * 3]), c = Math.cos(ry), q = Math.sin(ry), o = i * 16; M[o] = c * s; M[o + 2] = -q * s; M[o + 5] = u; M[o + 8] = q * u; M[o + 10] = c * u; M[o + 12] = px; M[o + 13] = py; M[o + 14] = pz; M[o + 15] = 1; C[i * 4] = col[0]; C[i * 4 + 1] = col[1]; C[i * 4 + 2] = col[2]; C[i * 4 + 3] = Math.floor(L[i * 3 + 2]) + Math.min(0.99, Math.max(0.005, seed)); }
-    out.push({ n, M, C }); tr.push(M.buffer, C.buffer);
+    // plentiful pieces are cut into tiles around the camera, so the tiles behind it can be skipped
+    const N = L.length / 3; if (!N) return; const T = N > 260 ? 4 : 1, W = (l ? rf * reach[k] : rn * 1.7) * 2 / T, tiles = new Map();
+    for (let i = 0; i < N; i++) { const p = L[i * 3], c = T === 1 ? 0 : clamp((p[1] - x) / W + 2) * 4 + clamp((p[3] - z) / W + 2); let t = tiles.get(c); if (!t) tiles.set(c, t = []); t.push(i); }
+    for (const [tile, ids] of tiles) {
+      const n = ids.length, M = new Float32Array(n * 16), C = new Float32Array(n * 4), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      ids.forEach((id, i) => { const p = L[id * 3], [, px, py, pz, ry, s, seed] = p, col = L[id * 3 + 1], u = props_u(p), c = Math.cos(ry), q = Math.sin(ry), o = i * 16; M[o] = c * s; M[o + 2] = -q * s; M[o + 5] = u; M[o + 8] = q * u; M[o + 10] = c * u; M[o + 12] = px; M[o + 13] = py; M[o + 14] = pz; M[o + 15] = 1; C[i * 4] = col[0]; C[i * 4 + 1] = col[1]; C[i * 4 + 2] = col[2]; C[i * 4 + 3] = Math.floor(L[id * 3 + 2]) + Math.min(0.99, Math.max(0.005, seed)); for (let e = 0; e < 3; e++) { lo[e] = Math.min(lo[e], p[e + 1]); hi[e] = Math.max(hi[e], p[e + 1]); } });
+      out.push({ id: (l * KINDS.length + k) * 16 + tile, n, M, C, s: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 14] }); tr.push(M.buffer, C.buffer);
+    }
   }));
   postMessage({ out, ms: performance.now() - t0 }, tr);
 };
 const props_u = p => (p[7] ? p[5] : 1); // loose props scale evenly, wall pieces only stretch sideways
+const clamp = v => Math.max(0, Math.min(3, Math.floor(v)));

@@ -55,13 +55,14 @@ const lights = THREE.ShaderChunk.lights_fragment_begin.replace(
   'getDirectionalLightInfo( directionalLight, directLight );',
   'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= farShadow( wPos + wNrm * .25 );');
 
-let uid = 0;
+const texts = new Map(); // materials written with the same shader text share one compiled program
+const textId = p => { const k = [p.vsHead, p.vs, p.vsn, p.fsHead, p.color, p.rough, p.metal, p.normal, p.emissive, p.rt].join('\u0001'); if (!texts.has(k)) texts.set(k, 'k' + texts.size); return texts.get(k); };
 const traced = new Set(); // materials with mirror reflections: rebuilt when ray tracing is switched
 export function setRT(v) { if (RT.on === v) return; RT.on = v; traced.forEach(m => { m.needsUpdate = true; }); }
 const RTDEF = () => `#define RTL ${RT.on}\n#define RTSTEPS ${RT.on > 1 ? 110 : 72}\n`;
 // rt: how mirror-like the surface is, 0..1; p: { vsHead, vs (after begin_vertex), fsHead, color (after color_fragment), rough, normal, emissive }
 export function patch(m, p = {}) {
-  const id = 'k' + uid++;
+  const id = textId(p);
   m.customProgramCacheKey = () => id + (p.rt ? 'r' + RT.on : ''); if (p.rt) traced.add(m);
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, p.uniforms || {});
@@ -138,7 +139,7 @@ vec3 sky(vec3 d){
 }`;
 export function makeSky(env) {
   const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: U,
+    side: THREE.BackSide, depthWrite: false, depthTest: !env, uniforms: U,
     vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
     fragmentShader: SKYF + (env ? /* glsl */`
     void main(){vec3 d=normalize(vD);vec3 c=sky(d);
@@ -150,7 +151,7 @@ export function makeSky(env) {
       c=mix(vec3(dot(c,vec3(.3,.55,.15)))*vec3(1.06,1.,.93),c,.5);gl_FragColor=vec4(min(c,vec3(12.)),1.);}` : `void main(){gl_FragColor=vec4(sky(normalize(vD)),1.);}`),
   });
   const s = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), m);
-  s.frustumCulled = false; s.renderOrder = -10; return s;
+  s.frustumCulled = false; s.renderOrder = env ? -10 : 9; return s; // the visible sky is drawn last, only where nothing covers it
 }
 
 export const TIMES = {
@@ -270,6 +271,7 @@ export class Post {
       { defines: { TAPS: 10 } });
     this.gi = null; this.white1 = 0;
     this.mGB = M(`uniform sampler2D t;uniform vec2 px;uniform float st;void main(){vec4 c=texture2D(t,u);vec3 s=c.rgb*1.5;float w=1.5;for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){if(x==0&&y==0)continue;vec4 q=texture2D(t,u+vec2(x,y)*px*st);float k=exp(-float(x*x+y*y)*.18)*exp(-abs(q.a-c.a)/(c.a*.02+.03));s+=q.rgb*k;w+=k;}gl_FragColor=vec4(s/w,c.a);}`, { t: { value: null }, px: { value: new THREE.Vector2() }, st: { value: 1 } });
+    this.mCopy = M('uniform sampler2D t;void main(){gl_FragColor=texture2D(t,u);}', { t: { value: null } });
     this.white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
     this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true;
   }
@@ -281,11 +283,11 @@ export class Post {
     this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.mips = []; let a = w, b = h;
     for (let i = 0; i < 6 && Math.min(a, b) > 12; i++) { a = Math.ceil(a / 2); b = Math.ceil(b / 2); this.mips.push(new THREE.WebGLRenderTarget(a, b, HF)); }
-    this.gi?.forEach(t => t.dispose()); this.gi = null; if (q.rt) this.gi = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), HF)); this.mGI?.dispose(); this.mGI = q.rt ? this.giMat() : null;
+    const old = this.gi; this.gi = null; if (q.rt) this.gi = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), HF)); if (this.giOn !== q.rt) { this.giOn = q.rt; this.mGI?.dispose(); this.mGI = q.rt ? this.giMat() : null; } const kept = !!(old && this.gi); if (kept) { const ac = this.r.autoClear; this.r.autoClear = false; this.mCopy.uniforms.t.value = old[1].texture; this.pass(this.mCopy, this.gi[1]); this.r.autoClear = ac; } old?.forEach(t => t.dispose());
     const s = q.aoFull ? 1 : 2;
-    if (q.ao) { this.aoRT = new THREE.WebGLRenderTarget(Math.ceil(w / s), Math.ceil(h / s), { depthBuffer: false }); this.aoB = this.aoRT.clone(); this.mAO.defines.AOS = q.ao; this.mAO.needsUpdate = true; } else this.aoRT = this.aoB = null;
+    if (q.ao) { this.aoRT = new THREE.WebGLRenderTarget(Math.ceil(w / s), Math.ceil(h / s), { depthBuffer: false }); this.aoB = this.aoRT.clone(); if (this.mAO.defines.AOS !== q.ao) { this.mAO.defines.AOS = q.ao; this.mAO.needsUpdate = true; } } else this.aoRT = this.aoB = null;
     this.ray = q.rays ? new THREE.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), HF) : null;
-    this.mOut.defines.TAPS = q.taps; this.mOut.needsUpdate = true; this.first = true;
+    if (this.mOut.defines.TAPS !== q.taps) { this.mOut.defines.TAPS = q.taps; this.mOut.needsUpdate = true; } this.first = !kept;
   }
   // ray-traced ambient light: rays leave every surface; what they find (sky, a sunlit wall, a dark alley) tints and shades it
   giMat() {
@@ -301,12 +303,17 @@ export class Post {
       vec4 c=rp*vec4(u*2.-1.,z*2.-1.,1.);vec2 h=c.xy/c.w*.5+.5;vec4 H=texture2D(hist,h);H.rgb=ok3(H.rgb);float ok=step(abs(h.x-.5),.5)*step(abs(h.y-.5),.5)*step(abs(H.a-c.w),c.w*.06+.05)*keep;gl_FragColor=vec4(mix(ok3(k),H.rgb,ok),L);}`,
       defines: { RAYS: RT.on > 1 ? 3 : 1 } });
   }
+  // Lays down the depth of walls and ground first, with no colour, so the costly shading only runs on what can be seen.
+  setSolids(meshes) {
+    const m = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), s = this.solids = new THREE.Scene(); s.matrixWorldAutoUpdate = false;
+    for (const q of meshes) { let c; if (q.isInstancedMesh) { c = new THREE.InstancedMesh(q.geometry, m, q.count); c.instanceMatrix = q.instanceMatrix; c.boundingSphere = q.boundingSphere; } else c = new THREE.Mesh(q.geometry, m); q.updateWorldMatrix(true, false); c.matrixWorld.copy(q.matrixWorld); c.frustumCulled = q.frustumCulled; s.add(c); }
+  }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   render(scene, cam, sunDir, dt) {
     const r = this.r, q = this.q, o = this.mOut.uniforms;
-    r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam);
-    this.calls = r.info.render.calls; this.tris = r.info.render.triangles;
-    const ac = r.autoClear; r.autoClear = false;
+    const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(this.rt); r.clear();
+    if (this.solids) r.render(this.solids, cam);
+    r.render(scene, cam); this.calls = r.info.render.calls; this.tris = r.info.render.triangles;
     if (this.aoRT) {
       const a = this.mAO.uniforms; a.d.value = this.rt.depthTexture; a.ip.value.copy(cam.projectionMatrixInverse); a.pj.value.copy(cam.projectionMatrix); a.px.value.set(1 / this.w, 1 / this.h);
       this.pass(this.mAO, this.aoRT); this.mBlur.uniforms.t.value = this.aoRT.texture; this.mBlur.uniforms.px.value.set(1 / this.aoRT.width, 1 / this.aoRT.height); this.pass(this.mBlur, this.aoB);

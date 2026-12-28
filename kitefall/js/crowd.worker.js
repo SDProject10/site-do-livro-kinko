@@ -1,7 +1,7 @@
-// City life on spare CPU cores: pedestrians, traffic, and a flock of birds.
+// City life on spare CPU cores: pedestrians and traffic.
 let kind, D, seed;
 const h = n => { const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); };
-let peds, cars, birds, grid;
+let peds, cars, grid;
 function initPeds(n, id) {
   const B = D.blocks; peds = { n, b: new Uint16Array(n), s: new Float32Array(n), v: new Float32Array(n), o: new Float32Array(n), ph: new Float32Array(n), x: new Float32Array(n), z: new Float32Array(n), dx: new Float32Array(n), dz: new Float32Array(n), id: new Uint32Array(n) };
   for (let i = 0; i < n; i++) { const q = i + id * 100003; peds.id[i] = q; peds.b[i] = Math.floor(h(q) * B.length); peds.s[i] = h(q + 0.3) * 400; peds.v[i] = (h(q + 0.6) < 0.5 ? -1 : 1) * (1 + h(q + 0.9) * 0.9); peds.o[i] = 1.3 + h(q + 0.1) * 2.6; peds.ph[i] = h(q + 0.7) * 6; }
@@ -34,9 +34,9 @@ function stepPeds(dt, px, py, pz, r) {
 }
 // ty: 0 sedan, 1 suv, 2 coupe, 3 van, 4 truck, 5 bus; livery 1 taxi, 2 police
 function kindOf(q) { const a = h(q + 0.2), b = h(q + 0.35); const ty = a < 0.05 ? 5 : a < 0.12 ? 4 : a < 0.24 ? 3 : a < 0.62 ? 0 : a < 0.86 ? 1 : 2; return { ty, liv: ty === 0 ? (b < 0.42 ? 1 : b < 0.52 ? 2 : 0) : 0, len: [4.7, 4.7, 4.5, 5.3, 7.2, 11.8][ty] }; }
-function initCars(per) {
-  cars = []; let q = 0;
-  for (const L of D.lanes) { const n = Math.floor((L.len / 60) * per * (0.6 + h(q + 1) * 0.7)), l = { ...L, c: [] }; for (let i = 0; i < n; i++) { const v = 10 + h(++q) * 6; l.c.push({ s: ((i + h(q + 0.5) * 0.5) / n) * L.len, v, top: v, id: q, ...kindOf(q, L.at) }); } l.c.sort((a, b) => a.s - b.s); cars.push(l); }
+function initCars(total) { // exactly this many, shared out by lane length
+  cars = []; let q = 0, sum = 0, done = 0; const W = D.lanes.map((L, i) => L.len * (0.6 + h(i + 1) * 0.7)), all = W.reduce((a, b) => a + b, 0);
+  for (const [i, L] of D.lanes.entries()) { sum += W[i]; const n = Math.round((sum / all) * total) - done; done += n; const l = { ...L, c: [] }; for (let i = 0; i < n; i++) { const v = 10 + h(++q) * 6; l.c.push({ s: ((i + h(q + 0.5) * 0.5) / n) * L.len, v, top: v, id: q, ...kindOf(q, L.at) }); } l.c.sort((a, b) => a.s - b.s); cars.push(l); }
 }
 const out_ = new Map(); // cars that Kite has picked up or knocked out of their lane
 function take(id) { for (const l of cars) { const i = l.c.findIndex(a => a.id % 9973 === id); if (i >= 0) { out_.set(id, [l, l.c[i]]); l.c.splice(i, 1); return; } } }
@@ -56,25 +56,10 @@ function stepCars(dt, t, ob) {
   }
   return out;
 }
-function initBirds(n) { birds = { n, p: new Float32Array(n * 3), v: new Float32Array(n * 3) }; for (let i = 0; i < n; i++) { const f = i % D.flocks; birds.p.set([Math.cos(f * 2.1) * 260 + h(i) * 60, 90 + h(i + 0.5) * 50, Math.sin(f * 2.1) * 260 + h(i + 0.8) * 60], i * 3); birds.v.set([h(i + 0.1) - 0.5, 0, h(i + 0.2) - 0.5].map(a => a * 20), i * 3); } }
-function stepBirds(dt, t, px, py, pz) {
-  const { n, p, v } = birds, C = 7, g = new Map();
-  for (let i = 0; i < n; i++) { const k = ((p[i * 3] / C) | 0) * 73856093 ^ ((p[i * 3 + 1] / C) | 0) * 19349663 ^ ((p[i * 3 + 2] / C) | 0) * 83492791; let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); }
-  for (const l of g.values()) for (const i of l) {
-    let ax = 0, ay = 0, az = 0, mx = 0, my = 0, mz = 0, sx = 0, sy = 0, sz = 0, c = 0; const I = i * 3;
-    for (let q = 0; q < Math.min(l.length, 28); q++) { const j = l[q]; if (j === i) continue; const J = j * 3, dx = p[J] - p[I], dy = p[J + 1] - p[I + 1], dz = p[J + 2] - p[I + 2], d = dx * dx + dy * dy + dz * dz; mx += dx; my += dy; mz += dz; ax += v[J]; ay += v[J + 1]; az += v[J + 2]; c++; if (d < 5) { sx -= dx / (d + 0.1); sy -= dy / (d + 0.1); sz -= dz / (d + 0.1); } }
-    if (c) { v[I] += ((mx / c) * 0.7 + (ax / c - v[I]) * 1.4 + sx * 7) * dt; v[I + 1] += ((my / c) * 0.7 + (ay / c - v[I + 1]) * 1.4 + sy * 7) * dt; v[I + 2] += ((mz / c) * 0.7 + (az / c - v[I + 2]) * 1.4 + sz * 7) * dt; }
-    const f = i % D.flocks, T = t * 0.06 + f * 2.1, hx = Math.cos(T) * (300 + 90 * Math.sin(t * 0.03 + f)), hz = Math.sin(T * 1.3) * 330, hy = 120 + 40 * Math.sin(t * 0.09 + f * 2);
-    v[I] += (hx - p[I]) * 0.09 * dt; v[I + 1] += (hy - p[I + 1]) * 0.35 * dt; v[I + 2] += (hz - p[I + 2]) * 0.09 * dt;
-    const qx = p[I] - px, qy = p[I + 1] - py, qz = p[I + 2] - pz, qd = qx * qx + qy * qy + qz * qz; if (qd < 700) { const m = (700 - qd) * 0.4 * dt / Math.sqrt(qd + 1); v[I] += qx * m; v[I + 1] += qy * m; v[I + 2] += qz * m; }
-    const s = Math.hypot(v[I], v[I + 1], v[I + 2]) || 1, w = Math.max(11, Math.min(24, s)) / s; v[I] *= w; v[I + 1] *= w; v[I + 2] *= w; p[I] += v[I] * dt; p[I + 1] += v[I + 1] * dt; p[I + 2] += v[I + 2] * dt;
-  }
-  const out = new Float32Array(n * 6); for (let i = 0; i < n; i++) { out.set(p.subarray(i * 3, i * 3 + 3), i * 6); out.set(v.subarray(i * 3, i * 3 + 3), i * 6 + 3); } return out;
-}
 onmessage = e => {
   const m = e.data; if (m.take != null) return take(m.take); if (m.give != null) return give(m.give);
-  if (m.init) { kind = m.init; D = m.data; seed = 1.37; if (kind === 'peds') initPeds(m.n, m.id); else if (kind === 'cars') initCars(m.n); else initBirds(m.n); return; }
+  if (m.init) { kind = m.init; D = m.data; seed = 1.37; if (kind === 'peds') initPeds(m.n, m.id); else initCars(m.n); return; }
   const t0 = performance.now(), dt = Math.min(0.1, m.dt);
-  const out = kind === 'peds' ? stepPeds(dt, m.x, m.y, m.z, m.r) : kind === 'cars' ? stepCars(dt, m.t, m.ob) : stepBirds(dt, m.t, m.x, m.y, m.z);
+  const out = kind === 'peds' ? stepPeds(dt, m.x, m.y, m.z, m.r) : stepCars(dt, m.t, m.ob);
   postMessage({ out, ms: performance.now() - t0 }, [out.buffer]);
 };

@@ -40,26 +40,29 @@ export function statics(kind, list, level = 'far') { // list: [x, y, z, ry, scal
 }
 export class Dress {
   constructor(scene, city) {
-    this.scene = scene; this.city = city; this.m = []; this.last = new THREE.Vector3(1e9, 0, 0); this.ms = 0; this.n = 0;
+    this.scene = scene; this.city = city; this.sets = [new Map(), new Map()]; this.on = 0; this.out = null; this.at = 0; this.last = new THREE.Vector3(1e9, 0, 0); this.ms = 0; this.n = 0;
     try { this.k = new Worker(new URL('./dress.worker.js', import.meta.url)); } catch { return; }
     const c = new THREE.Color(), roofs = new Map(); for (const r of city.roofs) if (!r.bare) roofs.set(r.b, r.last ? 2 : 1);
     this.k.postMessage({ kinds: KINDS, props: city.props.map(p => [KINDS.indexOf(p[0]), ...p.slice(1)]), boxes: city.boxes.map(b => { c.set(b.col); return { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1, style: b.style, fh: b.fh, ww: b.ww, seed: b.seed % 97, roof: roofs.get(b) || 0, rgb: [c.r, c.g, c.b] }; }) });
-    this.k.onmessage = e => { this.busy = false; this.ms = e.data.ms; this.fill(e.data.out); }; this.k.onerror = () => { this.busy = true; };
+    this.k.onmessage = e => { this.ms = e.data.ms; this.out = e.data.out; this.at = 0; }; this.k.onerror = () => { this.busy = true; };
   }
-  fill(out) {
-    let n = 0;
-    out.forEach((o, i) => {
-      let m = this.m[i]; if (!o) { if (m) m.visible = false; return; } n += o.n; const far = i >= KINDS.length, kind = KINDS[i % KINDS.length];
-      if (!m || m.instanceMatrix.count < o.n) {
-        const cap = Math.ceil(o.n * 1.4) + 24; if (m) { m.removeFromParent(); m.geometry.deleteAttribute('iC'); m.dispose(); }
-        const g = geo(PARTS[kind][far ? 'far' : 'near']); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
-        m = this.m[i] = new THREE.InstancedMesh(g, kind === 'signal' ? M().sig : M().wall, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = M().depth; m.castShadow = !far || kind === 'escape' || kind === 'awning' || kind === 'cornice'; m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
-      }
-      m.visible = true; m.count = o.n; for (const [a, d] of [[m.instanceMatrix, o.M], [m.geometry.attributes.iC, o.C]]) { a.array.set(d); a.clearUpdateRanges(); a.addUpdateRange(0, d.length); a.needsUpdate = true; }
-    }); this.n = n;
+  // Two sets of meshes: one is on screen while the other is loaded over a few frames, then they trade places in one go.
+  load(o) {
+    const S = this.sets[1 - this.on], i = o.id >> 4, far = i >= KINDS.length, kind = KINDS[i % KINDS.length]; let m = S.get(o.id);
+    if (!m || m.instanceMatrix.count < o.n) {
+      const cap = Math.ceil(o.n * 1.4) + 24; if (m) { m.removeFromParent(); m.geometry.index = null; m.geometry.attributes = { iC: m.geometry.attributes.iC }; m.geometry.dispose(); m.dispose(); } // the shape itself is shared, so it stays
+      const g = geo(PARTS[kind][far ? 'far' : 'near']); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      m = new THREE.InstancedMesh(g, kind === 'signal' ? M().sig : M().wall, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = M().depth; m.castShadow = !far || kind === 'escape' || kind === 'awning' || kind === 'cornice'; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(); m.matrixAutoUpdate = false; S.set(o.id, m); this.scene.add(m);
+    }
+    m.count = 0; m.visible = true; m.frustumCulled = false; m.userData.n = o.n; m.boundingSphere.center.set(o.s[0], o.s[1], o.s[2]); m.boundingSphere.radius = o.s[3]; // drawn empty for now: that is enough to send its data
+    for (const [a, d] of [[m.instanceMatrix, o.M], [m.geometry.attributes.iC, o.C]]) { a.array.set(d); a.clearUpdateRanges(); a.addUpdateRange(0, d.length); a.needsUpdate = true; }
+  }
+  swap() {
+    for (const m of this.sets[this.on].values()) m.visible = false; this.on = 1 - this.on; this.n = 0;
+    const live = new Set(this.out.map(o => o.id)); for (const [id, m] of this.sets[this.on]) { m.visible = live.has(id); m.frustumCulled = true; m.count = m.visible ? m.userData.n : 0; this.n += m.count; } this.out = null;
   }
   update(cam, q, force) {
-    if (!this.k || !q.dress) return; U.uNR.value = q.dress[0] * 1.6 - 4; const p = cam.position; if (this.busy || (!force && this.last.distanceToSquared(p) < 6 && this.q === q)) return;
+    if (!this.k || !q.dress) return; U.uNR.value = q.dress[0] * 1.6 - 4; const p = cam.position; if (this.out) { if (this.at >= this.out.length) { this.swap(); this.busy = false; } else for (let n = 0; this.at < this.out.length && (this.n === 0 || n < 9000);) { const o = this.out[this.at++]; n += o.n; this.load(o); } } if (this.busy || (!force && this.last.distanceToSquared(p) < 6 && this.q === q)) return;
     this.busy = true; this.q = q; this.last.copy(p); this.k.postMessage({ x: p.x, y: p.y, z: p.z, rn: q.dress[0], rf: q.dress[1], reach: REACH });
   }
 }

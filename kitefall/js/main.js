@@ -7,7 +7,7 @@ import { loadModels } from './models.js';
 import { Dress } from './dress.js';
 import { packCity, kiteCapsules, RU } from './rt.js';
 import { buildView } from './cityview.js';
-import { Kite, Lines, SUITS, loadBodies, LOD } from './rig.js';
+import { Kite, Figure, Lines, SUITS, loadBodies, LOD } from './rig.js';
 import { Life, FX } from './life.js';
 import { Combat } from './combat.js';
 import { Traffic } from './traffic.js';
@@ -18,12 +18,12 @@ import { Sound } from './audio.js';
 
 const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // people and cars are the same at every graphics level; levels only change how good things look
-const CROWD = { peds: 220, near: 90, range: 80, cars: 0.55 }, REACH = 260;
+const CROWD = { peds: 100, near: 100, range: 80, cars: 230 }, REACH = 260;
 export const QUALITY = {
-  low: { name: 'Low', note: 'Laptops and phones', rt: 0, dress: [9, 42], car: [0, 18, 0, REACH], scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, hero: 3, heroR: 14, ...CROWD, birds: 80, adapt: true },
-  medium: { name: 'Medium', note: 'Most computers', rt: 0, dress: [16, 85], car: [9, 32, 1, REACH], scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, hero: 7, heroR: 22, ...CROWD, birds: 200, adapt: true },
-  high: { name: 'High', note: 'A real graphics card', rt: 1, dress: [26, 150], car: [14, 50, 3, REACH], scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, hero: 13, heroR: 32, ...CROWD, birds: 400, adapt: true },
-  over: { name: 'Overdrive', note: 'Every core, no safety net', rt: 2, dress: [48, 260], car: [32, 110, 10, REACH], scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, hero: 32, heroR: 50, ...CROWD, birds: 1500, allCores: true, adapt: false },
+  low: { name: 'Low', note: 'Laptops and phones', rt: 0, dress: [9, 42], car: [0, 18, 0, REACH], scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, hero: 3, heroR: 14, ...CROWD, adapt: true },
+  medium: { name: 'Medium', note: 'Most computers', rt: 0, dress: [16, 85], car: [9, 32, 1, REACH], scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, hero: 7, heroR: 22, ...CROWD, adapt: true },
+  high: { name: 'High', note: 'A real graphics card', rt: 1, dress: [26, 150], car: [14, 50, 3, REACH], scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, hero: 13, heroR: 32, ...CROWD, adapt: true },
+  over: { name: 'Overdrive', note: 'Every core, no safety net', rt: 2, dress: [48, 260], car: [32, 110, 10, REACH], scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, hero: 32, heroR: 50, ...CROWD, allCores: true, adapt: true, floor: 1 / 1.35 },
 };
 const KEY = 'kitefall-save-1';
 const save = Object.assign({ xp: 0, ch: 0, kites: [], races: {}, suit: 'dawn', time: 'gold', q: null, rt: null, music: 0.6, sfx: 0.8, voice: 1, sens: 1, invert: false, ease: 1, assist: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
@@ -54,7 +54,7 @@ async function start() {
   await load(60, 'Rounding up the Magpies');
   await load(72, 'Waiting for good light'); const atmo = new Atmosphere(renderer, scene), post = new Post(renderer), fx = new FX(scene, save.q === 'low' ? 1200 : 3000), lines = new Lines(scene), snd = new Sound(); snd.vol = { music: save.music, sfx: save.sfx, voice: save.voice }; ui.snd = snd;
   const pl = new Player(city), life = new Life(scene, city); input = new Input(canvas, save.sens);
-  let dyn = 1, W = 0, H = 0; const mb = { on: true };
+  post.setSolids(view.solids); let dyn = 1, W = 0, H = 0; const mb = { on: true };
   const rtOn = () => save.rt ?? q.rt, setR = k => { save.rt = k; setRT(k); resize(); persist(); };
   const resize = () => { const w = innerWidth, h = innerHeight, s = Math.min(devicePixelRatio || 1, 2) * q.scale * dyn; W = Math.round(Math.min(maxTex, w * s)); H = Math.round(Math.min(maxTex, h * s)); renderer.setSize(W, H, false); post.size(W, H, { ...q, rt: rtOn(), msaa: Math.min(q.msaa, renderer.capabilities.maxSamples) }); cam.aspect = w / h; cam.updateProjectionMatrix(); lines.mat.uniforms.res.value = H; fx.u.h.value = H * 0.9; };
   const setTime = k => { save.time = k; atmo.apply(k, view.casters, Math.min(q.far, maxTex)); persist(); };
@@ -135,7 +135,7 @@ async function start() {
     const wn = combat.warnT > 0 && show; $('#warn').hidden = !wn; if (wn) { pv.set(pl.p.x, pl.p.y + 0.95, pl.p.z).project(cam); $('#warn').style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px)`; }
     if ((hudT -= dt) > 0) return; hudT = 0.05; $('#hp i').style.width = (combat.hp / combat.maxHp) * 100 + '%'; $('#hp').classList.toggle('low', combat.hp < 35); $('#fo i').style.width = combat.focus + '%'; $('#fo').classList.toggle('full', combat.focus >= 100); $('#ammo').textContent = '\u25C6'.repeat(combat.ammo) + '\u25C7'.repeat(8 - combat.ammo); $('#ammo').setAttribute('aria-label', combat.ammo + ' cable shots'); $('#net').textContent = combat.net > 0 ? `Net ${Math.ceil(combat.net)} s` : 'Net ready'; $('#combo').hidden = combat.combo < 2; $('#combo b').textContent = combat.combo; powerHud();
     $('#spd').textContent = Math.round(pl.speed * 3.6) + ' km/h'; $('#lvl').textContent = `Level ${story.level()}`; const pr = $('#prompt'); const n = story.near; pr.hidden = !n || combat.active; if (n) pr.textContent = `${n.t} (${LABEL[input.device].ok})`; $('#fin').hidden = !(combat.focus >= 100 && combat.active);
-    drawMap(mx, mm.width, mm.height, pl.p.x, pl.p.z, 0.62, C.yaw + 0); if (perfOn) { const ms = life.ms, sum = Object.values(ms).reduce((a, b) => a + b, 0); $('#perf').textContent = `${fps.toFixed(0)} fps  ${W}x${H}  ${life.cores} threads of ${navigator.hardwareConcurrency || '?'}\n${(post.tris / 1e6).toFixed(2)}M triangles  ${post.calls} draws\n${q2n(q.peds)} citizens  ${q2n(q.birds)} birds  ${q2n(dress.n)} wall pieces  workers ${sum.toFixed(1)} ms`; }
+    drawMap(mx, mm.width, mm.height, pl.p.x, pl.p.z, 0.62, C.yaw + 0); if (perfOn) { const ms = life.ms, sum = Object.values(ms).reduce((a, b) => a + b, 0); $('#perf').textContent = `${fps.toFixed(0)} fps  ${W}x${H}  ${life.cores} threads of ${navigator.hardwareConcurrency || '?'}\n${(post.tris / 1e6).toFixed(2)}M triangles  ${post.calls} draws\n${q2n(q.peds)} people  ${q2n(q.cars)} cars  ${q2n(dress.n)} wall pieces  workers ${sum.toFixed(1)} ms`; }
   }
   // the power buttons: a shade drains as each one recharges
   const pw = Object.keys(POWERS).map(k => { const b = document.createElement('button'); b.type = 'button'; b.dataset.a = k; b.setAttribute('aria-label', POWERS[k].name); b.innerHTML = `<i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${{ p1: 'M7 20l3-7H6l7-10-2 7h5L9 20zM3 5l2 2M21 5l-2 2M12 1v1', p2: 'M2 8h9l-3 4h13M2 16h7l3-4M17 8l4 4-4 4', p3: 'M12 2v13M7 10l5 6 5-6M2 21h20M4 17l-2-2M20 17l2-2', p4: 'M12 9l3 3-3 3-3-3zM2 4l5 4M22 4l-5 4M2 20l5-4M22 20l-5-4', surge: 'M12 2l7 8-7 12L5 10zM5 10h14M12 2v20' }[k]}"/></svg><b></b>`; $('#pw').append(b); return { k, b, i: b.firstChild, t: b.lastChild }; }); input.setupTouch($('#touch'));
@@ -182,11 +182,19 @@ async function start() {
     if (banT > 0 && (banT -= rdt) <= 0) $('#ban').classList.remove('on'); if (toastT > 0 && (toastT -= rdt) <= 0) $('#toast').classList.remove('on'); if (sayT > 0) { if ((sayT -= rdt) <= 0) $('#say').hidden = true; } else if (sayQ.length && mode === 'play') { const [t, w, raw] = sayQ.shift(), id = snd.vo?.LINES[raw]; if (snd.vo && !id && params.manual) console.warn('NO VOICE ' + raw); if (id) { snd.hush(); snd.speak(id, { story: true }).then(d => { if (d) sayT = Math.max(1, d + 0.35); }); } $('#say b').textContent = w; $('#say span').textContent = t; $('#say').hidden = false; sayT = 2.2 + t.length * 0.055; snd.play('radio'); }
   }
   function menuCam(rdt) { const a = real * 0.07 + 2.2; const side = V(Math.cos(a) * 7.5, 1.6 + Math.sin(real * 0.23) * 1.6, Math.sin(a) * 7.5).addScaledVector(pl.v, 0.05), at = pl.p.clone().add(side), h = city.ray(pl.p.x, pl.p.y, pl.p.z, side.x / side.length(), side.y / side.length(), side.z / side.length(), side.length() + 0.5); if (h) at.copy(pl.p).addScaledVector(side.normalize(), Math.max(1.2, h.t - 0.5)); at.y = Math.max(at.y, city.floor(at.x, at.z) + 0.6); cam.position.copy(at); const wide = innerWidth > 800; cam.fov = 58; cam.updateProjectionMatrix(); cam.lookAt(pl.p); if (wide) cam.rotateY(0.3); cam.updateMatrixWorld(); C.f = V(0, 0, 1); }
-  let last = performance.now(), slowN = 0;
-  function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const rdt = Math.min(0.05, Math.max(0.001, raw)); real += rdt; acc += raw; if (++cnt >= 30) { fps = cnt / acc; cnt = 0; acc = 0; if (q.adapt && !document.hidden && !params.noAdapt) { if (fps < 48 && dyn > 0.5) { if (++slowN > 1) { dyn = Math.max(0.5, dyn - 0.12); slowN = 0; resize(); } } else if (fps > 58.5 && dyn < 1) { if (--slowN < -14) { dyn = Math.min(1, dyn + 0.1); slowN = 0; resize(); } } else slowN = 0; } } draw(sim(rdt), rdt); }
+  let last = performance.now(), slowN = 0, avg = 1 / 60, owed = 0, wait = 14, raised = -1e9;
+  // Screens show frames at an even pace even when the browser reports uneven times, so motion follows the average and pays back the difference.
+  const even = raw => { if (raw > avg * 2.2 || raw < avg * 0.4) { avg += (Math.min(raw, 0.05) - avg) * 0.1; owed = 0; return raw; } avg += (raw - avg) * 0.08; const d = avg + owed * 0.12; owed += raw - d; return d; };
+  function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const rdt = Math.min(0.05, Math.max(0.001, even(raw))); real += rdt; acc += raw; if (++cnt >= 30) { fps = cnt / acc; cnt = 0; acc = 0; if (q.adapt && !document.hidden && !params.noAdapt) { if (fps < 48 && dyn > (q.floor || 0.5) + 0.001) { if (++slowN > 1) { if (now - raised < 12000) wait = Math.min(240, wait * 2); dyn = Math.max(q.floor || 0.5, dyn - 0.12); slowN = 0; resize(); } } else if (fps > 58.5 && dyn < 1) { if (--slowN < -wait) { dyn = Math.min(1, dyn + 0.1); slowN = 0; raised = now; resize(); } } else slowN = 0; } } draw(sim(rdt), rdt); }
 
   pl.spawn(roadX(6), 70, roadZ(12), Math.PI); pl.state = 'air'; pl.v.set(0, 0, -22); auto.yaw = Math.PI; C.foc.copy(pl.p);
-  await load(96, 'Winding the cables'); sim(1 / 60); draw(1 / 60, 1 / 60); await load(100, 'Ready'); $('#load').hidden = true; open('menu');
+  await load(96, 'Winding the cables');
+  { // build every shader and send every body to the graphics card now, not when an enemy first appears
+    const cast = ['thug', 'striker', 'gunner', 'bruiser', 'blank', 'tome', 'ines', 'lina', 'bento'].map(body => new Figure(scene, { body, palette: [] })); cast.forEach(f => { f.root.position.copy(pl.p); f.lods.forEach(m => { m.visible = true; }); }); combat.spawn('gunner', pl.p.x, pl.p.z); combat.spawn('striker', pl.p.x, pl.p.z);
+    renderer.setRenderTarget(post.rt); await Promise.race([renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(scene, cam) : renderer.compile(scene, cam), new Promise(r => setTimeout(r, 20000))]); renderer.setRenderTarget(null);
+    sim(1 / 60); draw(1 / 60, 1 / 60); cast.forEach(f => f.dispose()); combat.clear();
+  }
+  sim(1 / 60); draw(1 / 60, 1 / 60); await load(100, 'Ready'); $('#load').hidden = true; open('menu');
   if (hd?.p && Date.now() - hd.at < 60000) { begin(); story.abort(); pl.spawn(hd.p[0], hd.p[1], hd.p[2], hd.yaw); C.yaw = hd.yaw; open('pause'); }
   hot?.snapshot?.(() => (mode === 'play' || mode === 'pause' ? { p: [pl.p.x, city.topAt(pl.p.x, pl.p.z), pl.p.z], yaw: C.yaw, at: Date.now() } : {}));
   window.__kf = { dress, traffic, retro, setWorld, setR, pl, hero, combat, story, city, cam, C, scene, renderer, post, life, atmo, input, save, open, begin, setTime, setQ, pilot, sim, draw, U, get mode() { return mode; }, get fps() { return fps; }, step(n = 1, dt = 1 / 60, show = true) { for (let i = 0; i < n; i++) { real += dt; const d = sim(dt); if (show && i === n - 1) draw(d, dt); else { camera(d, dt); hero.update(d, pl, T, combat.act ? { pose: combat.act.pose, k: combat.act.k, spin: combat.act.spin, axis: combat.act.axis } : null); hero.cloth(d || 1e-3, pl.v, T); lines.update(d); fx.update(d); } } } };

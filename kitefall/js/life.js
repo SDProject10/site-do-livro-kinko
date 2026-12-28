@@ -1,4 +1,4 @@
-// Draws what the worker threads simulate: citizens, traffic, birds. Plus particles.
+// Draws what the worker threads simulate: people and traffic. Plus particles.
 import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ } from './citydata.js';
 import { std, merge, box, cyl, U } from './gfx.js';
@@ -22,14 +22,13 @@ export class Life {
     for (let j = 0; j <= G.rows; j++) for (const [o, dir] of [[2.4, 1], [-2.4, -1]]) lanes.push({ axis: 0, at: roadZ(j) + o, from: -EXT.x, len: EXT.x * 2, dir });
     for (const l of lanes) { l.stops = []; const n = l.axis ? G.rows : G.cols, p = l.axis ? G.pz : G.px, m = (l.axis ? G.sz : G.ax) + 5.2; for (let k = 0; k <= n; k++) { const s = k * p - m; if (s > 4) l.stops.push(s); } }
     for (let i = 0; i < nP; i++) this.spawn('peds', this.pedMesh(Math.ceil(q.near / nP)), { blocks }, Math.floor(q.peds / nP), i);
-    this.spawn('cars', this.carMesh(700), { lanes }, q.cars, 0);
-    this.spawn('birds', this.birdMesh(q.birds), { flocks: 5 }, q.birds, 0);
+    this.spawn('cars', this.carMesh(q.cars + 10), { lanes }, q.cars, 0);
     this.cores = this.w.length + 1; this.count = q.peds;
   }
   spawn(kind, mesh, data, n, id) {
     this.scene.add(mesh); let k;
     try { k = new Worker(new URL('./crowd.worker.js', import.meta.url)); } catch { return; }
-    const w = { kind, mesh, k, busy: false, dt: 0, cur: null }; k.onmessage = e => { w.busy = false; this.ms[kind + id] = e.data.ms; w.cur = e.data.out; w.age = 0; this.write(w); };
+    const w = { kind, mesh, k, busy: false, dt: 0, cur: null }; k.onmessage = e => { w.busy = false; this.ms[kind + id] = e.data.ms; w.cur = e.data.out; this.write(w); };
     k.onerror = () => { w.busy = true; }; k.postMessage({ init: kind, data, n, id }); this.w.push(w); if (kind === 'peds') { w.near = [0, 1, 2].map(i => { const m = walkers('cit' + i, this.q.hero); this.scene.add(m); return m; }); }
   }
   pedMesh(n) {
@@ -101,11 +100,6 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
     sets.forEach((S, t) => { for (const l of ['near', 'glass', 'mid', 'far']) { const m = S[l], n = Math.min(m.instanceMatrix.count, cnt[t][l === 'glass' ? 'near' : l]); m.count = n; m.visible = n > 0; if (n) for (const [b, s] of [[m.instanceMatrix, 16], [m.geometry.attributes.iP, 4]]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * s); b.needsUpdate = true; } } });
     H.sort((a, b) => a[0] - b[0]); RU.uCarN.value = Math.min(H.length, MAXCARS); for (let i = 0; i < RU.uCarN.value; i++) { const [, x, z, dx, dz, ty, id, liv] = H[i]; RU.uCarA.value[i].set(x, z, dx, dz); RU.uCarB.value[i].set(ty, id, liv, 0); }
   }
-  birdMesh(n) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.28, 0.06, 0, -0.1, -0.06, 0, -0.1, 0.03, 0, 0.12, 0.62, 0, -0.08, 0.03, 0, -0.08, -0.03, 0, 0.12, -0.03, 0, -0.08, -0.62, 0, -0.08, 0, 0, -0.08, 0.09, 0, -0.3, -0.09, 0, -0.3], 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(12).fill([0, 1, 0]).flat(), 3)); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage));
-    const m = new THREE.InstancedMesh(g, std({ color: 0xd8d4cc, side: THREE.DoubleSide }, { vsHead: 'attribute vec2 iP;\n', vs: 'transformed.y+=abs(position.x)*sin(uTime*11.+iP.y*3.)*.75;' }), n); m.count = 0; m.frustumCulled = false; return m;
-  }
   write(w) {
     if (w.kind === 'cars') return this.writeCars(w);
     const o = w.cur, m = w.mesh, M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, n = Math.min(o.length / 6, m.instanceMatrix.count);
@@ -119,8 +113,7 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
     }
     for (let i = 0; i < n; i++) {
       const a = i * 6, k = i * 16;
-      if (w.kind === 'birds') { const vx = o[a + 3], vy = o[a + 4], vz = o[a + 5], s = Math.hypot(vx, vy, vz) || 1, hx = Math.hypot(vx, vz) || 1, fx = vx / s, fy = vy / s, fz = vz / s, rx = vz / hx, rz = -vx / hx; M[k] = rx; M[k + 1] = 0; M[k + 2] = rz; M[k + 4] = fy * rz - 0; M[k + 5] = fz * rx - fx * rz; M[k + 6] = -fy * rx; M[k + 8] = fx; M[k + 9] = fy; M[k + 10] = fz; M[k + 12] = o[a]; M[k + 13] = o[a + 1]; M[k + 14] = o[a + 2]; M[k + 15] = 1; P[i * 2 + 1] = i % 97; }
-      else {
+      {
         const dx = o[a + 2], dz = o[a + 3];
         M[k] = dz; M[k + 1] = 0; M[k + 2] = -dx; M[k + 5] = 1; M[k + 8] = dx; M[k + 9] = 0; M[k + 10] = dz; M[k + 12] = o[a]; M[k + 13] = G.curb; M[k + 14] = o[a + 1]; M[k + 15] = 1; P[i * 2] = o[a + 4]; P[i * 2 + 1] = o[a + 5];
       }
@@ -130,13 +123,8 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
   update(dt, t, p) {
     for (const w of this.w) {
       w.dt += dt;
-      if (w.cur && w.age > 0) this.glide(w, dt);
-      w.age = (w.age || 0) + dt;
       if (!w.busy) { w.busy = true; w.k.postMessage({ dt: w.dt, t, x: p.x, y: p.y, z: p.z, r: this.q.range, ob: w.kind === 'cars' ? this.ob : null }); w.dt = 0; }
     }
-  }
-  glide(w, dt) { // keep birds moving smoothly between worker answers
-    if (w.kind !== 'birds') return; const M = w.mesh.instanceMatrix.array, o = w.cur; for (let i = 0; i < w.mesh.count; i++) { M[i * 16 + 12] += o[i * 6 + 3] * dt; M[i * 16 + 13] += o[i * 6 + 4] * dt; M[i * 16 + 14] += o[i * 6 + 5] * dt; } w.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 

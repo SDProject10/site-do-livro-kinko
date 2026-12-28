@@ -40,8 +40,8 @@ int rcity(vec3 o,vec3 d,inout float T,inout vec3 N){
   vec2 dl=abs(${CS}.*iv.xz),tn=((vec2(c)+step(0.,d.xz))*${CS}.+RO-o.xz)*iv.xz;
   for(int i=0;i<RTSTEPS;i++){
     float e=min(tn.x,tn.y);vec4 q=texelFetch(uGr,c,0);
-    if(q.y>.5&&min(o.y+d.y*t,o.y+d.y*e)<q.z){int s=int(q.x),k=int(q.y);
-      for(int j=0;j<k;j++){int b=int(texelFetch(uLs,ivec2((s+j)&511,(s+j)>>9),0).r);float h;vec3 n;if(rslab(o,iv,rbox(b,0).xyz,rbox(b,1).xyz,T,h,n)){T=h;N=n;id=b;}}}
+    float lo=min(o.y+d.y*t,o.y+d.y*min(e,T))-.01;if(q.y>.5&&lo<q.z){int s=int(q.x),k=int(q.y);
+      for(int j=0;j<k;j++){int b=int(texelFetch(uLs,ivec2((s+j)&511,(s+j)>>9),0).r);vec3 hi=rbox(b,1).xyz;if(hi.y<lo)break;float h;vec3 n;if(rslab(o,iv,rbox(b,0).xyz,hi,T,h,n)){T=h;N=n;id=b;}}}
     if(T<=e||e>T)break;t=e;if(d.y>0.&&o.y+d.y*t>372.)break;
     if(tn.x<tn.y){tn.x+=dl.x;c.x+=st.x;}else{tn.y+=dl.y;c.y+=st.y;}
     if(c.x<0||c.y<0||c.x>=RN.x||c.y>=RN.y)break;}

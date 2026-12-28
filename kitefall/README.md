@@ -15,7 +15,7 @@ Run it from a web server (modules and workers do not load from `file://`):
 - `js/anormal.js` the Anormal Family and The Concept (story chapters 5 to 7)
 - `tools/voices.py` records every spoken line with Kokoro and packs them into `js/voices.js`; run it after changing dialogue (`list` prints the script)
 - `js/story.js` chapters, races, crimes, kites; `js/audio.js` score and effects
-- `js/crowd.worker.js` citizens, traffic and birds on spare CPU cores
+- `js/crowd.worker.js` people and traffic on spare CPU cores
 
 - `js/rt.js` ray tracer that runs in the shaders: reflections and bounced light (Off, On, Max)
 - `js/motion.js` motion capture clips, built by `tools/motion.py`; `js/moves.js` plays and blends them
