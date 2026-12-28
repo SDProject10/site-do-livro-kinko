@@ -24,7 +24,7 @@ export async function loadBodies(names = ['kite', 'thug', 'striker', 'gunner', '
 
 const PAINT = {
   vsHead: 'attribute vec4 aM;varying vec3 vB;varying vec3 vBN;varying vec4 vM;\n', vs: 'vB=position;vBN=normal;vM=aM;',
-  fsHead: /* glsl */`varying vec3 vB;varying vec3 vBN;varying vec4 vM;uniform vec3 pal[16];uniform float kind,flash,wrap,seed;float sR,sM,sH,sA;vec3 sE;
+  fsHead: /* glsl */`varying vec3 vB;varying vec3 vBN;varying vec4 vM;uniform vec3 pal[16];uniform float kind,flash,wrap,seed,storm;float sR,sM,sH,sA;vec3 sE;
   float ln(float d,float w){float a=fwidth(d);return smoothstep(w+a,max(0.,w-a),abs(d));}
   float st(float d,float along,float w){return ln(d,w)*smoothstep(.25,.4,abs(fract(along*170.)-.5));}      // a line of stitches
   float kd(vec2 e){return abs(e.x)*(e.y>0.?1.45:.78)+abs(e.y)*(e.y>0.?1.:.72);}                               // the kite emblem
@@ -94,6 +94,7 @@ const paint = u => ({
     if(b.y<.4&&T!=6)c=mix(c,vec3(.2,.17,.14),.32*smoothstep(.3,.0,b.y)*(.4+.8*n1));
     sA=mix(.22,1.,smoothstep(0.,.9,ao));if(T==9||T==8)sA=mix(.6,1.,ao);c*=mix(.45,1.,sA);
     if(wrap>0.){float w=step(.62,sin(b.y*46.+b.x*13.+sin(b.z*30.)));if(b.y<wrap*1.7&&b.y>.3){c=mix(c,vec3(.95,.86,.66),w);sE+=vec3(.9,.6,.25)*w*.35;sR=mix(sR,.6,w);sM*=1.-w;sH+=w*.002*mid;}}
+    if(storm>.01){float q0=floor(uTime*13.);float v=abs(vn(b.xy*9.+b.z*6.+q0*3.7)-.5)+abs(vn(b.zy*17.-q0*2.3)-.5)*.5;sE+=vec3(.2,1.,.68)*(smoothstep(.1,.0,v)*2.6+.05)*min(1.,storm);}
     diffuseColor.rgb=c;sE+=vec3(1.,.95,.85)*flash;}`.replace("if(b.y>1.47)c=mix(pal[0],pal[2],step(.0,hypot2(b)-.0));", 'if(b.y>1.478&&ax<.12)c=pal[1];'),
   rough: 'roughnessFactor=sR;', metal: 'metalnessFactor=sM;', normal: 'normal=bump(normal,sH,-vViewPosition);',
   emissive: `totalEmissiveRadiance+=sE;{float rim=pow(1.-max(dot(normalize(vViewPosition),normal),0.),4.);totalEmissiveRadiance+=rim*sA*(1.-sM)*(diffuseColor.rgb*.4+.015)*mix(uFogSun,uFogCol,uNight*.5)*.7;}`,
@@ -107,7 +108,7 @@ export function walkers(name, n) {
     f.pose(p, 1, 1e3); f.g = 0.45; f.root.position.set(0, 0.98, 0); f.root.updateMatrixWorld(true); m.skeleton.update();
     for (let i = 0; i < N; i++) { const o = (k * rows * W + i) * 4; a.fromBufferAttribute(g0.attributes.position, i); b.fromBufferAttribute(g0.attributes.normal, i).multiplyScalar(0.02).add(a); m.applyBoneTransform(i, a); m.applyBoneTransform(i, b); a.applyMatrix4(m.matrixWorld); b.applyMatrix4(m.matrixWorld); b.sub(a).normalize(); P[o] = a.x; P[o + 1] = a.y; P[o + 2] = a.z; Q[o] = b.x; Q[o + 1] = b.y; Q[o + 2] = b.z; }
   }
-  const tex = d => { const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, u = { tP: { value: tex(P) }, tN: { value: tex(Q) }, kind: { value: 10 }, flash: { value: 0 }, wrap: { value: 0 } };
+  const tex = d => { const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, u = { tP: { value: tex(P) }, tN: { value: tex(Q) }, kind: { value: 10 }, flash: { value: 0 }, wrap: { value: 0 }, storm: { value: 0 } };
   const vh = `uniform sampler2D tP,tN;attribute vec2 iP;attribute vec4 aM;varying vec3 vB;varying vec3 vBN;varying vec4 vM;flat varying float seed;\nvec3 fet(sampler2D t){float f=fract(iP.x/6.2831853)*${F}.;int a=int(f),v=gl_VertexID;ivec2 c=ivec2(v%${W},v/${W});return mix(texelFetch(t,c+ivec2(0,(a%${F})*${rows}),0).xyz,texelFetch(t,c+ivec2(0,((a+1)%${F})*${rows}),0).xyz,fract(f));}\n`;
   const p0 = paint(u), civ = s => s.replace(/pal\[C\]/g, 'civ(C)').replace(/pal\[C==8\?14:C\]/g, 'civ(C)').replace(/pal\[(\d+)\]/g, 'civ($1)');
   const mat = std({ color: 0xffffff }, { ...p0, vsHead: vh, vsn: 'objectNormal=fet(tN);', vs: 'vB=position;vBN=normal;vM=aM;seed=fract(iP.y*.6180339);transformed=fet(tP)*(.94+.11*fract(iP.y*.37));',
@@ -141,7 +142,7 @@ export class Figure {
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root);
     this.b = {}; const bones = [];
     for (const n of NAMES) { const [p, x, y, z] = J[n], b = new THREE.Bone(), q = p ? J[p] : null; b.position.set(x - (q ? q[1] : 0), y - (q ? q[2] : 0), z - (q ? q[3] : 0)); b.name = n; this.b[n] = b; bones.push(b); if (p) this.b[p].add(b); }
-    this.u = { pal: { value: Array.from({ length: 16 }, () => new THREE.Color(0.2, 0.2, 0.2)) }, kind: { value: KINDS[body] ?? 10 }, flash: { value: 0 }, wrap: { value: 0 }, seed: { value: Math.random() } };
+    this.u = { pal: { value: Array.from({ length: 16 }, () => new THREE.Color(0.2, 0.2, 0.2)) }, kind: { value: KINDS[body] ?? 10 }, flash: { value: 0 }, wrap: { value: 0 }, storm: { value: 0 }, seed: { value: Math.random() } };
     this.colors(palette || gangPal(body));
     this.mat = std({ color: 0xffffff }, paint(this.u)); this.lods = [0, 1].map(l => new THREE.SkinnedMesh(geo || GEO[body + l], this.mat)); this.mesh = this.lods[0]; this.gripR = 0; this.gripL = 0; this.g = 0.35;
     this.body.position.y = -0.98; this.pivot = new THREE.Group(); this.root.remove(this.body); this.root.add(this.pivot); this.pivot.add(this.body);
@@ -349,12 +350,12 @@ export class Lines {
     }
   }
   fire(from, to, { hold = false, life = 0.35 } = {}) {
-    const l = this.l.find(q => !q.on) || this.l[0]; l.on = true; l.hold = hold; l.t = 0; l.life = life; l.from = from; l.m.visible = true; l.u.b.value.copy(to); l.to = to.isVector3 ? null : to; return l;
+    const l = this.l.find(q => !q.on) || this.l[0]; l.on = true; l.free = null; l.hold = hold; l.t = 0; l.life = life; l.from = from; l.m.visible = true; l.to = to.isVector3 ? null : to; l.to ? to(l.u.b.value) : l.u.b.value.copy(to); return l;
   }
   drop(l) { if (l && l.hold) { l.hold = false; l.life = l.t + 0.45; l.free = l.u.a.value.clone(); } }
   update(dt) {
     for (const l of this.l) if (l.on) {
-      l.t += dt; const u = l.u; if (l.free) u.a.value.lerp(TV.copy(l.free).lerp(u.b.value, 0.25), Math.min(1, dt * 5)); else l.from(u.a.value);
+      l.t += dt; const u = l.u; if (l.to) l.to(u.b.value); if (l.free) u.a.value.lerp(TV.copy(l.free).lerp(u.b.value, 0.25), Math.min(1, dt * 5)); else l.from(u.a.value);
       u.g.value = Math.min(1, l.t / 0.085); u.wob.value = Math.max(0, 0.55 - l.t * 2.4) * 0.9 + (l.free ? 0.35 : 0);
       u.life.value = l.hold ? 1 : Math.max(0, Math.min(1, (l.life - l.t) / 0.3)); if (!l.hold && l.t > l.life) { l.on = false; l.free = null; l.m.visible = false; }
     }

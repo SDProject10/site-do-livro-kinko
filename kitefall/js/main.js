@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { buildCity, EXT, G, roadX, roadZ } from './citydata.js';
 import { Player, angle, turn } from './player.js';
+import { POWERS } from './storm.js';
 import { U, Atmosphere, Post, TIMES, setRT } from './gfx.js';
 import { loadModels } from './models.js';
 import { Dress } from './dress.js';
@@ -28,7 +29,7 @@ const params = window.KITEFALL || {}; if (params.q) save.q = params.q; if (param
 const tick = () => new Promise(r => setTimeout(r, 16)), load = async (p, t) => { $('#bar').style.width = p + '%'; $('#ltext').textContent = t; await tick(); };
 
 /* ---------- interface ---------- */
-const LABEL = { keys: { swing: 'Shift', jump: 'Space', launch: 'E', dive: 'C', strike: 'F', link: 'T', ok: 'Enter' }, pad: { swing: 'R2', jump: 'Cross / A', launch: 'L2', dive: 'Circle / B', strike: 'Triangle / Y', link: 'D-pad down', ok: 'Start' }, touch: { swing: 'Swing', jump: 'Jump', launch: 'Point', dive: 'Dive', strike: 'Strike', link: 'Link', ok: 'the prompt' } };
+const LABEL = { keys: { swing: 'Shift', jump: 'Space', launch: 'E', dive: 'C', strike: 'F', link: 'T', ok: 'Enter', powers: '1, 2, 3 and 4', surge: 'V', p1: '1', p2: '2', p3: '3', p4: '4' }, pad: { swing: 'R2', jump: 'Cross / A', launch: 'L2', dive: 'Circle / B', strike: 'Triangle / Y', link: 'D-pad down', ok: 'Start', powers: 'L1 with the face buttons', surge: 'L3 + R3', p1: 'L1 \u25A1', p2: 'L1 \u2715', p3: 'L1 \u25CB', p4: 'L1 \u25B3' }, touch: { swing: 'Swing', jump: 'Jump', launch: 'Point', dive: 'Dive', strike: 'Strike', link: 'Link', ok: 'the prompt', powers: 'the green buttons', surge: 'Storm', p1: '', p2: '', p3: '', p4: '' } };
 const fmt = s => (s || '').replace(/\{(\w+)\}/g, (_, k) => LABEL[input?.device || 'keys'][k] || k);
 let input, sayT = 0, banT = 0, toastT = 0, lastGoal = ''; const sayQ = [];
 const ui = {
@@ -48,7 +49,7 @@ async function start() {
   await load(48, 'Suiting up Kite'); await loadBodies(); const hero = new Kite(scene, save.suit);
   await load(60, 'Rounding up the Magpies');
   await load(72, 'Waiting for good light'); const atmo = new Atmosphere(renderer, scene), post = new Post(renderer), fx = new FX(scene, save.q === 'low' ? 1200 : 3000), lines = new Lines(scene), snd = new Sound(); snd.vol = { music: save.music, sfx: save.sfx };
-  const pl = new Player(city), life = new Life(scene, city); input = new Input(canvas, save.sens); input.setupTouch($('#touch'));
+  const pl = new Player(city), life = new Life(scene, city); input = new Input(canvas, save.sens);
   let dyn = 1, W = 0, H = 0; const mb = { on: true };
   const rtOn = () => save.rt ?? q.rt, setR = k => { save.rt = k; setRT(k); resize(); persist(); };
   const resize = () => { const w = innerWidth, h = innerHeight, s = Math.min(devicePixelRatio || 1, 2) * q.scale * dyn; W = Math.round(Math.min(maxTex, w * s)); H = Math.round(Math.min(maxTex, h * s)); renderer.setSize(W, H, false); post.size(W, H, { ...q, rt: rtOn(), msaa: Math.min(q.msaa, renderer.capabilities.maxSamples) }); cam.aspect = w / h; cam.updateProjectionMatrix(); lines.mat.uniforms.res.value = H; fx.u.h.value = H * 0.9; };
@@ -57,7 +58,7 @@ async function start() {
   addEventListener('resize', resize);
   await load(84, 'Opening the shops'); setQ(save.q);
 
-  const combat = new Combat({ scene, city, pl, fx, snd, lines, hero, cam, aim: V(0, 0, 1), pop: t => pop(t), score: (n, t) => { style += n; if (t) pop(t, n); }, onClear() { }, onBoss() { ui.banner('The Gantry is down', ''); }, say: (t, w) => ui.say(t, w), onDefeat() { ui.banner('Knocked down', 'Odile is reeling you in'); }, onRespawn() { const r = story.roof(pl.p.x, pl.p.z, 25, 90); pl.spawn(r.x + r.w / 2 - 1.2, r.y, r.z); snd.play('heal'); } });
+  const combat = new Combat({ scene, city, pl, fx, snd, lines, hero, cam, aim: V(0, 0, 1), pop: t => pop(t), score: (n, t) => { style += n; if (t) pop(t, n); }, onClear() { }, onStorm() { ui.banner('Stormheart', ''); }, onBoss() { ui.banner('The Gantry is down', ''); }, say: (t, w) => ui.say(t, w), onDefeat() { ui.banner('Knocked down', 'Odile is reeling you in'); }, onRespawn() { const r = story.roof(pl.p.x, pl.p.z, 25, 90); pl.spawn(r.x + r.w / 2 - 1.2, r.y, r.z); snd.play('heal'); } });
   const story = new Story({ scene, city, pl, fx, snd, lines, hero, c: combat, ui, save, persist }); story.apply(); combat.ease = save.ease;
   const sp = city.spire, hr = story.roof(-150, 60, 40, 75); story.hub = { x: hr.x + hr.w / 2 - 2, y: hr.y, z: hr.z }; const home = () => { pl.spawn(hr.x + hr.w / 2 - 1, hr.y, hr.z + 3, Math.PI / 2); C.yaw = Math.PI / 2; C.pitch = 0.1; };
   const hot = window.claude?.hot, hd = hot?.data || null;
@@ -97,7 +98,7 @@ async function start() {
     for (const e of pl.events) {
       story.event(e); const p = pl.p;
       if (e.type === 'attach') { lines.drop(rope); const h = e.hand; rope = lines.fire(o => hero.hand(h, o), e.at, { hold: true }); snd.play('line'); fx.burst(e.at, 6, 3, { c: 0xffe0a8, k: 2, life: 0.3, size: 0.1 }); }
-      else if (e.type === 'release') { lines.drop(rope); rope = null; snd.play('release'); if (e.perfect) { snd.play('perfect'); if (mode === 'play') { style += 15; pop('Clean release', 15); } fx.burst(p, 18, 5, { c: 0xffd08a, k: 2.5, life: 0.35, size: 0.07 }, pl.v.clone().multiplyScalar(0.6)); } if (e.perfect || e.jump || Math.random() < 0.4) { pl.flipD = pl.flip = 0.62; pl.flipS = Math.random() < 0.6 ? -1 : 1; } }
+      else if (e.type === 'release') { lines.drop(rope); rope = null; snd.play('release'); if (e.perfect) { snd.play('perfect'); if (mode === 'play') { combat.storm.gain(6); style += 15; pop('Clean release', 15); } fx.burst(p, 18, 5, { c: 0xffd08a, k: 2.5, life: 0.35, size: 0.07 }, pl.v.clone().multiplyScalar(0.6)); } if (e.perfect || e.jump || Math.random() < 0.4) { pl.flipD = pl.flip = 0.62; pl.flipS = Math.random() < 0.6 ? -1 : 1; } }
       else if (e.type === 'zip') { e.pts.forEach((q, i) => lines.fire(o => hero.hand(i ? 1 : -1, o), q, { life: 0.42 })); snd.play('zip'); pl.lofted = false; }
       else if (e.type === 'pull') { lines.drop(rope); rope = null; for (const h of [1, -1]) lines.fire(o => hero.hand(h, o), e.at, { life: 0.75 }); snd.play('line'); }
       else if (e.type === 'launch') { snd.play(e.perfect ? 'zip' : 'jump'); pl.lofted = true; if (e.perfect) { style += 20; snd.play('perfect'); if (mode === 'play') pop('Clean launch', 20); fx.dust(V(p.x, p.y - 0.95, p.z), 14, 6); pl.flipD = pl.flip = 0.7; pl.flipS = 1; } }
@@ -120,10 +121,13 @@ async function start() {
     const seen = new Set(); if (show) for (const m of story.marks) { const k = m.k + (m.label || '') + (m.k === 'kite' ? m.x | 0 : ''); seen.add(k); let e = marks.get(k); if (!e) { e = document.createElement('div'); e.className = 'mk ' + m.k; e.innerHTML = '<i></i><span></span>'; $('#marks').append(e); marks.set(k, e); } pv.set(m.x, m.y + 1, m.z).applyMatrix4(cam.matrixWorldInverse); const back = pv.z > 0; pv.applyMatrix4(cam.projectionMatrix); let x = pv.x, y = pv.y; if (back) { x = -x; y = -1; const l = Math.max(Math.abs(x), 0.01); x = (x / l) * 0.92; } if ((m.k === 'kite' || m.k === 'race') && (back || Math.abs(x) > 1 || Math.abs(y) > 1)) { e.style.opacity = 0; continue; } const d = Math.hypot(m.x - pl.p.x, m.y - pl.p.y, m.z - pl.p.z); x = clamp(x, -0.85, 0.85); y = clamp(y, -0.72, 0.74); e.style.transform = `translate(${(x * 0.5 + 0.5) * w}px,${(-y * 0.5 + 0.5) * h}px)`; e.style.opacity = m.k === 'kite' ? 0.75 : combat.active && m.k !== 'goal' ? 0.25 : 1; const t = m.k === 'kite' ? '' : (m.label && d < 260 ? m.label + ' ' : '') + Math.round(d) + ' m'; if (e.lastChild.textContent !== t) e.lastChild.textContent = t; } for (const [k, e] of marks) if (!seen.has(k)) { e.remove(); marks.delete(k); }
     // danger cue around the helmet
     const wn = combat.warnT > 0 && show; $('#warn').hidden = !wn; if (wn) { pv.set(pl.p.x, pl.p.y + 0.95, pl.p.z).project(cam); $('#warn').style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px)`; }
-    if ((hudT -= dt) > 0) return; hudT = 0.05; $('#hp i').style.width = (combat.hp / combat.maxHp) * 100 + '%'; $('#hp').classList.toggle('low', combat.hp < 35); $('#fo i').style.width = combat.focus + '%'; $('#fo').classList.toggle('full', combat.focus >= 100); $('#ammo').textContent = '\u25C6'.repeat(combat.ammo) + '\u25C7'.repeat(8 - combat.ammo); $('#ammo').setAttribute('aria-label', combat.ammo + ' cable shots'); $('#net').textContent = combat.net > 0 ? `Net ${Math.ceil(combat.net)} s` : 'Net ready'; $('#combo').hidden = combat.combo < 2; $('#combo b').textContent = combat.combo;
+    if ((hudT -= dt) > 0) return; hudT = 0.05; $('#hp i').style.width = (combat.hp / combat.maxHp) * 100 + '%'; $('#hp').classList.toggle('low', combat.hp < 35); $('#fo i').style.width = combat.focus + '%'; $('#fo').classList.toggle('full', combat.focus >= 100); $('#ammo').textContent = '\u25C6'.repeat(combat.ammo) + '\u25C7'.repeat(8 - combat.ammo); $('#ammo').setAttribute('aria-label', combat.ammo + ' cable shots'); $('#net').textContent = combat.net > 0 ? `Net ${Math.ceil(combat.net)} s` : 'Net ready'; $('#combo').hidden = combat.combo < 2; $('#combo b').textContent = combat.combo; powerHud();
     $('#spd').textContent = Math.round(pl.speed * 3.6) + ' km/h'; $('#lvl').textContent = `Level ${story.level()}`; const pr = $('#prompt'); const n = story.near; pr.hidden = !n || combat.active; if (n) pr.textContent = `${n.t} (${LABEL[input.device].ok})`; $('#fin').hidden = !(combat.focus >= 100 && combat.active);
     drawMap(mx, mm.width, mm.height, pl.p.x, pl.p.z, 0.62, C.yaw + 0); if (perfOn) { const ms = life.ms, sum = Object.values(ms).reduce((a, b) => a + b, 0); $('#perf').textContent = `${fps.toFixed(0)} fps  ${W}x${H}  ${life.cores} threads of ${navigator.hardwareConcurrency || '?'}\n${(post.tris / 1e6).toFixed(2)}M triangles  ${post.calls} draws\n${q2n(q.peds)} citizens  ${q2n(q.birds)} birds  ${q2n(dress.n)} wall pieces  workers ${sum.toFixed(1)} ms`; }
   }
+  // the power buttons: a shade drains as each one recharges
+  const pw = Object.keys(POWERS).map(k => { const b = document.createElement('button'); b.type = 'button'; b.dataset.a = k; b.setAttribute('aria-label', POWERS[k].name); b.innerHTML = `<i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${{ p1: 'M7 20l3-7H6l7-10-2 7h5L9 20zM3 5l2 2M21 5l-2 2M12 1v1', p2: 'M2 8h9l-3 4h13M2 16h7l3-4M17 8l4 4-4 4', p3: 'M12 2v13M7 10l5 6 5-6M2 21h20M4 17l-2-2M20 17l2-2', p4: 'M12 9l3 3-3 3-3-3zM2 4l5 4M22 4l-5 4M2 20l5-4M22 20l-5-4', surge: 'M12 2l7 8-7 12L5 10zM5 10h14M12 2v20' }[k]}"/></svg><b></b>`; $('#pw').append(b); return { k, b, i: b.firstChild, t: b.lastChild }; }); input.setupTouch($('#touch'));
+  const powerHud = () => { const st = combat.storm; for (const o of pw) { const left = o.k === 'surge' ? (st.on ? 0 : 1 - st.charge / 100) : st.cd[o.k] / POWERS[o.k].cd; o.i.style.transform = `scaleY(${left.toFixed(3)})`; o.b.classList.toggle('ready', left <= 0); o.b.classList.toggle('live', o.k === 'surge' && st.on); const t = LABEL[input.device][o.k]; if (o.t.textContent !== t) o.t.textContent = t; } if (combat.active && !save.stormTip) { save.stormTip = true; persist(); ui.say('Your lines are holding a charge from the storm. Let it out with {powers}. When the kite fills up, press {surge}.', 'Odile'); } };
   const q2n = n => n.toLocaleString('en'); let perfOn = false, fps = 60, acc = 0, cnt = 0;
 
   /* ---------- menus ---------- */
@@ -146,7 +150,7 @@ async function start() {
     combat.slow = Math.max(0, combat.slow - rdt); combat.stop = Math.max(0, combat.stop - rdt); const k = combat.stop > 0 ? 0.04 : combat.slow > 0 ? 0.28 : 1, dt = rdt * k; T += dt; U.uTime.value += dt;
     const act = mode === 'menu' || params.auto ? pilot(dt) : inp; act.yaw = mode === 'menu' || params.auto ? act.yaw : C.yaw; const dodging = combat.active && pl.state === 'ground'; if (dodging) act.dive = false;
     if (story.near && act.okP) act.attackP = false; const strikeWas = act.strikeP; if (combat.downed) { act.mx = act.my = 0; act.swing = act.jumpP = act.launchP = false; }
-    const n = Math.ceil(dt / (1 / 90)) || 1; for (let i = 0; i < n; i++) { if (i) for (const a in act) if (a.endsWith('P')) act[a] = false; if (mode === 'play') combat.update(dt / n, act); pl.update(dt / n, act); }
+    const n = Math.ceil(dt / (1 / 90)) || 1; for (let i = 0; i < n; i++) { if (i) for (const a in act) if (a.endsWith('P')) act[a] = false; if (mode === 'play') combat.update(dt / n, act); else if (!i) combat.storm.update(dt); pl.update(dt / n, act); }
     if (pl.dive && pl.v.y < -30) { if ((dived += dt) > 0.7) { story.event({ type: 'dived' }); dived = -9; } } else if (pl.state !== 'air') dived = 0;
     pl.flip = Math.max(0, (pl.flip || 0) - dt); pl.rollT = Math.max(0, (pl.rollT || 0) - dt); if (pl.state !== 'air') pl.flip = 0; events(); if (rope && pl.state !== 'swing') { lines.drop(rope); rope = null; }
     if ((pl.state === 'ground' || pl.state === 'wall') && pl.speed > 3) { stepPh += dt * pl.speed * 0.55; if (stepPh > 1) { stepPh = 0; snd.play('step', pl.speed / 12); } }
