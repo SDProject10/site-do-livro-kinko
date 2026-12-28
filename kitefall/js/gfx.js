@@ -223,17 +223,18 @@ export class Post {
     this.mUp = M(`uniform sampler2D t;uniform vec2 px;void main(){vec3 c=vec3(0);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){float w=(x==0?2.:1.)*(y==0?2.:1.);c+=texture2D(t,u+vec2(x,y)*px).rgb*w;}gl_FragColor=vec4(c/16.,1.);}`,
       { t: { value: null }, px: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true });
     this.mAO = M(`uniform sampler2D d;uniform mat4 ip;uniform mat4 pj;uniform vec2 px;uniform float seed;
-      vec3 vp(vec2 q){vec4 p=ip*vec4(q*2.-1.,texture2D(d,q).r*2.-1.,1.);return p.xyz/p.w;}
+      vec3 vp(vec2 q){ivec2 n=textureSize(d,0),i=clamp(ivec2(floor(q*vec2(n))),ivec2(0),n-1);vec4 p=ip*vec4((vec2(i)+.5)*px*2.-1.,texelFetch(d,i,0).r*2.-1.,1.);return p.xyz/p.w;}
+      vec2 ctr(){return min((floor(gl_FragCoord.xy)*STEP+.5)*px,1.-.5*px);} // the middle of one depth pixel: between two, rounding picks a side at random and draws lines
       float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-      void main(){vec3 p=vp(u);if(-p.z>420.){gl_FragColor=vec4(1);return;}
-      vec3 a=vp(u+vec2(px.x,0))-p,a2=p-vp(u-vec2(px.x,0)),b=vp(u+vec2(0,px.y))-p,b2=p-vp(u-vec2(0,px.y));
+      void main(){vec2 m=ctr();vec3 p=vp(m);if(-p.z>420.){gl_FragColor=vec4(1);return;}
+      vec3 a=vp(m+vec2(px.x,0))-p,a2=p-vp(m-vec2(px.x,0)),b=vp(m+vec2(0,px.y))-p,b2=p-vp(m-vec2(0,px.y));
       if(abs(a2.z)<abs(a.z))a=a2;if(abs(b2.z)<abs(b.z))b=b2;vec3 n=cross(a,b);n=dot(n,n)>0.?n/max(length(n),1e-12):vec3(0,0,1);
       float R=clamp(-p.z*.05,.55,5.),o=0.,an=h(gl_FragCoord.xy)*6.283;
       for(int i=0;i<AOS;i++){float k=(float(i)+.5)/float(AOS);float r=sqrt(k)*R/-p.z;an+=2.399;
-        vec2 q=u+vec2(cos(an)*pj[0][0],sin(an)*pj[1][1])*r*.5;vec3 v=vp(q)-p;float l=dot(v,v);
+        vec2 q=m+vec2(cos(an)*pj[0][0],sin(an)*pj[1][1])*r*.5;vec3 v=vp(q)-p;float l=dot(v,v);
         o+=max(0.,dot(v,n)-.02*-p.z*.05)/(l+.01*R)*smoothstep(R*R*2.5,0.,l)*R;}
       gl_FragColor=vec4(clamp(1.-ok1(o,0.)/float(AOS)*1.5,0.,1.));}`,
-      { d: { value: null }, ip: { value: new THREE.Matrix4() }, pj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, seed: { value: 0 } }, { defines: { AOS: 10 } });
+      { d: { value: null }, ip: { value: new THREE.Matrix4() }, pj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, seed: { value: 0 } }, { defines: { AOS: 10, STEP: '2.' } });
     this.mBlur = M(`uniform sampler2D t;uniform vec2 px;void main(){float s=0.;for(int x=-2;x<2;x++)for(int y=-2;y<2;y++)s+=texture2D(t,u+(vec2(x,y)+.5)*px).r;gl_FragColor=vec4(s/16.);}`, { t: { value: null }, px: { value: new THREE.Vector2() } });
     this.mRays = M(`uniform sampler2D t,d;uniform vec2 s;uniform float k;void main(){vec2 q=u,dl=(s-u)/36.*.92;float w=1.;vec3 c=vec3(0);
       float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5);q+=dl*j;
@@ -285,7 +286,7 @@ export class Post {
     for (let i = 0; i < 6 && Math.min(a, b) > 12; i++) { a = Math.ceil(a / 2); b = Math.ceil(b / 2); this.mips.push(new THREE.WebGLRenderTarget(a, b, HF)); }
     const old = this.gi; this.gi = null; if (q.rt) this.gi = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), HF)); if (this.giOn !== q.rt) { this.giOn = q.rt; this.mGI?.dispose(); this.mGI = q.rt ? this.giMat() : null; } const kept = !!(old && this.gi); if (kept) { const ac = this.r.autoClear; this.r.autoClear = false; this.mCopy.uniforms.t.value = old[1].texture; this.pass(this.mCopy, this.gi[1]); this.r.autoClear = ac; } old?.forEach(t => t.dispose());
     const s = q.aoFull ? 1 : 2;
-    if (q.ao) { this.aoRT = new THREE.WebGLRenderTarget(Math.ceil(w / s), Math.ceil(h / s), { depthBuffer: false }); this.aoB = this.aoRT.clone(); if (this.mAO.defines.AOS !== q.ao) { this.mAO.defines.AOS = q.ao; this.mAO.needsUpdate = true; } } else this.aoRT = this.aoB = null;
+    if (q.ao) { this.aoRT = new THREE.WebGLRenderTarget(Math.ceil(w / s), Math.ceil(h / s), { depthBuffer: false }); this.aoB = this.aoRT.clone(); if (this.mAO.defines.AOS !== q.ao || this.mAO.defines.STEP !== s + '.') { this.mAO.defines.AOS = q.ao; this.mAO.defines.STEP = s + '.'; this.mAO.needsUpdate = true; } } else this.aoRT = this.aoB = null;
     this.ray = q.rays ? new THREE.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), HF) : null;
     if (this.mOut.defines.TAPS !== q.taps) { this.mOut.defines.TAPS = q.taps; this.mOut.needsUpdate = true; } this.first = !kept;
   }
@@ -293,15 +294,16 @@ export class Post {
   giMat() {
     return new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FSV, uniforms: { ...U, d: { value: null }, hist: { value: null }, ip: { value: new THREE.Matrix4() }, rp: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, seed: { value: 0 }, keep: { value: 0 } },
       fragmentShader: DECL + RTDEF() + GLSL + `varying vec2 u;uniform sampler2D d,hist;uniform mat4 ip,rp;uniform vec2 px;uniform float seed,keep;
-      vec3 vp(vec2 q){vec4 p=ip*vec4(q*2.-1.,texture2D(d,q).r*2.-1.,1.);return p.xyz/p.w;}
-      void main(){float z=texture2D(d,u).r;vec3 p=vp(u);float L=-p.z;if(z>=1.||L>420.){gl_FragColor=vec4(1.,1.,1.,min(L,9e3));return;}
-      vec3 a=vp(u+vec2(px.x,0))-p,a2=p-vp(u-vec2(px.x,0)),b=vp(u+vec2(0,px.y))-p,b2=p-vp(u-vec2(0,px.y));if(abs(a2.z)<abs(a.z))a=a2;if(abs(b2.z)<abs(b.z))b=b2;
+      vec3 vp(vec2 q){ivec2 n=textureSize(d,0),i=clamp(ivec2(floor(q*vec2(n))),ivec2(0),n-1);vec4 p=ip*vec4((vec2(i)+.5)*px*2.-1.,texelFetch(d,i,0).r*2.-1.,1.);return p.xyz/p.w;}
+      vec2 ctr(){return min((floor(gl_FragCoord.xy)*STEP+.5)*px,1.-.5*px);} // the middle of one depth pixel: between two, rounding picks a side at random and draws lines
+      void main(){vec2 m=ctr();float z=texture2D(d,m).r;vec3 p=vp(m);float L=-p.z;if(z>=1.||L>420.){gl_FragColor=vec4(1.,1.,1.,min(L,9e3));return;}
+      vec3 a=vp(m+vec2(px.x,0))-p,a2=p-vp(m-vec2(px.x,0)),b=vp(m+vec2(0,px.y))-p,b2=p-vp(m-vec2(0,px.y));if(abs(a2.z)<abs(a.z))a=a2;if(abs(b2.z)<abs(b.z))b=b2;
       vec3 cn=cross(a,b);cn=dot(cn,cn)>0.?cn/max(length(cn),1e-12):vec3(0,0,1);vec3 n=normalize(mat3(uInvView)*cn),w=(uInvView*vec4(p,1.)).xyz+n*(.05+L*.003);vec3 t1=normalize(abs(n.y)<.9?cross(n,vec3(0,1,0)):cross(n,vec3(1,0,0))),t2=cross(n,t1);
       vec3 s=vec3(0),ref=mix(uFogCol*.36,mix(uHor,uZen,.5),n.y*.5+.5);ref=mix(vec3(dot(ref,vec3(.3,.55,.15))),ref,.6)*.43+uNight*uNight*.2;
       for(int i=0;i<RAYS;i++){vec2 r=vec2(h21(gl_FragCoord.xy+vec2(seed*37.+float(i)*11.,seed*5.)),h21(gl_FragCoord.yx*1.3+vec2(seed*13.,seed*29.+float(i)*7.)));float ph=r.x*6.2832,q=sqrt(r.y);vec3 dir=normalize(t1*cos(ph)*q+t2*sin(ph)*q+n*sqrt(max(0.,1.-r.y)));float t,g;vec3 P,N;s+=min(ok3(rtrace(w,dir,130.,true,t,P,N,g)),vec3(2.2));}
       vec3 k=s/float(RAYS)/max(ref,vec3(.012));k=mix(vec3(dot(k,vec3(.3,.5,.2))),k,.8);float sun=max(0.,dot(n,uSunDir))*farShadow(w);k=mix(vec3(1),min(k,vec3(3.)),.9*(1.-.6*smoothstep(0.,.35,sun))*(1.-.45*uNight));
-      vec4 c=rp*vec4(u*2.-1.,z*2.-1.,1.);vec2 h=c.xy/c.w*.5+.5;vec4 H=texture2D(hist,h);H.rgb=ok3(H.rgb);float ok=step(abs(h.x-.5),.5)*step(abs(h.y-.5),.5)*step(abs(H.a-c.w),c.w*.06+.05)*keep;gl_FragColor=vec4(mix(ok3(k),H.rgb,ok),L);}`,
-      defines: { RAYS: RT.on > 1 ? 3 : 1 } });
+      vec4 c=rp*vec4(m*2.-1.,z*2.-1.,1.);vec2 h=c.xy/c.w*.5+.5+u-m;vec4 H=texture2D(hist,h);H.rgb=ok3(H.rgb);float ok=step(abs(h.x-.5),.5)*step(abs(h.y-.5),.5)*step(abs(H.a-c.w),c.w*.06+.05)*keep;gl_FragColor=vec4(ok>0.?mix(ok3(k),H.rgb,ok):mix(vec3(1),ok3(k),.3),L);}`,
+      defines: { STEP: '2.', RAYS: RT.on > 1 ? 3 : 1 } });
   }
   // Lays down the depth of walls and ground first, with no colour, so the costly shading only runs on what can be seen.
   setSolids(meshes) {

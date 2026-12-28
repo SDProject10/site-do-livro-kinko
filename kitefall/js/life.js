@@ -75,7 +75,7 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
         else if(I<13.5){c=vec3(.3);cR=.35;cM=.9;}else if(I<14.5){vec2 q=vO.x*vO.x>1.4?vec2(vO.z,vO.y):vec2(vO.x,vO.y);q*=vec2(14.,22.);float o=step(.5,h21(floor(q)+floor(vP.y)))*step(.2,fract(q.x))*step(.15,fract(q.y));c=vec3(.02);cE=vec3(1.,.6,.12)*o*2.2;}
         else if(I<15.5){c=vec3(.008);cR=.95;cM=0.;}else if(I<16.5){c=vO.y>(vP.x==5.?1.95:vP.x>2.5?1.55:1.12)?mix(vec3(.5,.31,.22),vec3(.14,.08,.05),h11(vP.y+8.)):.12+.3*h33(vec3(vP.y,3.,1.));cR=.85;cM=0.;}else{c=vec3(.72);cR=.08;cM=1.;cK=.8;}
         float dirt=smoothstep(.75,.2,vO.y)*(.35+.5*fbm(vO.zy*5.+vP.y));if(I<.5){c=mix(c,vec3(.2,.17,.14),dirt*.35);cR+=dirt*.35;}
-        if(vW>.5)cE+=rNeon(vP.y)*rT*.9;float ao=vAo*vAo;c*=mix(.22,1.,ao);cK*=smoothstep(.2,.7,ao)*step(distance(wPos,wCam),160.);diffuseColor.rgb=c;${glass ? 'float fz=pow(1.-abs(dot(normalize(wPos-wCam),wNrm)),3.);diffuseColor.a=mix(.42,.95,fz);' : ''}}`,
+        if(vW>.5)cE+=rNeon(vP.y)*rT*.9;float ao=clamp(vAo,0.,1.);ao*=ao;c*=mix(.22,1.,ao);cK*=smoothstep(.2,.7,ao)*step(distance(wPos,wCam),160.);diffuseColor.rgb=c;${glass ? 'float fz=pow(1.-abs(dot(normalize(wPos-wCam),wNrm)),3.);diffuseColor.a=mix(.42,.95,fz);' : ''}}`,
       rough: 'roughnessFactor=cR;', metal: 'metalnessFactor=cM;', emissive: 'totalEmissiveRadiance+=cE;', rt: 'cK',
     });
     const solid = std({ color: 0xffffff }, p(false)), glass = std({ color: 0xffffff, transparent: true, side: THREE.DoubleSide }, p(true));

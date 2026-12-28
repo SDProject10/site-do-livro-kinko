@@ -5,6 +5,7 @@ import { PARTS } from './models.js';
 export const KINDS = ['sash', 'arch', 'sashac', 'sashpl', 'deco', 'curtain', 'frame', 'awning', 'signed', 'cornice', 'crown', 'escape', 'tank', 'hvac', 'duct', 'dish', 'lamp', 'signal', 'bench', 'hydrant'];
 // how far each piece is drawn, as a share of the quality setting's reach
 const REACH = KINDS.map(k => ({ cornice: 1.6, crown: 1.7, escape: 1.35, awning: 1.25, signed: 1.25 })[k] || 1);
+// vAo is clamped: on slivers thinner than a pixel the hardware reads it past its end, and the square of that is a white spark
 const COLOR = /* glsl */`{float I=vI,s=vC.w;vec3 w=mix(vC.rgb,rWall(vC.rgb),retro(wPos)),c=vec3(.5);dR=.8;dM=0.;dE=vec3(0);
   float n=fbm(wPos.xy*1.7+wPos.zy*1.3);
   if(I<.5){c=w*.95;}else if(I<1.5){c=mix(w*1.15,vec3(.68,.62,.53),.72);dR=.86;}
@@ -23,7 +24,7 @@ const COLOR = /* glsl */`{float I=vI,s=vC.w;vec3 w=mix(vC.rgb,rWall(vC.rgb),retr
   }else if(I>18.5){c=vec3(.36,.235,.085);dR=.5;dM=.55;}
   {float fd=smoothstep(12.,60.,distance(wPos,wCam));dR=mix(dR,.9,fd);dM*=1.-fd*.8;}
   c*=(.74+.42*n);
-  c*=mix(.38,1.,vAo*vAo)*mix(.72,1.,smoothstep(0.,22.,wPos.y));dE+=vec3(1.,.62,.3)*uNight*.4*exp(-wPos.y*.16)*c;diffuseColor.rgb=c;}`;
+  float ao=clamp(vAo,0.,1.);c*=mix(.38,1.,ao*ao)*mix(.72,1.,smoothstep(0.,22.,wPos.y));dE+=vec3(1.,.62,.3)*uNight*.4*exp(-wPos.y*.16)*c;diffuseColor.rgb=c;}`;
 const HEAD = 'attribute vec4 aI;attribute vec4 iC;flat varying float vI;varying float vAo;flat varying vec4 vC;varying vec3 vO;uniform vec3 uEye;uniform float uNR;\n';
 // pieces sink back into the wall at the edge of their range, so nothing pops
 const SINK = 'float far=floor(iC.w);transformed.z*=clamp((far-distance(instanceMatrix[3].xyz,uEye))/(far*.16),0.,1.);';

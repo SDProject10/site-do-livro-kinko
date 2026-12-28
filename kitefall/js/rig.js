@@ -35,7 +35,7 @@ const paint = u => ({
   ...PAINT, uniforms: u,
   color: /* glsl */`{
     vec3 b=vB;float ax=abs(b.x);vec3 an=abs(vBN);vec2 q=an.z>an.x&&an.z>an.y?b.xy:an.x>an.y?b.zy:b.xz;float fw=length(fwidth(q));
-    int C=int(vM.x+.5),T=int(vM.y+.5);float ao=vM.z/255.,cv=vM.w/255.;vec3 c=pal[C];sE=vec3(0);sM=0.;sH=0.;sR=.8;
+    int C=int(vM.x+.5),T=int(vM.y+.5);float ao=clamp(vM.z/255.,0.,1.),cv=clamp(vM.w/255.,0.,1.);vec3 c=pal[C];sE=vec3(0);sM=0.;sH=0.;sR=.8;
     bool arm=ax>.19&&b.y>1.28;bool leg=b.y<.95;float fine=1.-smoothstep(.0007,.0022,fw),mid=1.-smoothstep(.002,.007,fw),wv=1.-smoothstep(.0003,.0009,fw);float n1=vn(q*22.+seed*7.),n2=vn(q*95.);float edge=smoothstep(.62,.95,cv),deep=smoothstep(.45,.1,cv);float seam=0.,sti=0.;
     float ang=arm?atan(b.y-1.434,b.z+.008):atan(b.x,b.z+.005);
     if(kind<.5){                                                                                     // ---- Kite
