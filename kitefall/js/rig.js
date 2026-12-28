@@ -181,6 +181,22 @@ export class Figure {
     b.getWorldPosition(TV); const d = TV2.copy(target).sub(TV).normalize(); par.getWorldQuaternion(QA).invert(); d.applyQuaternion(QA);
     QB.setFromUnitVectors(up[2] === 'L' ? XP : XN, d); b.quaternion.slerp(QB, w); this.b[lo].quaternion.slerp(QI, w * 0.85);
   }
+  // bend an arm or leg so that its end sits exactly on a world position; `pole` is where the elbow or knee points
+  reach(up, lo, end, target, pole, w = 1) {
+    const A = this.b[up], B = this.b[lo], l1 = B.position.length(), l2 = this.b[end].position.length(), side = up[2] === 'L' ? 1 : -1, arm = up[0] === 'u';
+    A.parent.updateWorldMatrix(true, false); const S = A.getWorldPosition(new THREE.Vector3()), d = new THREE.Vector3().copy(target).sub(S), L = Math.min(Math.max(d.length(), Math.abs(l1 - l2) + 0.05), (l1 + l2) * 0.995); d.normalize();
+    const c = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), q = new THREE.Vector3().copy(pole).addScaledVector(d, -pole.dot(d)).normalize(), e = new THREE.Vector3().copy(d).multiplyScalar(c).addScaledVector(q, Math.sqrt(Math.max(0, 1 - c * c)));
+    const f = d.clone().multiplyScalar(L).addScaledVector(e, -l1).normalize(), n = new THREE.Vector3().crossVectors(e, f).normalize(), m = new THREE.Matrix4(), m0 = new THREE.Matrix4(), W = new THREE.Quaternion(), P = new THREE.Quaternion();
+    // the hinge: elbows close towards the front of the body, knees towards the back
+    const r = arm ? new THREE.Vector3(side, 0, 0) : new THREE.Vector3(0, -1, 0), h = arm ? new THREE.Vector3(0, -side, 0) : new THREE.Vector3(1, 0, 0), q0 = new THREE.Quaternion().setFromRotationMatrix(m0.makeBasis(r, h, r.clone().cross(h))).invert();
+    A.parent.getWorldQuaternion(P);
+    const W1 = new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(e, n, e.clone().cross(n))).multiply(q0); W.setFromRotationMatrix(m.makeBasis(f, n, f.clone().cross(n))).multiply(q0);
+    A.quaternion.slerp(P.invert().multiply(W1), w); B.quaternion.slerp(W1.invert().multiply(W), w);
+  }
+  // turn a hand or foot to a world direction: x and y are where its own sideways and upward axes should point
+  turnTo(n, x, y, w = 1) {
+    const b = this.b[n], z = new THREE.Vector3().crossVectors(x, y).normalize(), Y = new THREE.Vector3().crossVectors(z, x).normalize(); b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(QA).invert(); QB.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x.clone().normalize(), Y, z)); b.quaternion.slerp(QA.multiply(QB), w);
+  }
   dispose() { this.root.removeFromParent(); this.mat.dispose(); this.mesh.skeleton.dispose(); }
 }
 const BODYB = NAMES.filter(n => !/^(fi|fj|tb)/.test(n));
@@ -230,11 +246,12 @@ export const POSE = {
   windup: sym({ off: [0, -0.06, -0.06], hips: [-0.05, 0.7, 0], spine: [-0.1, 0.2, 0], chest: [-0.1, 0.4, 0], head: [0.05, -0.9, 0], uaR: [-2.3, 0, 0.6], faR: [0, 1.4, 0], uaL: [-0.9, 0, -1.1], faL: [0, -1.1, 0], thL: [-0.45, 0, 0.12], shL: [0.4, 0, 0], thR: [0.3, 0, -0.12], shR: [0.55, 0, 0] }),
   hitB: sym({ off: [0, -0.05, -0.1], hips: [-0.3, 0.2, 0], spine: [-0.35, 0, 0], chest: [-0.35, 0.3, 0], head: [-0.4, 0.4, 0], ua: [-0.4, 0, -0.5], fa: [0, -0.7, 0], thL: [-0.6, 0, 0.1], shL: [0.5, 0, 0], thR: [0.1, 0, -0.15], shR: [0.6, 0, 0] }),
   lie: sym({ off: [0, 0, 0], spine: [0.05, 0, 0], head: [-0.2, 0.3, 0], uaL: [0, 0, -0.4], uaR: [0, 0, 0.9], fa: [0, -0.5, 0], thL: [-0.35, 0, 0.25], shL: [0.7, 0, 0], thR: [0.05, 0, -0.2], shR: [0.1, 0, 0], ft: [0.4, 0, 0] }),
+  heave: sym({ off: [0, -0.16, 0.24], hips: [0.42, 0, 0], spine: [0.22, 0, 0], chest: [0.16, 0, 0], head: [-0.5, 0, 0], ua: [-1.75, 0, -1.25], fa: [0, -0.25, 0], thL: [-0.8, 0, 0.1], shL: [0.8, 0, 0], thR: [0.5, 0, -0.1], shR: [0.4, 0, 0] }),
   wrapped: sym({ spine: [0.1, 0, 0], ua: [0.1, 0, -1.5], fa: [0, -0.2, 0], th: [0, 0, 0.0], sh: [0.05, 0, 0] }),
   aimGun: sym({ off: [0, -0.04, 0], hips: [0, 0.3, 0], chest: [0, -0.15, 0], head: [0, -0.15, 0], uaL: [-1.35, 0, -1.05], faL: [0, -0.5, 0], uaR: [-1.45, 0, 1.45], faR: [0, 0.25, 0], thL: [-0.35, 0, 0.12], shL: [0.4, 0, 0], thR: [0.2, 0, -0.12], shR: [0.35, 0, 0] }),
 };
 
-for (const [k, g] of Object.entries({ run: 0.75, jump: 0.3, fall: 0.12, dive: 0.05, swing: 0.95, zip: 0.9, pull: 1, launch: 0.2, perch: 0.05, crawl: 0.05, tuck: 0.8, star: 0, sail: 0, crouch: 0.15, guard: 1, jabL: 1, crossR: 1, kick: 1, upper: 1, slam: 1, windup: 1, hitB: 0.25, lie: 0.3, wrapped: 0.9, aimGun: 0.95 })) {
+for (const [k, g] of Object.entries({ run: 0.75, jump: 0.3, fall: 0.12, dive: 0.05, swing: 0.95, zip: 0.9, pull: 1, launch: 0.2, perch: 0.05, crawl: 0.05, tuck: 0.8, star: 0, sail: 0, crouch: 0.15, guard: 1, jabL: 1, crossR: 1, kick: 1, upper: 1, slam: 1, windup: 1, hitB: 0.25, lie: 0.3, heave: 0.05, wrapped: 0.9, aimGun: 0.95 })) {
   const p = POSE[k]; if (typeof p === 'function') POSE[k] = (...a) => Object.assign(p(...a), { grip: g }); else p.grip = g;
 }
 
@@ -330,8 +347,25 @@ export class Kite extends Figure {
     else this.spin = 0;
     q1.setFromAxisAngle(ax, ang); this.pivot.quaternion.slerp(q1, ang ? 1 : 1 - Math.exp(-dt * 12));
     this.root.position.copy(pl.p); this.root.position.addScaledVector(up.set(0, 1, 0).applyQuaternion(this.root.quaternion), 0.03 + (S === 'ground' ? 0 : 0)); if (S === 'wall') this.root.position.addScaledVector(pl.n, this.lift < 0 ? 0.55 : 0.12);
-    this.pose(P, dt, k); this.root.updateMatrixWorld(true);
+    this.pose(P, dt, k); this.root.updateMatrixWorld(true); if (act?.load) this.brace(act.load, pl, dt);
     if (S === 'swing') { this.aim(pl.hand > 0 ? 'uaL' : 'uaR', pl.hand > 0 ? 'faL' : 'faR', pl.real, Math.min(1, pl.t * 9)); this.root.updateMatrixWorld(true); }
+  }
+  // Holding something heavy: feet stay planted (or step under the load), palms stay on the thing itself.
+  brace(L, pl, dt) {
+    const sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw), X = new THREE.Vector3(cy, 0, -sy), F = new THREE.Vector3(sy, 0, cy), at = new THREE.Vector3(), pole = new THREE.Vector3(), hs = Math.hypot(pl.v.x, pl.v.z);
+    this.legW = (this.legW ?? 0) + ((pl.state === 'ground' ? 1 : 0) - (this.legW ?? 0)) * Math.min(1, dt * 14); const mv = this.loadM = (this.loadM ?? 0) + (Math.min(1, hs / 1.2) - (this.loadM ?? 0)) * Math.min(1, dt * 10);
+    for (const [s, n, i] of [[1, 'L', 0], [-1, 'R', 1]]) {
+      const ph = (L.ph + i * 0.5) % 1, S = L.stride, st = 0.6; let z, y = 0, tip = 0; // on the ground for 60% of the cycle, travelling back exactly as fast as Kite moves on
+      if (ph < st) { z = S * (0.5 - ph / st); tip = Math.max(0, ph / st - 0.75) * 1.6; } else { const u = (ph - st) / (1 - st), e = u * u * (3 - 2 * u); z = S * (e - 0.5); y = Math.sin(u * Math.PI) * 0.15; tip = 0.4 * (1 - u) - 0.25 * u; }
+      const dx = hs > 0.3 ? pl.v.x / hs : sy, dz = hs > 0.3 ? pl.v.z / hs : cy, f = L.feet[i];
+      at.set(pl.p.x, pl.p.y - 0.95 + 0.09 + y * mv, pl.p.z).addScaledVector(X, s * (0.15 + L.wide * (1 - mv * 0.5))).addScaledVector(F, f * (1 - mv)); at.x += dx * z * mv; at.z += dz * z * mv; at.y += Math.max(0, tip) * mv * 0.07;
+      pole.copy(F).addScaledVector(X, s * 0.35); this.reach('th' + n, 'sh' + n, 'ft' + n, at, pole, this.legW);
+      const t = tip * mv; this.turnTo('ft' + n, new THREE.Vector3().copy(X).addScaledVector(F, -s * 0.22).normalize(), new THREE.Vector3(0, Math.cos(t), 0).addScaledVector(F, Math.sin(t)), this.legW);
+      const H = L.hands[i]; if (!H || L.w < 0.01) continue;
+      pole.copy(X).multiplyScalar(s).addScaledVector(F, H.palm > 0.5 ? 0.55 : -0.5); pole.y = H.palm > 0.5 ? 0 : -0.7; this.reach('ua' + n, 'fa' + n, 'ha' + n, H.at, pole, L.w);
+      if (H.palm > 0.01) { const fx = new THREE.Vector3().copy(X).multiplyScalar(0.75).addScaledVector(F, -s * 0.66), u = H.up, m = fx.addScaledVector(u, -fx.dot(u)).normalize(); this.turnTo('ha' + n, m, u.clone().negate(), H.palm * L.w); }
+    }
+    this.root.updateMatrixWorld(true);
   }
   cloth(dt, vel, time) { for (const t of this.tails) this.tail(t, dt, vel, time); }
   hand(h, out) { return this.b[h > 0 ? 'haL' : 'haR'].getWorldPosition(out); }

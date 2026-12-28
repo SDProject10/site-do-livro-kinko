@@ -11,6 +11,7 @@ import { Kite, Figure, Lines, SUITS, loadBodies, LOD } from './rig.js';
 import { Life, FX } from './life.js';
 import { Combat } from './combat.js';
 import { Traffic } from './traffic.js';
+import { Blast } from './blast.js';
 import { Retro } from './retro.js';
 import { Story, CHAPTERS, ARC } from './story.js';
 import { Input } from './input.js';
@@ -63,7 +64,7 @@ async function start() {
   await load(84, 'Opening the shops'); setQ(save.q);
 
   const combat = new Combat({ scene, city, pl, fx, snd, lines, hero, cam, aim: V(0, 0, 1), pop: t => pop(t), score: (n, t) => { style += n; if (t) pop(t, n); }, onClear() { }, onStorm() { ui.banner('Stormheart', ''); }, onBoss() { ui.banner('The Gantry is down', ''); }, say: (t, w) => ui.say(t, w), onDefeat() { ui.banner('Knocked down', 'Odile is reeling you in'); }, onRespawn() { const r = story.roof(pl.p.x, pl.p.z, 25, 90); pl.spawn(r.x + r.w / 2 - 1.2, r.y, r.z); snd.play('heal'); } });
-  const traffic = new Traffic({ life, pl, combat, city, snd, fx, lines, hero, cam }), retro = new Retro(scene, city, traffic, view); life.lift = (x, z) => traffic.lift(x, z);
+  const blast = new Blast(scene, (x, z, y) => city.topAt(x, z, y)), traffic = new Traffic({ blast, life, pl, combat, city, snd, fx, lines, hero, cam }), retro = new Retro(scene, city, traffic, view); life.lift = (x, z) => traffic.lift(x, z);
   const story = new Story({ scene, city, pl, fx, snd, lines, hero, c: combat, ui, save, persist }); story.apply(); combat.ease = save.ease; story.sky = k => { const q2 = k || save.time; if (atmo.key !== q2) atmo.apply(q2, view.casters, Math.min(q.far, maxTex)); };
   // which Port Solace this is: the old one, or the one The Concept made
   const setWorld = (on, keep) => { retro.set(on); snd.retro = on; document.body.classList.toggle('retro', on); if (keep) { save.world = on ? 'new' : 'old'; if (on) setTime('retro'); else if (save.time === 'retro') setTime('gold'); persist(); } };
@@ -85,9 +86,9 @@ async function start() {
     if (C.idle > (input.device === 'keys' && document.pointerLockElement ? 1.3 : 0.5) && hs > 7 && fly && save.assist) { const k = clamp((C.idle - 0.5) * 1.2, 0, 1) * dt; C.yaw = turn(C.yaw, Math.atan2(v.x, v.z), k * 1.5); C.pitch += (clamp(0.1 - v.y * 0.0085, -0.3, 0.62) - C.pitch) * k * 1.6; }
     if (pl.state === 'wall' && C.idle > 0.5) { C.yaw = turn(C.yaw, Math.atan2(-pl.n.x, -pl.n.z), dt * 1.4); C.pitch += (-0.42 - C.pitch) * dt * 1.5; }
     if (story.look && C.idle > 0.4) { const L = story.look, dx = L.x - pl.p.x, dz = L.z - pl.p.z; C.yaw = turn(C.yaw, Math.atan2(dx, dz), dt * 2.2); C.pitch += (clamp(-Math.atan2(L.y - pl.p.y, Math.hypot(dx, dz)) * 0.6, -0.8, 0.3) - C.pitch) * Math.min(1, dt * 2); }
-    const sp01 = clamp((s - 14) / 52, 0, 1), fight = combat.active && !fly; const D = (fight ? 6.4 : 4.7) + sp01 * 3.1 + (pl.state === 'swing' ? 0.9 : 0) + (combat.boss ? 3.5 : 0) - (cam.fin > 0 ? 2.6 : 0); cam.fin = Math.max(0, (cam.fin || 0) - rdt * 0.9); C.d += (D - C.d) * Math.min(1, rdt * 3);
+    const sp01 = clamp((s - 14) / 52, 0, 1), fight = combat.active && !fly; C.low = (C.low || 0) + ((pl.load ? 1 : 0) - (C.low || 0)) * Math.min(1, rdt * 4); const D = (pl.load ? 6.9 : fight ? 6.4 : 4.7) + sp01 * 3.1 + (pl.state === 'swing' ? 0.9 : 0) + (combat.boss ? 3.5 : 0) - (cam.fin > 0 ? 2.6 : 0); cam.fin = Math.max(0, (cam.fin || 0) - rdt * 0.9); C.d += (D - C.d) * Math.min(1, rdt * 3);
     const f = V(Math.sin(C.yaw) * Math.cos(C.pitch), -Math.sin(C.pitch), Math.cos(C.yaw) * Math.cos(C.pitch)), r = V(-Math.cos(C.yaw), 0, Math.sin(C.yaw));
-    const want = V(pl.p.x, pl.p.y + 0.62, pl.p.z).addScaledVector(r, 0.42).addScaledVector(v, -0.012 * sp01); if (C.foc.distanceToSquared(want) > 900) C.foc.copy(want); C.foc.x += (want.x - C.foc.x) * Math.min(1, rdt * 26); C.foc.z += (want.z - C.foc.z) * Math.min(1, rdt * 26); C.foc.y += (want.y - C.foc.y) * Math.min(1, rdt * 15);
+    const want = V(pl.p.x, pl.p.y + 0.62 - C.low * 0.3, pl.p.z).addScaledVector(r, 0.42).addScaledVector(v, -0.012 * sp01); if (C.foc.distanceToSquared(want) > 900) C.foc.copy(want); C.foc.x += (want.x - C.foc.x) * Math.min(1, rdt * 26); C.foc.z += (want.z - C.foc.z) * Math.min(1, rdt * 26); C.foc.y += (want.y - C.foc.y) * Math.min(1, rdt * 15);
     let d = C.d; const h = city.ray(C.foc.x, C.foc.y, C.foc.z, -f.x, -f.y, -f.z, C.d + 0.5); if (h) d = Math.max(0.9, h.t - 0.4); const cd = traffic.ray(C.foc, V(-f.x, -f.y, -f.z), d); if (cd < d) d = Math.max(0.9, cd - 0.3); C.dd = d < (C.dd ?? d) ? d : (C.dd ?? d) + (d - (C.dd ?? d)) * Math.min(1, rdt * 5);
     C.pos.copy(C.foc).addScaledVector(f, -C.dd); const fl = city.topAt(C.pos.x, C.pos.z, C.pos.y + 0.6) + 0.35; if (C.pos.y < fl) C.pos.y = fl;
     cam.shake *= Math.exp(-rdt * 6); const k = cam.shake * 0.16 + sp01 ** 3 * 0.018; cam.position.copy(C.pos).add(V((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k)); cam.up.set(0, 1, 0); cam.lookAt(C.pos.clone().add(f));
@@ -174,7 +175,7 @@ async function start() {
     return dt;
   }
   function draw(dt, rdt) {
-    camera(dt, rdt); if (mode === 'menu') menuCam(rdt); const A = combat.act; let ao = null; if (A) { ao = { pose: A.pose, k: A.k, spin: A.spin, axis: A.axis }; } else if (combat.downed) ao = { pose: { ...{} }, k: 6 }; hero.update(dt, pl, T, ao); hero.cloth(Math.max(dt, 1e-3), pl.v, T); lines.update(dt); fx.update(dt);
+    camera(dt, rdt); if (mode === 'menu') menuCam(rdt); const A = combat.act; let ao = null; if (A) { ao = { pose: A.pose, k: A.k, spin: A.spin, axis: A.axis, load: A.load }; } else if (combat.downed) ao = { pose: { ...{} }, k: 6 }; hero.update(dt, pl, T, ao); hero.cloth(Math.max(dt, 1e-3), pl.v, T); lines.update(dt); fx.update(dt); blast.update(dt, cam);
     if (pl.speed > 34 && Math.random() < 0.7) { const a = Math.random() * 6.28, r = 2 + Math.random() * 3.4, d = pl.v.clone().normalize(), u = V(-d.z, 0, d.x).normalize(), w = u.clone().cross(d), q = pl.p.clone().addScaledVector(d, 16).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); fx.add(q.x, q.y, q.z, 0, 0, 0, { c: 0xfff0d8, k: 0.5, life: 0.4, size: 0.035 }); }
     if (!params.noLife && mode !== 'pause') life.update(dt, T, pl.p); dress.update(cam, q); U.uEye.value.copy(cam.position); if (rtOn()) { kiteCapsules(hero.b); RU.uSuit.value.set(SUITS[save.suit].c[0]); RU.uSuit2.value.set(SUITS[save.suit].c[1]); } U.uHero.value.copy(pl.p); atmo.follow(pl.p); U.uInvView.value.copy(cam.matrixWorld);
     const o = post.mOut.uniforms; o.time.value = real % 60; o.hurt.value += ((combat.hurtT * 0.7 + (combat.hp < 30 ? 0.22 + 0.1 * Math.sin(real * 6) : 0)) - o.hurt.value) * 0.3; o.focus.value += ((combat.slow > 0 ? 0.8 : 0) - o.focus.value) * 0.15; o.sp.value += (clamp((pl.speed - 26) / 40, 0, 1) - o.sp.value) * 0.1; pv.copy(pl.p).project(cam); o.hero.value.set(pv.x * 0.5 + 0.5, pv.y * 0.5 + 0.5); post.render(scene, cam, U.uSunDir.value, rdt); hud(rdt);
@@ -197,7 +198,7 @@ async function start() {
   sim(1 / 60); draw(1 / 60, 1 / 60); await load(100, 'Ready'); $('#load').hidden = true; open('menu');
   if (hd?.p && Date.now() - hd.at < 60000) { begin(); story.abort(); pl.spawn(hd.p[0], hd.p[1], hd.p[2], hd.yaw); C.yaw = hd.yaw; open('pause'); }
   hot?.snapshot?.(() => (mode === 'play' || mode === 'pause' ? { p: [pl.p.x, city.topAt(pl.p.x, pl.p.z), pl.p.z], yaw: C.yaw, at: Date.now() } : {}));
-  window.__kf = { dress, traffic, retro, setWorld, setR, pl, hero, combat, story, city, cam, C, scene, renderer, post, life, atmo, input, save, open, begin, setTime, setQ, pilot, sim, draw, U, get mode() { return mode; }, get fps() { return fps; }, step(n = 1, dt = 1 / 60, show = true) { for (let i = 0; i < n; i++) { real += dt; const d = sim(dt); if (show && i === n - 1) draw(d, dt); else { camera(d, dt); hero.update(d, pl, T, combat.act ? { pose: combat.act.pose, k: combat.act.k, spin: combat.act.spin, axis: combat.act.axis } : null); hero.cloth(d || 1e-3, pl.v, T); lines.update(d); fx.update(d); } } } };
+  window.__kf = { blast, dress, traffic, retro, setWorld, setR, pl, hero, combat, story, city, cam, C, scene, renderer, post, life, atmo, input, save, open, begin, setTime, setQ, pilot, sim, draw, U, get mode() { return mode; }, get fps() { return fps; }, step(n = 1, dt = 1 / 60, show = true) { for (let i = 0; i < n; i++) { real += dt; const d = sim(dt); if (show && i === n - 1) draw(d, dt); else { camera(d, dt); hero.update(d, pl, T, combat.act ? { pose: combat.act.pose, k: combat.act.k, spin: combat.act.spin, axis: combat.act.axis, load: combat.act.load } : null); hero.cloth(d || 1e-3, pl.v, T); lines.update(d); fx.update(d); blast.update(d, cam); } } } };
   if (!params.manual) requestAnimationFrame(t => { last = t; frame(t); });
 }
 start().catch(e => { console.error(e); $('#ltext').textContent = 'Something failed while loading: ' + e.message; });

@@ -11,7 +11,7 @@ export const U = {
   uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() },
   uCloud: { value: 0.5 }, uCloudC: { value: new THREE.Color() }, uCloudD: { value: new THREE.Color() },
   uRooms: { value: 1 }, uHero: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uNR: { value: 0 },
-  uWave: { value: new THREE.Vector4(0, 0, -100, 0) }, uRetro: { value: 0 }, ...RU, // The Concept's rewrite: centre x and z, how far it has spread, and whether it is still moving
+  uWave: { value: new THREE.Vector4(0, 0, -100, 0) }, uRetro: { value: 0 }, uBoom: { value: new THREE.Vector4() }, ...RU, // The Concept's rewrite: centre x and z, how far it has spread, and whether it is still moving
 };
 
 export const NOISE = /* glsl */`
@@ -29,7 +29,7 @@ vec3 ok3(vec3 c){return vec3(ok1(c.r,.04),ok1(c.g,.04),ok1(c.b,.04));}
 `;
 const DECL = SAFE + /* glsl */`
 uniform float uTime,uFogDen,uNight,uRooms;uniform mat4 uInvView,uFarM;uniform vec3 uSunDir,uFogCol,uFogSun,uHero;
-uniform highp sampler2D uFar;uniform vec4 uWave;
+uniform highp sampler2D uFar;uniform vec4 uWave;uniform vec4 uBoom;
 ${NOISE}
 float retro(vec3 w){return smoothstep(0.,14.,uWave.z-distance(w.xz,uWave.xy));}
 vec3 rPal(float h){h=fract(h)*5.;return h<1.?vec3(.84,.75,.58):h<2.?vec3(.13,.47,.45):h<3.?vec3(.78,.29,.2):h<4.?vec3(.86,.61,.24):vec3(.44,.68,.72);}
@@ -78,7 +78,7 @@ export function patch(m, p = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (p.normal || ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (p.emissive || ''));
     const ray = p.rt && RT.on; if (ray) f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n{float rk=${p.rt};if(rk>.02){vec3 rn=normalize(mat3(uInvView)*normal);radiance=mix(radiance,ok3(rmirror(wPos,normalize(wPos-wCam),rn,wNrm)),clamp(rk,0.,1.));}}`);
-    if (lit) f = f.replace('#include <fog_fragment>', 'gl_FragColor.rgb=ok3(haze(ok3(gl_FragColor.rgb),wPos,wCam));if(uWave.w>.5)gl_FragColor.rgb+=vec3(2.4,3.4,3.2)*exp(-abs(uWave.z-distance(wPos.xz,uWave.xy)-5.)*.16);');
+    if (lit) f = f.replace('#include <fog_fragment>', 'if(uBoom.w>.01){vec3 bl=uBoom.xyz-wPos;float b2=dot(bl,bl);gl_FragColor.rgb+=(diffuseColor.rgb+.03)*vec3(1.,.46,.16)*uBoom.w*26.*(.25+.75*max(0.,dot(bl,wNrm)/sqrt(b2+.01)))/(1.+b2*.09);}gl_FragColor.rgb=ok3(haze(ok3(gl_FragColor.rgb),wPos,wCam));if(uWave.w>.5)gl_FragColor.rgb+=vec3(2.4,3.4,3.2)*exp(-abs(uWave.z-distance(wPos.xz,uWave.xy)-5.)*.16);');
     sh.fragmentShader = DECL + (ray ? RTDEF() + GLSL : '') + (p.fsHead || '') + '\n' + f;
   };
   return m;

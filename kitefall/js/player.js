@@ -22,6 +22,7 @@ export class Player {
     this.anchor = V(); this.real = V(); this.L = 0;
     this.n = V(0, 0, 1);                      // wall normal
     this.wallBox = null;
+    this.load = 0;                            // carrying something heavy
     this.pushT = 0;                           // how long Kite has pushed at a wall on foot
     this.zipCd = 0; this.zips = 0; this.holdT = 0; this.coyote = 0; this.regrab = 0;
     this.jumpBuf = 9; this.lift = 0;
@@ -71,7 +72,7 @@ export class Player {
 
   /* ---------- states ---------- */
   s_ground(dt, inp, T) {
-    const want = inp.swing ? T.sprint : T.jog * Math.max(0.35, this.move.length());
+    const free = inp.swing ? T.sprint : T.jog * Math.max(0.35, this.move.length()), want = this.load ? Math.min(free, inp.swing ? 5.2 : 3.3) : free;
     const tx = this.hasInput ? this.move.x * want : 0, tz = this.hasInput ? this.move.z * want : 0;
     const k = 1 - Math.exp(-dt * (this.hasInput ? 9 : 11) * (this.hardLand > 0 ? 0.35 : 1));
     this.v.x += (tx - this.v.x) * k; this.v.z += (tz - this.v.z) * k; this.v.y = -2;
@@ -85,7 +86,7 @@ export class Player {
       if (b.y1 - (this.p.y - HALF) < 1.5 && speedIn > 2) { this.v.y = 7.5; this.p.y += 0.05; this.v.x = c.vx * 0.9; this.v.z = c.vz * 0.9; this.set('air'); this.emit('vault'); return; }
       // Keep pushing at a building and Kite climbs it, no button needed. The short wait lets you brush past a
       // wall, longer in a fight; cars are only climbed with the swing button.
-      if (this.hasInput && this.move.dot(this.n) < -0.45) {
+      if (this.hasInput && !this.load && this.move.dot(this.n) < -0.45) {
         this.pushT += dt;
         if (inp.swing || !b.car && this.pushT > (this.guard ? 0.45 : 0.12)) { this.wall(b, 15); return; }
       } else this.pushT = 0;
@@ -128,7 +129,7 @@ export class Player {
     if (c.box.y1 - feet < 1.7) { // clip a ledge: pop over it
       this.v.y = Math.max(this.v.y, 7); this.v.x = c.vx * 0.85; this.v.z = c.vz * 0.85; this.emit('vault'); return;
     }
-    if (inp.dive) return;
+    if (inp.dive || this.load) return;
     const push = this.hasInput && !c.box.car && this.move.dot(this.n) < -0.45;
     if (into > 1 || inp.swing || push) this.wall(c.box, Math.max(inp.swing || push ? 12 : 0, into * 0.55 + Math.max(0, this.v.y) * 0.7));
   }

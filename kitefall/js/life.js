@@ -1,7 +1,7 @@
 // Draws what the worker threads simulate: people and traffic. Plus particles.
 import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ } from './citydata.js';
-import { std, merge, box, cyl, U } from './gfx.js';
+import { std, patch, merge, box, cyl, U } from './gfx.js';
 import { walkers, LOD } from './rig.js';
 import { CARS, AXLES } from './models.js';
 import { RU, MAXCARS, CARPAINT } from './rt.js';
@@ -9,6 +9,11 @@ const TYPES = ['sedan', 'suv', 'coupe', 'van', 'truck', 'bus'];
 const C = new THREE.Color();
 const GL = 'attribute float glow;varying float vG;\n';
 
+// damage: how badly each end and side is crushed (0 to 7 each), packed into one number, plus 4096 once burnt out
+const DENT = `vec3 crm(vec3 p){return sin(p*vec3(5.1,6.7,4.3)+sin(p.zxy*vec3(3.7,4.9,6.1)+vec3(1.,4.,2.))*1.7);}
+vec4 dents(float D){return vec4(mod(D,8.),mod(floor(D/8.),8.),mod(floor(D/64.),8.),mod(floor(D/512.),8.))/7.;}
+vec4 hurtAt(vec3 p,float D,float ty){float L=ty>4.5?5.9:ty>3.5?3.4:2.35;vec4 d=dents(D);float m=exp(-p.z*p.z/(L*L*.3));return d*vec4(smoothstep(.3,1.,p.z/L),smoothstep(.3,1.,-p.z/L),smoothstep(.1,.85,p.x)*m,smoothstep(.1,.85,-p.x)*m);}
+`, CRUSH = 'if(iP.w>.5&&aW<.5){vec4 h=hurtAt(position,iP.w,iP.x);float s=h.x+h.y+h.z+h.w,bu=step(4096.,iP.w);vec3 w=crm(position*1.25+fract(iP.y*.618)*9.),w2=crm(position*3.1+4.);transformed.z-=(h.x-h.y)*(.5+.16*w.x);transformed.x-=(h.z-h.w)*(.26+.08*w.z);transformed.y+=(h.x+h.y)*.16*step(.45,position.y)*(.7+w.y);transformed.y-=bu*.2*smoothstep(1.,1.5,position.y)*(1.+.5*w.x);transformed+=(w*.085+w2*.03)*min(1.6,s+bu*.45);}';
 export class Life {
   constructor(scene, city) { this.scene = scene; this.city = city; this.w = []; this.ms = {}; this.cores = 0; this.hide = new Set(); this.loose = []; this.ob = []; }
   post(kind, m) { this.w.find(w => w.kind === kind)?.k.postMessage(m); }
@@ -51,10 +56,10 @@ export class Life {
   carMesh(n) {
     const grp = new THREE.Group(); grp.sets = [];
     const p = glass => ({
-      vsHead: 'attribute vec4 aI;attribute float aW;attribute vec4 iP;flat varying float vI;flat varying float vW;varying float vAo;varying vec3 vO;flat varying vec4 vP;uniform vec4 uWave;uniform vec3 uAx[6];float cS,cC;vec3 cA;\n',
-      vsn: 'cA=uAx[int(iP.x)];cS=0.;cC=1.;if(aW>.5){vec2 cd=normalize(instanceMatrix[2].xz);float ph=dot(instanceMatrix[3].xz,cd)/cA.z;ph=mod(ph,6.283185);cS=sin(ph);cC=cos(ph);objectNormal.yz=vec2(objectNormal.y*cC-objectNormal.z*cS,objectNormal.y*cS+objectNormal.z*cC);}',
-      vs: 'vI=aI.x;vAo=aI.y/255.;vO=position;vP=iP;if(aW>.5){float cz=aW<1.5?cA.x:cA.y;vec2 q=transformed.yz-vec2(cA.z,cz);transformed.yz=vec2(q.x*cC-q.y*cS,q.x*cS+q.y*cC)+vec2(cA.z,cz);if(distance(instanceMatrix[3].xz,uWave.xy)<uWave.z){float sd=sign(position.x);vec2 e=vec2(transformed.x-sd*.78,transformed.y-cA.z);transformed.xy=vec2(sd*.66+e.y,cA.z*.5-e.x*sd*.6);}}vW=aW;if((aI.x==7.&&iP.z!=1.)||(aI.x==9.&&iP.z!=2.))transformed*=0.;',
-      fsHead: 'flat varying float vI;flat varying float vW;varying float vAo;varying vec3 vO;flat varying vec4 vP;vec3 cE;float cR,cM,cK;\n' + '#ifndef RTL\n' + CARPAINT + '#endif\n',
+      vsHead: 'attribute vec4 aI;attribute float aW;attribute vec4 iP;flat varying float vI;flat varying float vW;varying float vAo;varying vec3 vO;flat varying vec4 vP;uniform vec4 uWave;uniform vec3 uAx[6];float cS,cC;vec3 cA;\n' + DENT,
+      vsn: 'cA=uAx[int(iP.x)];cS=0.;cC=1.;if(aW>.5){vec2 cd=normalize(instanceMatrix[2].xz);float ph=dot(instanceMatrix[3].xz,cd)/cA.z;ph=mod(ph,6.283185);cS=sin(ph);cC=cos(ph);objectNormal.yz=vec2(objectNormal.y*cC-objectNormal.z*cS,objectNormal.y*cS+objectNormal.z*cC);}if(iP.w>.5&&aW<.5){vec4 h=hurtAt(position,iP.w,iP.x);objectNormal=normalize(objectNormal+(crm(position*2.5+fract(iP.y*.618)*9.)+crm(position*6.))*.42*min(1.,dot(h,vec4(1))+step(4096.,iP.w)*.5));}',
+      vs: 'vI=aI.x;vAo=aI.y/255.;vO=position;vP=iP;if(aW>.5){float cz=aW<1.5?cA.x:cA.y;vec2 q=transformed.yz-vec2(cA.z,cz);transformed.yz=vec2(q.x*cC-q.y*cS,q.x*cS+q.y*cC)+vec2(cA.z,cz);if(distance(instanceMatrix[3].xz,uWave.xy)<uWave.z){float sd=sign(position.x);vec2 e=vec2(transformed.x-sd*.78,transformed.y-cA.z);transformed.xy=vec2(sd*.66+e.y,cA.z*.5-e.x*sd*.6);}}vW=aW;if((aI.x==7.&&iP.z!=1.)||(aI.x==9.&&iP.z!=2.))transformed*=0.;' + CRUSH,
+      fsHead: DENT + 'flat varying float vI;flat varying float vW;varying float vAo;varying vec3 vO;flat varying vec4 vP;vec3 cE;float cR,cM,cK;\n' + '#ifndef RTL\n' + CARPAINT + '#endif\n',
       uniforms: { uAx: { value: TYPES.map(t => new THREE.Vector3(...AXLES[t])) } },
       color: `{float I=vI;float rT=retro(wPos);vec3 p=mix(carPaint(vP.y,vP.z,vP.x),rPal(vP.y*.37),rT),c=p;cE=vec3(0);cR=.2;cM=.25;cK=.0;bool side=abs(vO.x)>.8;
         if(I<.5){cK=.85;if(vP.z==1.&&side&&vO.y>.56&&vO.y<.7){vec2 q=floor(vec2(vO.z,vO.y)/.07);c=mod(q.x+q.y,2.)<.5?vec3(.85,.8,.62):vec3(.03);}
@@ -75,14 +80,19 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
         else if(I<13.5){c=vec3(.3);cR=.35;cM=.9;}else if(I<14.5){vec2 q=vO.x*vO.x>1.4?vec2(vO.z,vO.y):vec2(vO.x,vO.y);q*=vec2(14.,22.);float o=step(.5,h21(floor(q)+floor(vP.y)))*step(.2,fract(q.x))*step(.15,fract(q.y));c=vec3(.02);cE=vec3(1.,.6,.12)*o*2.2;}
         else if(I<15.5){c=vec3(.008);cR=.95;cM=0.;}else if(I<16.5){c=vO.y>(vP.x==5.?1.95:vP.x>2.5?1.55:1.12)?mix(vec3(.5,.31,.22),vec3(.14,.08,.05),h11(vP.y+8.)):.12+.3*h33(vec3(vP.y,3.,1.));cR=.85;cM=0.;}else{c=vec3(.72);cR=.08;cM=1.;cK=.8;}
         float dirt=smoothstep(.75,.2,vO.y)*(.35+.5*fbm(vO.zy*5.+vP.y));if(I<.5){c=mix(c,vec3(.2,.17,.14),dirt*.35);cR+=dirt*.35;}
-        if(vW>.5)cE+=rNeon(vP.y)*rT*.9;float ao=clamp(vAo,0.,1.);ao*=ao;c*=mix(.22,1.,ao);cK*=smoothstep(.2,.7,ao)*step(distance(wPos,wCam),160.);diffuseColor.rgb=c;${glass ? 'float fz=pow(1.-abs(dot(normalize(wPos-wCam),wNrm)),3.);diffuseColor.a=mix(.42,.95,fz);' : ''}}`,
+        if(vW>.5)cE+=rNeon(vP.y)*rT*.9;float ao=clamp(vAo,0.,1.);ao*=ao;c*=mix(.22,1.,ao);cK*=smoothstep(.2,.7,ao)*step(distance(wPos,wCam),160.);if(vP.w>.5){vec4 h=hurtAt(vO,vP.w,vP.x);float s=min(1.,dot(h,vec4(1))),bu=step(4096.,vP.w),n=fbm(vO.zy*3.+vO.x*2.3+vP.y);if(I<.5){float sc=step(.62,fbm(vO.zy*vec2(3.,19.)+vO.x*7.))*s;c=mix(c,vec3(.34,.33,.32),sc*.8);cR=mix(cR,.6,s*.7);cK*=1.-s*.6;}
+          if(I>4.5&&I<7.5){cE*=1.-bu;if(s>.35){cE*=0.;c*=.3;}}
+          if(bu>.5){c=mix(vec3(.018,.016,.015),vec3(.17,.075,.035),smoothstep(.5,.72,n)*.8);cR=.93;cM=.15;cK=0.;cE=vec3(1.,.2,.03)*pow(max(0.,fbm(vO.xz*4.+vO.y*3.+uTime*.15)-.5)*3.,3.)*.9;${glass ? 'discard;' : ''}}
+          ${glass ? 'float cr=abs(vn(vO.zy*9.+vO.x*5.)-.5);c=mix(c,vec3(.75),smoothstep(.05,.0,cr)*step(.12,s));if(s>.45&&n>.5)discard;' : ''}}
+        diffuseColor.rgb=c;${glass ? 'float fz=pow(1.-abs(dot(normalize(wPos-wCam),wNrm)),3.);diffuseColor.a=mix(.42,.95,fz);' : ''}}`,
       rough: 'roughnessFactor=cR;', metal: 'metalnessFactor=cM;', emissive: 'totalEmissiveRadiance+=cE;', rt: 'cK',
     });
+    const ps = p(false), shade = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { uniforms: ps.uniforms, vsHead: ps.vsHead, vs: 'cA=uAx[int(iP.x)];cS=0.;cC=1.;' + ps.vs }); // so that a crushed car casts a crushed shadow
     const solid = std({ color: 0xffffff }, p(false)), glass = std({ color: 0xffffff, transparent: true, side: THREE.DoubleSide }, p(true));
     for (const t of TYPES) {
       const S = {}; for (const [l, cap] of [['near', 14], ['glass', 14], ['mid', 160], ['far', n]]) {
         const s = CARS[t][l], g = new THREE.BufferGeometry(); g.index = s.index; for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
-        const m = S[l] = new THREE.InstancedMesh(g, l === 'glass' ? glass : solid, cap); m.count = 0; m.frustumCulled = false; m.castShadow = l === 'near' || l === 'mid'; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m);
+        const m = S[l] = new THREE.InstancedMesh(g, l === 'glass' ? glass : solid, cap); m.count = 0; m.frustumCulled = false; m.castShadow = l === 'near' || l === 'mid'; m.receiveShadow = true; if (l === 'near' || l === 'mid') m.customDepthMaterial = shade; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m);
       } grp.sets.push(S);
     }
     return grp;
@@ -92,8 +102,8 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
     let budget = q[2] || 0; const reach = (q[3] || 900) ** 2;
     const put = (x, y, z, dx, dz, k, ty, liv, id, L) => { // L: a car that has been thrown about, free to roll
       const px = x - c.x, pz = z - c.z, d = px * px + pz * pz + c.y * c.y * 0.6; if (d > reach) return; if (d > 2500 && px * fx + pz * fz < 0) return; if (d < 19600 && y < 1.5) H.push([d, x, z, dx, dz, ty, id, liv]);
-      const S = sets[ty], C = cnt[ty]; let l = 'far'; if (d < q[0] * q[0] && budget > 0 && C.near < 14) { l = 'near'; budget--; } else if (d < q[1] * q[1] && C.mid < 160) l = 'mid'; const i = C[l]++, r = L ? L.roll : 0, cr = Math.cos(r), sr = Math.sin(r), h = L ? 0.75 : 0;
-      for (const m of l === 'near' ? [S.near, S.glass] : [S[l]]) { if (i >= m.instanceMatrix.count) continue; const M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, j = i * 16, ux = -dz * sr, uy = cr, uz = dx * sr; M[j] = dz * cr * k; M[j + 1] = sr * k; M[j + 2] = -dx * cr * k; M[j + 3] = 0; M[j + 4] = ux * k; M[j + 5] = uy * k; M[j + 6] = uz * k; M[j + 7] = 0; M[j + 8] = dx * k; M[j + 9] = 0; M[j + 10] = dz * k; M[j + 11] = 0; M[j + 12] = x - ux * h; M[j + 13] = y + h - uy * h; M[j + 14] = z - uz * h; M[j + 15] = 1; P[i * 4] = ty; P[i * 4 + 1] = id; P[i * 4 + 2] = liv; }
+      const S = sets[ty], C = cnt[ty]; let l = 'far'; if (d < q[0] * q[0] && budget > 0 && C.near < 14) { l = 'near'; budget--; } else if (d < q[1] * q[1] && C.mid < 160) l = 'mid'; const i = C[l]++, r = L ? L.roll : 0, cr = Math.cos(r), sr = Math.sin(r), h = L ? 0.75 : 0, pt = L ? L.pitch || 0 : 0, cp = Math.cos(pt), sp = Math.sin(pt);
+      for (const m of l === 'near' ? [S.near, S.glass] : [S[l]]) { if (i >= m.instanceMatrix.count) continue; const M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, j = i * 16, ux = -dz * sr - dx * sp * cr, uy = cr * cp, uz = dx * sr - dz * sp * cr; M[j] = (dz * cr - dx * sp * sr) * k; M[j + 1] = sr * cp * k; M[j + 2] = (-dx * cr - dz * sp * sr) * k; M[j + 3] = 0; M[j + 4] = ux * k; M[j + 5] = uy * k; M[j + 6] = uz * k; M[j + 7] = 0; M[j + 8] = dx * cp * k; M[j + 9] = sp * k; M[j + 10] = dz * cp * k; M[j + 11] = 0; M[j + 12] = x - ux * h; M[j + 13] = y + h - uy * h; M[j + 14] = z - uz * h; M[j + 15] = 1; P[i * 4] = ty; P[i * 4 + 1] = id; P[i * 4 + 2] = liv; P[i * 4 + 3] = L ? L.wear || 0 : 0; }
     };
     for (const e of this.loose) put(e.x, e.y, e.z, e.dx, e.dz, 1, e.ty, e.liv, e.id, e);
     for (let a = 0; a < o.length; a += 7) { const v = o[a + 4], id = o[a + 5]; if (this.hide.has(id)) continue; put(o[a], this.lift?.(o[a], o[a + 1]) || 0, o[a + 1], o[a + 2], o[a + 3], Math.min(1, (v % 1) * 1.01), Math.floor(v) % 10, Math.floor(v / 10), id); }

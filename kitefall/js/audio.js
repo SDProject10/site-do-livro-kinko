@@ -67,6 +67,7 @@ export class Sound {
   play(k, v = 1) {
     if (!this.on || this.c.state !== 'running') return; const t = this.c.currentTime, d = this.sfx, T = this.tone.bind(this, d), H = this.hiss.bind(this, d);
     ({
+      boom: () => { H(t, 0.09, 1 * v, 'highpass', 1400, 0.7, 500); H(t, 1.9, 1.1 * v, 'lowpass', 2400, 0.6, 60); T('sine', 92, t, 0.95, 1.1 * v, { a: 0.001, to: 22 }); T('triangle', 48, t + 0.03, 1.3, 0.5 * v, { a: 0.01, to: 25 }); for (let i = 0; i < 9; i++) H(t + 0.35 + Math.random() * 1.1, 0.04, 0.2 * v, 'bandpass', 2600 + Math.random() * 3800, 6); },
       line: () => { H(t, 0.14, 0.4 * v, 'bandpass', 5200, 2.5, 1300); T('triangle', 1500, t, 0.09, 0.09, { a: 0.002, to: 420 }); T('sine', 190, t + 0.07, 0.12, 0.22, { a: 0.003, to: 120 }); },
       release: () => H(t, 0.22, 0.22 * v, 'bandpass', 900, 1.2, 2800), zip: () => { H(t, 0.3, 0.5, 'bandpass', 700, 1.4, 3600); T('sawtooth', 160, t, 0.16, 0.05, { lp: 1200, to: 520 }); },
       perfect: () => { T('sine', 1174, t, 0.09, 0.09); T('sine', 1760, t + 0.06, 0.2, 0.08); }, jump: () => H(t, 0.13, 0.2, 'bandpass', 600, 1, 1300), land: () => { H(t, 0.16, 0.35 * v, 'lowpass', 500); T('sine', 105, t, 0.1, 0.4 * v, { a: 0.002, to: 48 }); }, step: () => H(t, 0.05, 0.07 * v, 'bandpass', 900 + Math.random() * 500, 1.4),
