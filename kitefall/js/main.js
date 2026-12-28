@@ -17,11 +17,13 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 
 const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// people and cars are the same at every graphics level; levels only change how good things look
+const CROWD = { peds: 220, near: 90, range: 80, cars: 0.55 }, REACH = 260;
 export const QUALITY = {
-  low: { name: 'Low', note: 'Laptops and phones', rt: 0, dress: [9, 42], car: [0, 18, 0, 260], scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, peds: 220, hero: 3, heroR: 14, near: 90, range: 80, cars: 0.55, birds: 80, adapt: true },
-  medium: { name: 'Medium', note: 'Most computers', rt: 0, dress: [16, 85], car: [9, 32, 1, 420], scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, peds: 800, hero: 7, heroR: 22, near: 220, range: 130, cars: 0.8, birds: 200, adapt: true },
-  high: { name: 'High', note: 'A real graphics card', rt: 1, dress: [26, 150], car: [14, 50, 3, 650], scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, peds: 2000, hero: 13, heroR: 32, near: 500, range: 180, cars: 1.1, birds: 400, adapt: true },
-  over: { name: 'Overdrive', note: 'Every core, no safety net', rt: 2, dress: [48, 260], car: [32, 110, 10, 1100], scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, peds: 8000, hero: 32, heroR: 50, near: 2200, range: 340, cars: 1.8, birds: 1500, allCores: true, adapt: false },
+  low: { name: 'Low', note: 'Laptops and phones', rt: 0, dress: [9, 42], car: [0, 18, 0, REACH], scale: 0.75, msaa: 0, shadow: 1024, far: 2048, ao: 0, rays: false, taps: 4, rooms: 0, leaf: 1, steam: 60, hero: 3, heroR: 14, ...CROWD, birds: 80, adapt: true },
+  medium: { name: 'Medium', note: 'Most computers', rt: 0, dress: [16, 85], car: [9, 32, 1, REACH], scale: 1, msaa: 2, shadow: 2048, far: 4096, ao: 0, rays: true, taps: 6, rooms: 1, leaf: 1, steam: 140, hero: 7, heroR: 22, ...CROWD, birds: 200, adapt: true },
+  high: { name: 'High', note: 'A real graphics card', rt: 1, dress: [26, 150], car: [14, 50, 3, REACH], scale: 1, msaa: 4, shadow: 4096, far: 4096, ao: 10, rays: true, taps: 10, rooms: 1, leaf: 2, steam: 280, hero: 13, heroR: 32, ...CROWD, birds: 400, adapt: true },
+  over: { name: 'Overdrive', note: 'Every core, no safety net', rt: 2, dress: [48, 260], car: [32, 110, 10, REACH], scale: 1.35, msaa: 8, shadow: 8192, far: 8192, ao: 22, aoFull: true, rays: true, taps: 20, rooms: 1, leaf: 2, steam: 560, hero: 32, heroR: 50, ...CROWD, birds: 1500, allCores: true, adapt: false },
 };
 const KEY = 'kitefall-save-1';
 const save = Object.assign({ xp: 0, ch: 0, kites: [], races: {}, suit: 'dawn', time: 'gold', q: null, rt: null, music: 0.6, sfx: 0.8, voice: 1, sens: 1, invert: false, ease: 1, assist: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
