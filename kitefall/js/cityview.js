@@ -1,6 +1,7 @@
 // Port Solace, drawn: facades, streets, rooftops, trees, water.
 import * as THREE from '../vendor/three.module.min.js';
 import { G, EXT, roadX, roadZ, rng } from './citydata.js';
+import { planCrowns, buildCrowns, buildRoofLife, buildHills } from './skyline.js';
 import { std, patch, merge, box, cyl, U } from './gfx.js';
 import { statics } from './dress.js';
 import { MAXCARS } from './rt.js';
@@ -30,8 +31,17 @@ const FACADE = {
   gWin=0.;gRgh=.9;gMet=0.;gEm=vec3(0);gN=vec3(0);
   float dist=length(wPos-wCam);float rT=retro(wPos);vec3 bc=mix(diffuseColor.rgb,rWall(diffuseColor.rgb),rT);float st=vSt,fh=vA.z,sd=vA.x;
   if(vON.y>.5){ // roof
-    float n=fbm(wPos.xz*.6),g=vn(wPos.xz*9.);bc=mix(vec3(.2,.19,.185),vec3(.36,.34,.31),h11(sd))*(.6+.5*n+.14*g);
-    vec2 pz=abs(fract(wPos.xz/3.)-.5);bc*=1.-.18*smoothstep(.485,.5,max(pz.x,pz.y))*exp(-dist*.02);bc=mix(bc,rWall(diffuseColor.rgb*1.3)*(.62+.3*n),rT*.75);
+    // six kinds of roof: gravel, pale membrane, patched tar, painted red-brown, planted, boarded; all grubby at the edges, some with standing water
+    float n=fbm(wPos.xz*.6),g=vn(wPos.xz*9.),fd=exp(-dist*.012);vec2 rp=vL.xz*vSz.xz,hf=vSz.xz*.5-abs(rp);float ed=min(hf.x,hf.y),k=h11(sd*3.17+floor(vSz.x)*.13);
+    vec3 grav=mix(vec3(.24,.225,.21),vec3(.36,.34,.31),h11(sd))*(.62+.5*n+.2*g*fd);bc=grav;
+    if(k<.2){}
+    else if(k<.42){vec2 q=abs(fract(rp/vec2(2.4,9.))-.5);bc=vec3(.56,.55,.52)*(.72+.42*n)*(1.-.22*step(.485,q.x)*fd)*(1.-.18*step(.495,q.y)*fd);}
+    else if(k<.62){vec2 c=floor(rp/vec2(4.2,3.1));float a=h21(c+sd);bc=vec3(.095,.095,.1)*(.7+.6*n)*(1.+.7*step(.72,a))*(1.+.5*step(a,.14));gRgh=.62;vec2 q=abs(fract(rp/vec2(4.2,3.1))-.5);bc*=1.-.4*step(.488,max(q.x,q.y))*fd;}
+    else if(k<.76)bc=vec3(.34,.145,.095)*(.68+.55*n+.12*g*fd);
+    else if(k<.89&&vSz.y<95.){float pth=min(abs(rp.x+sin(rp.y*.35)*1.2),abs(rp.y));bc=mix(vec3(.12,.19,.05),vec3(.27,.31,.1),fbm(rp*.45+sd))*(.65+.6*vn(rp*5.)*fd+.2*n);bc=mix(grav*1.25,bc,smoothstep(.7,.9,pth)*smoothstep(1.,1.25,ed));}
+    else if(min(vSz.x,vSz.z)<34.){float pl=floor(rp.x/.22);vec3 wd=mix(vec3(.3,.185,.1),vec3(.42,.28,.16),h11(pl+sd))*(.75+.4*n)*(1.-.45*step(.88,fract(rp.x/.22))*fd);bc=mix(grav,wd,step(1.3,ed));}
+    float pud=smoothstep(.6,.68,fbm(wPos.xz*.16+sd*3.))*step(.8,ed)*step(k,.62);bc*=1.-.42*pud;gRgh=mix(gRgh,.1,pud);
+    bc*=mix(.6,1.,smoothstep(0.,1.5,ed+n*.6));bc=mix(bc,rWall(diffuseColor.rgb*1.3)*(.62+.3*n),rT*.75);
   }else{
     float X=abs(vON.x)>.5?vL.z*vSz.z:vL.x*vSz.x;float W=abs(vON.x)>.5?vSz.z:vSz.x;
     float hB=wPos.y;                             // height above the street
@@ -46,8 +56,8 @@ const FACADE = {
     // wall material
     vec3 wall=bc;float fine=exp(-dist*.028);
     float stain=fbm(vec2(X*.35+sd,hB*.07));wall*=.78+.42*stain;
-    if(st<.5){vec2 b=vec2(X*4.2,hB*13.);b.x+=.5*mod(floor(b.y),2.);vec2 bi=floor(b),bf=fract(b);float mort=max(smoothstep(.93,.99,bf.x),smoothstep(.84,.95,bf.y));
-      wall*=mix(1.,.82+.36*h21(bi),fine);wall=mix(wall,vec3(.55,.5,.45)*.8,mort*.55*fine);
+    if(st<.5){vec2 b=vec2(X*4.2,hB*13.);vec2 bw=fwidth(b);float finB=fine*smoothstep(.6,.22,max(bw.x,bw.y));b.x+=.5*mod(floor(b.y),2.);vec2 bi=floor(b),bf=fract(b);float mort=max(smoothstep(.93,.99,bf.x),smoothstep(.84,.95,bf.y));
+      wall*=mix(1.,.82+.36*h21(bi),finB);wall=mix(wall,vec3(.55,.5,.45)*.8,mort*.55*finB);
       float lint=bar(f.x,w.x-.05,w.y+.05,aa.x)*(bar(f.y,w.w,w.w+.08,aa.y)+bar(f.y,w.z-.06,w.z,aa.y));wall=mix(wall,vec3(.7,.64,.55),lint*.75*(1.-far));}
     else if(st<1.5){float pil=1.-bar(f.x,.12,.88,aa.x);wall*=1.+.16*pil*(1.-far);float sp=1.-bar(f.y,w.z,w.w,aa.y);wall=mix(wall,wall*vec3(.62,.6,.6),sp*(1.-pil)*(1.-far)*.8);
       wall=mix(wall,vec3(.72,.52,.25),bar(f.y,.93,.985,aa.y)*(1.-pil)*step(.7,h11(sd))*(1.-far));}
@@ -87,6 +97,8 @@ const FACADE = {
     bc=mix(face,glass*.35,gWin);
     gRgh=mix(st>3.5?.55:.88,mix(.07,.2,h21(id+sd)*.6),gWin);gMet=gWin*(st>1.5&&st<2.5?.82:.35);
     if(gWin>.01&&st>1.5&&st<2.5)bc=mix(bc,vec3(dot(glass,vec3(.33)))*.5+glass*.9,gWin);
+    if(vSz.y>55.&&st>1.5){float mm=13.+floor(h11(sd*1.3)*9.),mec=step(abs(mod(id.y,mm)-mm+1.),.5)*(1.-rT);gWin*=1.-mec;bc=mix(bc,wall*(.32+.3*step(.5,fract(hB*2.6))*exp(-dist*.004)),mec);} // plant floors break up the tall ones
+    if(wPos.y>70.)gEm+=bc*(h11(sd*2.7)<.6?vec3(1.,.66,.36):vec3(.45,.8,1.))*uNight*1.1*exp(-fromTop*.055)*step(.35,h11(sd*4.1))*(1.-gWin); // floodlit tops
     gEm+=rm*gWin*(1.-fres*.7)*mix(.3,1.15,uNight)*(st>1.5&&st<2.5?.55:.85);
     gN=(h33(vec3(id,sd))-.5)*.035*gWin*(1.-far);
     bc*=mix(.62,1.,smoothstep(0.,26.,hB));                       // canyon occlusion
@@ -172,6 +184,7 @@ function groundMat() {
 export function buildView(scene, city, q) {
   const R = rng(4242), group = new THREE.Group(); scene.add(group);
   const casters = [];
+  const crowns = planCrowns(city);
   /* buildings and the far shore */
   const bm = boxesMesh(city.boxes); group.add(bm); casters.push(bm); bm.renderOrder = 1; bm.userData.solid = true;
   const shore = [];
@@ -180,6 +193,9 @@ export function buildView(scene, city, q) {
     const w = 24 + R() * 40, h = 14 + R() * R() * 150 * (0.4 + 0.6 * Math.abs(Math.sin(a * 2.5)));
     shore.push({ x0: x - w / 2, x1: x + w / 2, y0: 0, y1: h, z0: z - w / 2, z1: z + w / 2, style: [0, 1, 2, 3][(R() * 4) | 0], col: [0x9c7a64, 0xb9a88e, 0x5a7383, 0xa9a59b][(R() * 4) | 0], fh: 4, ww: 3, seed: R() * 90, shops: 0 });
   }
+  // the taller ones over there step back and carry spires
+  { const r2 = rng(88); for (const b of [...shore]) if (b.y1 > 48 && r2() < 0.5) { let c = b; for (let k = 0; k < 1 + r2() * 2.4; k++) { const f = 0.14 + r2() * 0.1, w = c.x1 - c.x0, d = c.z1 - c.z0; c = { ...b, x0: c.x0 + w * f, x1: c.x1 - w * f, z0: c.z0 + d * f, z1: c.z1 - d * f, y0: c.y1, y1: c.y1 + 9 + r2() * 26 }; shore.push(c); } if (r2() < 0.18) { const x = (c.x0 + c.x1) / 2, z = (c.z0 + c.z1) / 2; shore.push({ ...b, x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6, y0: c.y1, y1: c.y1 + 20 + r2() * 30 }); } } }
+  buildHills(group);
   const sm = boxesMesh(shore); sm.castShadow = false; group.add(sm); sm.renderOrder = 1; sm.userData.solid = true;
   const land = new THREE.Mesh(new THREE.RingGeometry(1130, 2500, 64).rotateX(-Math.PI / 2), std({ color: 0x5a5f4c, roughness: 1 })); land.position.y = -0.6; group.add(land);
 
@@ -201,7 +217,7 @@ export function buildView(scene, city, q) {
 
   /* trims: parapets, cornices, fire escapes, bulkheads, billboards */
   const T = []; const trim = (x0, y0, z0, x1, y1, z1, c) => T.push([x0, y0, z0, x1, y1, z1, c]);
-  const props = city.props = []; const tanks = [], acs = [], ducts = [], dishes = [], stairs = [], hydr = [], lights = [], masts = [], trees = [], signs = [];
+  const props = city.props = []; const tanks = [], acs = [], ducts = [], dishes = [], stairs = [], hydr = [], lights = [], masts = [], signs = [], trees = []; let tankN = 0;
   const C2 = (c, k) => { C.set(c).multiplyScalar(k); return C.getHex(); };
   for (const { b, last, ins, bare } of city.roofs) {
     const pw = 0.35, ph = b.style === 2 ? 0.5 : 0.95, o = b.style === 0 && !bare ? 0.22 : 0.15, y = b.y1, c = C2(b.col, b.style === 2 ? 0.5 : 0.95);
@@ -209,23 +225,28 @@ export function buildView(scene, city, q) {
     trim(b.x0 - o, y - cw, b.z0 - o, b.x1 + o, y + 0.12, b.z0 + pw, c); trim(b.x0 - o, y - cw, b.z1 - pw, b.x1 + o, y + 0.12, b.z1 + o, c);
     trim(b.x0 - o, y - cw, b.z0, b.x0 + pw, y + 0.12, b.z1, c); trim(b.x1 - pw, y - cw, b.z0, b.x1 + o, y + 0.12, b.z1, c);
     if (bare || !last) continue;
-    const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, cr = crowns.get(b), keep = [acs, ducts, dishes, signs].map(l => l.length);
     if (w > 11 && d > 11) {
       const bx = cx + (R() - 0.5) * (w - 10), bz = cz + (R() - 0.5) * (d - 10);
-      const s = { x0: bx - 2.2, x1: bx + 2.2, y0: y, y1: y + 3, z0: bz - 1.8, z1: bz + 1.8, prop: 1 }; city.insert(s);
-      trim(s.x0, y, s.z0, s.x1, y + 3, s.z1, C2(b.col, 0.8)); trim(s.x0 - 0.2, y + 3, s.z0 - 0.2, s.x1 + 0.2, y + 3.15, s.z1 + 0.2, 0x3a3835); trim(bx - 0.5, y, s.z1, bx + 0.5, y + 2.1, s.z1 + 0.06, 0x7a3324);
+      const s = { x0: bx - 2.2, x1: bx + 2.2, y0: y, y1: y + 3, z0: bz - 1.8, z1: bz + 1.8, prop: 1 }; if (!cr) { city.insert(s);
+      trim(s.x0, y, s.z0, s.x1, y + 3, s.z1, C2(b.col, 0.8)); trim(s.x0 - 0.2, y + 3, s.z0 - 0.2, s.x1 + 0.2, y + 3.15, s.z1 + 0.2, 0x3a3835); trim(bx - 0.5, y, s.z1, bx + 0.5, y + 2.1, s.z1 + 0.06, 0x7a3324); }
     }
     const spot = () => [cx + (R() - 0.5) * (w - 5), cz + (R() - 0.5) * (d - 5)];
-    if (b.y1 < 95 && b.style !== 2 && R() < 0.62 && w > 9 && d > 9) { const [x, z] = spot(); tanks.push([x, y, z, 0.85 + R() * 0.4]); city.insert({ x0: x - 1.5, x1: x + 1.5, y0: y + 2.4, y1: y + 6, z0: z - 1.5, z1: z + 1.5, prop: 1 }); }
+    if (b.y1 < 95 && b.style !== 2 && R() < 0.62 && w > 9 && d > 9) { const [x, z] = spot(); const t = [x, y, z, 0.85 + R() * 0.4]; tankN++; if (!cr) tanks.push(t); }
     for (let k = 0; k < 2 + R() * 4; k++) { const [x, z] = spot(); acs.push([x, y, z, R() < 0.5 ? 0 : Math.PI / 2, 0.8 + R() * 0.7]); }
     { const e = h2(b.seed), at = (k, w1) => [b.x0 + 3 + h2(b.seed + k) * (w - 6), y, b.z0 + 3 + h2(b.seed + k + 0.5) * (d - 6), ((h2(b.seed + k + 0.2) * 4) | 0) * Math.PI / 2, w1, e]; if (w > 12 && d > 12) { if (e < 0.4) ducts.push(at(1, 1)); if (e > 0.45) dishes.push(at(2, 1)); } }
-    if (R() < 0.12 && b.y1 < 60) for (let k = 0; k < 7; k++) { const [x, z] = spot(); trees.push([x, y, z, 0.35 + R() * 0.25]); }
-    if (b.y1 > 120) masts.push([cx, y, cz, 14 + R() * 24]);
+    if (R() < 0.12 && b.y1 < 60) for (let k = 0; k < 7; k++) { spot(); R(); } // (rooftop trees stood here; the draws stay so the rest of the city keeps its place)
+    if (b.y1 > 120) { const t = 14 + R() * 24; if (!cr) masts.push([cx, y, cz, t]); else if (cr.k === 'copper' || cr.k === 'dome' || cr.k === 'needle') masts.push([cx, y + cr.H * 0.97, cz, t * 0.45]); }
     if (b.y1 > 24 && b.y1 < 75 && R() < 0.17 && w > 12) signs.push([cx, y, R() < 0.5 ? b.z0 + 1 : b.z1 - 1, 0, w * 0.7, (R() * 6) | 0]);
+    if (cr) [acs, ducts, dishes, signs].forEach((l, i) => { l.length = keep[i]; });
     if (b.style === 0 && b.y0 === 0) { // fire escape on one street face
       const s = R() < 0.5 ? -1 : 1, z = s < 0 ? b.z0 : b.z1, x = cx + (R() - 0.5) * w * 0.4;
       const m = Math.max(1, Math.floor(w / b.ww)), cw1 = w / m, xe = b.x0 + (Math.round((x - b.x0) / cw1 - 0.5) + 0.5) * cw1; for (let f = 1; f * b.fh < b.y1 - 2; f++) stairs.push([xe, f * b.fh + 0.05, z, s < 0 ? Math.PI : 0, 1, 0.5]);
     }
+  }
+  { // water tanks: a quarter of the roofs that could have one, as far from each other as that allows
+    const all = tanks.splice(0), want = Math.round(tankN * 0.25), gap = []; for (let D = 400; D > 30 && tanks.length < want; D *= 0.93) for (const t of all) if (tanks.length < want && !tanks.includes(t) && tanks.every(o => Math.hypot(o[0] - t[0], o[2] - t[2]) > D)) { tanks.push(t); gap[0] = D; }
+    tanks.forEach(([x, y, z]) => city.insert({ x0: x - 1.5, x1: x + 1.5, y0: y + 2.4, y1: y + 6, z0: z - 1.5, z1: z + 1.5, prop: 1 })); city.tankInfo = [tankN, tanks.length, Math.round(gap[0])];
   }
   // the foundry yard: cranes and containers (boss arena)
   const yard = city.blocks.find(b => b.type === 3), yx = (yard.x0 + yard.x1) / 2, yz = (yard.z0 + yard.z1) / 2;
@@ -248,6 +269,7 @@ export function buildView(scene, city, q) {
 
   // rooftop units are solid, and posts are remembered: both can hold a tied-up Magpie
   for (const [x, y, z, r, s] of acs) { const a = (r ? 0.68 : 1.02) * s, c = (r ? 1.02 : 0.68) * s; city.insert({ x0: x - a, x1: x + a, y0: y, y1: y + 1.32 * s, z0: z - c, z1: z + c, prop: 1 }); }
+  casters.push(...buildCrowns(group, city, crowns)); buildRoofLife(group, city, crowns, q);
   city.posts = [];
   /* rooftop props */
   tanks.forEach((t, i) => { t.splice(3, 1, i * 1.7, (t[3] + 1) / 2, 0.5); });

@@ -234,6 +234,8 @@ export const POSE = {
   launch: sym({ hips: [0.1, 0, 0], spine: [-0.25, 0, 0], chest: [-0.3, 0, 0], head: [0.2, 0, 0], ua: [0.65, 0, -0.35], fa: [0, -0.15, 0], thL: [-1.35, 0, 0], shL: [1.75, 0, 0], thR: [0.35, 0, 0], shR: [0.12, 0, 0], ft: [0.75, 0, 0] }),
   perch: t => sym({ off: [0, -0.5, -0.05], hips: [0.42, 0, 0], spine: [0.22, 0, 0], chest: [0.12, 0, 0], head: [-0.62, Math.sin(t * 0.6) * 0.3, 0], uaL: [-0.75, 0, -1.2], faL: [0, -0.35, 0], uaR: [-0.3, 0, 1.15], faR: [0, 1.5, 0], thL: [-2.2, 0, 0.42], shL: [2.25, 0, 0], thR: [-1.95, 0, -0.38], shR: [2.2, 0, 0], ftL: [-0.45, 0, 0], ftR: [-0.6, 0, 0] }),
   crawl: (ph, mv) => { const s = Math.sin(ph) * mv; return sym({ off: [0, -0.1, 0.05], hips: [0.1, 0, s * 0.12], spine: [-0.1, 0, -s * 0.1], chest: [-0.18, 0, 0], head: [-0.75, 0, 0], uaL: [-0.95, 0, 0.55 + s * 0.45], uaR: [-0.95, 0, -0.55 + s * 0.45], faL: [0, -0.6, 0.3 - s * 0.3], faR: [0, 0.6, -0.3 - s * 0.3], thL: [-1.0 + s * 0.4, 0, 0.95], thR: [-1.0 - s * 0.4, 0, -0.95], shL: [1.65, 0, 0], shR: [1.65, 0, 0], ft: [0.4, 0, 0] }); },
+  // holding still on a wall: hips low and off the wall, knees wide, chest close, looking back over one shoulder
+  cling: (t, m) => { const br = Math.sin(t * 1.6) * 0.02, lk = Math.sin(t * 0.45) * 0.22; return sym({ off: [-m * 0.03, -0.38 + br * 0.5, 0.02], hips: [0.42, -m * 0.12, m * 0.16], spine: [0.2 + br, m * 0.14, -m * 0.1], chest: [0.1 + br, m * 0.26, -m * 0.08], head: [-0.5 + br, m * (0.9 + lk), m * 0.1], ua: [-1.1, 0, 0.5], fa: [0, -0.8, 0], th: [-1.2, 0, 1], sh: [1.7, 0, 0], ft: [0.2, 0, 0] }); },
   tuck: sym({ hips: [0.2, 0, 0], spine: [0.55, 0, 0], chest: [0.4, 0, 0], head: [0.4, 0, 0], ua: [-0.95, 0, -0.95], fa: [0, -1.3, 0], th: [-2.15, 0, 0.1], sh: [2.2, 0, 0], ft: [0.4, 0, 0] }),
   star: sym({ spine: [-0.25, 0, 0], chest: [-0.3, 0, 0], head: [0.25, 0, 0], ua: [0, 0.2, 0.3], fa: [0, 0, 0], th: [0, 0, 0.55], sh: [0.15, 0, 0], ft: [0.6, 0, 0] }),
   sail: sym({ spine: [-0.2, 0, 0], chest: [-0.25, 0, 0], head: [-0.4, 0, 0], ua: [0, 0.25, 0], fa: [0, 0, 0], thL: [0.2, 0, 0.12], shL: [0.9, 0, 0], thR: [-0.1, 0, -0.1], shR: [0.2, 0, 0], ft: [0.7, 0, 0] }),
@@ -253,7 +255,7 @@ export const POSE = {
   aimGun: sym({ off: [0, -0.04, 0], hips: [0, 0.3, 0], chest: [0, -0.15, 0], head: [0, -0.15, 0], uaL: [-1.35, 0, -1.05], faL: [0, -0.5, 0], uaR: [-1.45, 0, 1.45], faR: [0, 0.25, 0], thL: [-0.35, 0, 0.12], shL: [0.4, 0, 0], thR: [0.2, 0, -0.12], shR: [0.35, 0, 0] }),
 };
 
-for (const [k, g] of Object.entries({ run: 0.75, jump: 0.3, fall: 0.12, dive: 0.05, swing: 0.95, zip: 0.9, pull: 1, launch: 0.2, perch: 0.05, crawl: 0.05, tuck: 0.8, star: 0, sail: 0, crouch: 0.15, guard: 1, jabL: 1, crossR: 1, kick: 1, upper: 1, slam: 1, windup: 1, hitB: 0.25, lie: 0.3, heave: 0.05, wrapped: 0.9, aimGun: 0.95 })) {
+for (const [k, g] of Object.entries({ run: 0.75, jump: 0.3, fall: 0.12, dive: 0.05, swing: 0.95, zip: 0.9, pull: 1, launch: 0.2, perch: 0.05, crawl: 0.05, cling: 0.03, tuck: 0.8, star: 0, sail: 0, crouch: 0.15, guard: 1, jabL: 1, crossR: 1, kick: 1, upper: 1, slam: 1, windup: 1, hitB: 0.25, lie: 0.3, heave: 0.05, wrapped: 0.9, aimGun: 0.95 })) {
   const p = POSE[k]; if (typeof p === 'function') POSE[k] = (...a) => Object.assign(p(...a), { grip: g }); else p.grip = g;
 }
 
@@ -326,7 +328,8 @@ export class Kite extends Figure {
     } else if (S === 'launch') { P = POSE.pull; k = 16; fw.copy(v).normalize(); if (Math.abs(fw.y) > 0.9) fw.y *= 0.9; kr = 18; }
     else if (S === 'perch') { P = POSE.perch(time); k = 18; }
     else if (S === 'wall') { this.ph += dt * (3 + pl.v.length() * 0.75); const sp = pl.v.length();
-      if (sp > 8.5) { P = gait(this, sp, dt); up.copy(pl.n); fw.copy(pl.v).normalize(); this.lift = -0.42; } else { P = POSE.crawl(this.ph, Math.min(1, sp / 2.5)); up.set(0, 1, 0); fw.copy(pl.n).negate(); this.lift = 0.06; } kr = 16; }
+      if (sp > 8.5) { P = gait(this, sp, dt); up.copy(pl.n); fw.copy(pl.v).normalize(); this.lift = -0.42; } else { P = POSE.crawl(this.ph, Math.min(1, sp / 2.5)); up.set(0, 1, 0); fw.copy(pl.n).negate(); this.lift = 0.06; } kr = 16;
+      if (sp > 0.35) { this.still = 0; if (Math.abs(pl.v.y) < 20) this.cm = this.cs === 1 ? -1 : 1; } else { this.still = (this.still ?? 0) + dt; if (this.still > 0.12) { this.cs = this.cm ??= 1; P = POSE.cling(time, this.cs); k = 8; } } }
     else { // air
       if (pl.trick > 0) { const n = FLIPS[pl.trickKind], L = length(n) / 0.72, i = Math.floor(pl.trick / L); P = clip(n, (pl.trick % L) * 0.72, n + i); }
       else if (pl.dive || v.y < -36) { P = POSE.dive(time); k = 8; const d = v3.copy(v).normalize(); up.copy(d).negate().lerp(Yv, 0.05).normalize(); up.set(d.x, d.y, d.z); fw.set(-Math.sin(pl.yaw) * d.y, hs * 0 + Math.hypot(d.x, d.z), -Math.cos(pl.yaw) * d.y); fw.set(-fw.x, -fw.y, -fw.z); kr = 6; }
@@ -350,7 +353,22 @@ export class Kite extends Figure {
     q1.setFromAxisAngle(ax, ang); this.pivot.quaternion.slerp(q1, ang ? 1 : 1 - Math.exp(-dt * 12));
     this.root.position.copy(pl.p); this.root.position.addScaledVector(up.set(0, 1, 0).applyQuaternion(this.root.quaternion), 0.03 + (S === 'ground' ? 0 : 0)); if (S === 'wall') this.root.position.addScaledVector(pl.n, this.lift < 0 ? 0.55 : 0.12);
     this.pose(P, dt, k); this.root.updateMatrixWorld(true); if (act?.load) this.brace(act.load, pl, dt);
+    this.cw = S === 'wall' && !act ? (this.cw ?? 0) + ((this.still > 0.12 ? 1 : 0) - (this.cw ?? 0)) * Math.min(1, dt * (this.still > 0.12 ? 7 : 16)) : 0; if (S !== 'wall') this.still = 0;
+    if (this.cw > 0.01) this.stick(pl, time);
     if (S === 'swing') { this.aim(pl.hand > 0 ? 'uaL' : 'uaR', pl.hand > 0 ? 'faL' : 'faR', pl.real, Math.min(1, pl.t * 9)); this.root.updateMatrixWorld(true); }
+  }
+  // Palms and soles flat on the wall: one hand reaching high, the other braced low; one knee drawn up, the other leg long.
+  stick(pl, time) {
+    const n = pl.n, m = this.cs || 1, b = pl.wallBox, w = this.cw, X = new THREE.Vector3(-n.z, 0, n.x), U = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), pole = new THREE.Vector3(), dir = new THREE.Vector3(), x = new THREE.Vector3();
+    const put = (sx, y, off) => { at.copy(pl.p).addScaledVector(n, -0.42 + off).addScaledVector(X, sx); at.y += y; if (b) { at.y = Math.min(at.y, b.y1 - 0.06); if (n.x) at.z = Math.max(b.z0 + 0.08, Math.min(b.z1 - 0.08, at.z)); else at.x = Math.max(b.x0 + 0.08, Math.min(b.x1 - 0.08, at.x)); } return at; };
+    for (const [s, k] of [[1, 'L'], [-1, 'R']]) {
+      const hi = s === m; // the side that reaches up has the long leg
+      put(s * (hi ? 0.42 : 0.3), hi ? -0.7 : -0.5, 0.1); pole.copy(X).multiplyScalar(s).addScaledVector(n, 0.4).addScaledVector(U, hi ? 0.5 : 0.9); this.reach('th' + k, 'sh' + k, 'ft' + k, at, pole, w);
+      dir.copy(U).addScaledVector(X, s * (hi ? 0.9 : 0.55)).normalize(); x.crossVectors(n, dir); this.turnTo('ft' + k, x, n, w);
+      put(s * (hi ? 0.3 : 0.36), hi ? 0.62 : -0.12, 0.045); pole.copy(X).multiplyScalar(s).addScaledVector(n, 0.7).addScaledVector(U, hi ? -0.4 : 0.35); this.reach('ua' + k, 'fa' + k, 'ha' + k, at, pole, w);
+      dir.copy(U).addScaledVector(X, s * (hi ? 0.15 : 0.8)).normalize().multiplyScalar(s); this.turnTo('ha' + k, dir, n, w);
+    }
+    this.root.updateMatrixWorld(true);
   }
   // Holding something heavy: feet stay planted (or step under the load), palms stay on the thing itself.
   brace(L, pl, dt) {
