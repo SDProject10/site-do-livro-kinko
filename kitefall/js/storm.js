@@ -93,7 +93,7 @@ export class Storm {
     const f = V(); L.forEach(e => f.add(e.p)); f.multiplyScalar(1 / L.length).sub(p.p); f.y = 0; if (f.lengthSq() < 1) f.copy(dir); f.normalize(); p.yaw = Math.atan2(f.x, f.z); p.v.set(0, 0, 0); const mid = V(p.p.x + f.x * 2.6, p.p.y - 0.95, p.p.z + f.z * 2.6);
     c.snd.play('line'); L.forEach((e, i) => { const h = i % 2 ? 1 : -1; c.lines.fire(this.hand(h), o => this.body(e)(o), { life: 0.75 }); this.arcs.fire(this.hand(h), this.body(e), { life: 0.75, w: 0.1, jag: 0.35 }); });
     this.hold(0.85, a => {
-      a.pose = a.t < 0.24 ? POSE.sail : POSE.pull; if (a.t > 0.24 && !a.did) { a.did = true; c.snd.play('zip'); c.shake(0.4); L.forEach((e, i) => { if (!e.alive || e.k.heavy) return; const q = i / L.length * 6.283; e.pullTo = V(mid.x + Math.sin(q) * 0.75, mid.y, mid.z + Math.cos(q) * 0.75); c.release(e); e.set('yank'); e.f.u.storm.value = 1; }); }
+      a.pose = a.t < 0.24 ? POSE.gather : POSE.pull; if (a.t > 0.24 && !a.did) { a.did = true; c.snd.play('zip'); c.shake(0.4); L.forEach((e, i) => { if (!e.alive || e.k.heavy) return; const q = i / L.length * 6.283; e.pullTo = V(mid.x + Math.sin(q) * 0.75, mid.y, mid.z + Math.cos(q) * 0.75); c.release(e); e.set('yank'); e.f.u.storm.value = 1; }); }
       if (a.t > 0.66 && !a.two) { a.two = true; const at = V(mid.x, mid.y + 1.1, mid.z); let n = 0; for (const e of L) if (e.alive) { n++; if (e.k.heavy) this.arcs.fire(at.clone(), this.body(e), { life: 0.4 }); this.shock(e, 20, p.p, { push: 0.5 }); } this.burst(mid, 3.6); this.spark(at, 40, 10); c.snd.play('thunder'); c.shake(0.7); c.stop = 0.08; c.score(10 * n); }
       if (a.t > a.dur) this.end();
     }); return true;

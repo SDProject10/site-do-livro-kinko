@@ -165,15 +165,15 @@ export class Figure {
     const a = 1 - Math.exp(-dt * k); this.g += ((p.grip ?? 0.35) - this.g) * Math.min(1, a * 1.5);
     for (const [s, n] of [[1, 'L'], [-1, 'R']]) { const g = Math.max(this.g, this['grip' + n]); this.b['fi' + n].rotation.set(0, 0, -s * g * 1.45); this.b['fj' + n].rotation.set(0, 0, -s * g * 1.75); this.b['tb' + n].rotation.set(0, s * g * 0.85, -s * g * 0.55); }
     if (LOD.cam) { const near = LOD.force >= 0 ? LOD.force === 0 : LOD.cam.position.distanceToSquared(this.root.position) < LOD.near * LOD.near; this.lods[0].visible = near; this.lods[1].visible = !near; }
-    if (p.q) { this.play(p, dt); this.b.hips.position.set(this.hipOff.x, this.hipY + this.hipOff.y, this.hipOff.z); return; } this.cid = null;
-    for (const n of BODYB) { const e = p[n]; this.tq[n].setFromEuler(EU.set(e ? e[0] : 0, e ? e[1] : 0, e ? e[2] : 0)); this.b[n].quaternion.slerp(this.tq[n], a); }
-    const h = p.off || Z3; this.hipOff.lerp(TV.set(h[0], h[1], h[2]), a);
+    if (p.q) { this.stale = true; this.play(p, dt); this.b.hips.position.set(this.hipOff.x, this.hipY + this.hipOff.y, this.hipOff.z); return; } this.cid = null; const soft = this.hero && k < 20, a2 = 1 - Math.exp(-dt * k * 1.9); if (soft && !this.fq) { this.fq = {}; for (const n of BODYB) this.fq[n] = new THREE.Quaternion(); this.fo = new THREE.Vector3(); this.stale = true; }
+    for (const n of BODYB) { const e = p[n]; this.tq[n].setFromEuler(EU.set(e ? e[0] : 0, e ? e[1] : 0, e ? e[2] : 0)); if (!soft) this.b[n].quaternion.slerp(this.tq[n], a); else { const f = this.fq[n]; if (this.stale) f.copy(this.b[n].quaternion); f.slerp(this.tq[n], a2); this.b[n].quaternion.slerp(f, a2); } }
+    const h = p.off || Z3; TV.set(h[0], h[1], h[2]); if (!soft) this.hipOff.lerp(TV, a); else { if (this.stale) this.fo.copy(this.hipOff); this.fo.lerp(TV, a2); this.hipOff.lerp(this.fo, a2); } this.stale = !soft;
     this.b.hips.position.set(this.hipOff.x, this.hipY + this.hipOff.y, this.hipOff.z);
   }
   // motion capture is followed exactly; whatever pose we came from melts away over the first moments
   play(p, dt) {
     if (p.id !== this.cid) { this.cid = p.id; this.cw = 1; BONES.forEach((n, i) => { this.co[i].copy(this.b[n].quaternion).multiply(QA.fromArray(p.q, i * 4).invert()); }); this.cp.copy(this.hipOff).sub(TV.fromArray(p.off)); }
-    this.cw *= Math.exp(-dt * 13); const w = this.cw * this.cw * (3 - 2 * this.cw);
+    this.cw *= Math.exp(-dt * (this.ease ?? 13)); const w = this.cw * this.cw * (3 - 2 * this.cw);
     for (let i = 0; i < BONES.length; i++) this.b[BONES[i]].quaternion.fromArray(p.q, i * 4).premultiply(QB.copy(QI).slerp(this.co[i], w));
     this.hipOff.fromArray(p.off).addScaledVector(this.cp, w);
   }
@@ -182,6 +182,23 @@ export class Figure {
     const b = this.b[up], par = b.parent; par.updateWorldMatrix(true, false);
     b.getWorldPosition(TV); const d = TV2.copy(target).sub(TV).normalize(); par.getWorldQuaternion(QA).invert(); d.applyQuaternion(QA);
     QB.setFromUnitVectors(up[2] === 'L' ? XP : XN, d); b.quaternion.slerp(QB, w); this.b[lo].quaternion.slerp(QI, w * 0.85);
+  }
+  // Never an open star: if the hands drift too far apart, both arms (or only the free one) fold in just enough.
+  fold(max, busy, dt) {
+    const b = this.b, H = (s, qa, qf, o) => o.copy(b['ha' + s].position).applyQuaternion(qf).add(b['fa' + s].position).applyQuaternion(qa).add(b['ua' + s].position), A = this.reachMax ??= b.uaL.position.distanceTo(b.uaR.position) + 2 * (b.faL.position.length() + b.haL.position.length());
+    const q = this.fd ??= { a: new THREE.Quaternion(), f: new THREE.Quaternion(), L: [-0.6, -1.05, -1.45], R: [-0.6, 1.05, 1.45], tL: new THREE.Quaternion(), eL: new THREE.Quaternion(), tR: new THREE.Quaternion(), eR: new THREE.Quaternion(), pL: new THREE.Vector3(), pR: new THREE.Vector3() };
+    if (!q.set) { q.set = 1; for (const s of ['L', 'R']) { q['t' + s].setFromEuler(EU.set(q[s][0], 0, q[s][1])); q['e' + s].setFromEuler(EU.set(0, q[s][2], 0)); } }
+    const span = w => { for (const s of ['L', 'R']) { const u = s === busy ? 0 : w; H(s, q.a.copy(b['ua' + s].quaternion).slerp(q['t' + s], u * u), q.f.copy(b['fa' + s].quaternion).slerp(q['e' + s], Math.min(1, u * 1.7)), q['p' + s]); } return q.pL.distanceTo(q.pR) / A; };
+    let hi = 0; if (span(0) > max) { let lo = 0; hi = 1; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (span(m) > max) lo = m; else hi = m; } }
+    this.fw ??= { L: 0, R: 0 }; const e = 1 - Math.exp(-dt * 15); // each arm eases in and out on its own
+    for (const s of ['L', 'R']) { const h = this.fw[s] += ((s === busy ? 0 : hi) - this.fw[s]) * e; if (h > 0.004) { b['ua' + s].quaternion.slerp(q['t' + s], h * h); b['fa' + s].quaternion.slerp(q['e' + s], Math.min(1, h * 1.7)); } }
+  }
+  // the same for the legs in the air: no cartwheel splits, the thighs stay within about 65 degrees of each other
+  close(dt, on) {
+    const L = this.b.thL.quaternion, R = this.b.thR.quaternion, c = this.cl ??= { n: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75, 0, 0)), q: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), w: 0 };
+    const open = w => c.a.set(0, -1, 0).applyQuaternion(c.q.copy(L).slerp(c.n, w)).angleTo(c.b.set(0, -1, 0).applyQuaternion(c.q.copy(R).slerp(c.n, w)));
+    let hi = 0; if (on && open(0) > 1.13) { let lo = 0; hi = 1; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (open(m) > 1.13) lo = m; else hi = m; } }
+    c.w += (hi - c.w) * (1 - Math.exp(-dt * 22)); if (c.w > 0.004) { L.slerp(c.n, c.w); R.slerp(c.n, c.w); }
   }
   // bend an arm or leg so that its end sits exactly on a world position; `pole` is where the elbow or knee points
   reach(up, lo, end, target, pole, w = 1) {
@@ -218,27 +235,28 @@ export const POSE = {
     p.uaL = [s * (0.7 + 0.5 * k), 0, -1.26]; p.uaR = [-s * (0.7 + 0.5 * k), 0, 1.26]; p.faL = [0, -1.25 - 0.3 * s, 0]; p.faR = [0, 1.25 - 0.3 * s, 0];
     p.off = [0, -0.05 + Math.abs(c) * 0.055 * (1 + k) - 0.03 * k, 0]; return p;
   },
-  jump: sym({ hips: [0.05, 0, 0], spine: [-0.1, 0, 0], chest: [-0.12, 0, 0], head: [0.05, 0, 0], ua: [-0.3, 0, 0.2], fa: [0, -0.5, 0], thL: [-1.15, 0, 0.05], shL: [1.5, 0, 0], thR: [0.15, 0, -0.05], shR: [0.55, 0, 0], ftR: [0.6, 0, 0], ftL: [0.3, 0, 0] }),
-  fall: t => sym({ hips: [0.1, 0, 0], spine: [-0.08, 0, 0], chest: [-0.12, 0, 0], head: [0.24, 0, 0], ua: [-0.18 + Math.sin(t * 7) * 0.07, 0.1, 0.32 + Math.sin(t * 9) * 0.06], fa: [0, -0.55, 0.1], thL: [-0.75 + Math.sin(t * 5) * 0.08, 0, 0.2], shL: [1.25, 0, 0], thR: [0.0, 0, -0.16], shR: [0.75, 0, 0], ftL: [0.45, 0, 0], ftR: [0.6, 0, 0] }),
+  jump: sym({ hips: [0.05, 0, 0], spine: [-0.06, 0, 0], chest: [-0.08, 0, 0], head: [0.03, 0, 0], uaL: [-0.95, 0, -0.95], faL: [0, -1.05, 0], uaR: [0.45, 0, 1.05], faR: [0, 0.95, 0], thL: [-1.15, 0, 0.05], shL: [1.5, 0, 0], thR: [0.15, 0, -0.05], shR: [0.55, 0, 0], ftR: [0.6, 0, 0], ftL: [0.3, 0, 0] }),
+  fall: t => { const s = Math.sin(t * 2.6), c = Math.cos(t * 2.6); return sym({ hips: [0.14, 0.05 * s, 0], spine: [0.04, -0.05 * s, 0], chest: [0.02, -0.06 * s, 0], head: [0.2, 0.04 * s, 0], uaL: [-0.45 + 0.16 * s, 0, -0.88], uaR: [-0.25 - 0.16 * s, 0, 0.92], faL: [0, -1.15 - 0.12 * c, 0], faR: [0, 1.05 - 0.12 * c, 0], thL: [-0.8 + 0.12 * s, 0, 0.09], shL: [1.3 + 0.1 * c, 0, 0], thR: [-0.05 - 0.12 * s, 0, -0.08], shR: [0.8 - 0.1 * c, 0, 0], ftL: [0.45, 0, 0], ftR: [0.6, 0, 0] }); },
   dive: t => sym({ spine: [-0.06, 0, 0], chest: [-0.1, 0, 0], head: [-0.35, 0, 0], ua: [0.42, 0, -1.2 + Math.sin(t * 13) * 0.02], fa: [0, -0.06, 0], th: [0.06, 0, 0.05], shL: [0.12, 0, 0], shR: [0.35, 0, 0], ft: [0.85, 0, 0] }),
   // u: -1 start of the arc, 0 bottom, 1 top
-  swing: (u, h, t) => {
-    const L = h > 0 ? 'L' : 'R', O = h > 0 ? 'R' : 'L', m = h > 0 ? 1 : -1, up = Math.max(0, u), dn = Math.max(0, -u), p = {};
-    p.hips = [-0.12 + up * -0.45 + dn * 0.3, m * 0.2, 0]; p.spine = [-0.1 + dn * -0.12 + up * 0.22, m * 0.08, 0]; p.chest = [-0.14, m * 0.14, 0]; p.head = [0.18 - up * 0.3, -m * 0.25, 0];
-    p['ua' + O] = [0.35 + dn * 0.3 - up * 0.9, 0, m * (0.85 - up * 0.35)]; p['fa' + O] = [0, m * (0.55 + up * 0.3), 0]; p['ua' + L] = [0, 0, m * 1.3];
-    p['th' + L] = [0.42 - up * 1.75 - Math.sin(t * 3) * 0.04, 0, m * 0.06]; p['sh' + L] = [0.65 + dn * 0.45 - up * 0.35, 0, 0];
-    p['th' + O] = [-0.35 - up * 0.95 + dn * 0.75, 0, -m * 0.08]; p['sh' + O] = [1.35 - up * 0.45 - dn * 0.2, 0, 0]; p.ftL = p.ftR = [0.65, 0, 0]; return p;
+  swing: (u, h, t, lag = u, bank = 0) => {
+    const L = h > 0 ? 'L' : 'R', O = h > 0 ? 'R' : 'L', m = h > 0 ? 1 : -1, R = v => (v + Math.sqrt(v * v + 0.09)) / 2, up = R(u) - 0.1, dn = R(-u) - 0.1, lu = R(lag) - 0.1, ld = R(-lag) - 0.1, mid = Math.exp(-u * u * 5), p = {};
+    p.hips = [-0.1 - up * 0.42 + dn * 0.3 + mid * 0.1, m * 0.18 + bank * 0.2, bank * 0.22]; p.spine = [-0.08 - dn * 0.12 + up * 0.24 - mid * 0.1, m * 0.08, bank * 0.1]; p.chest = [-0.1 - mid * 0.08 + up * 0.08, m * 0.12, bank * 0.08]; p.head = [0.16 - up * 0.28, -m * 0.22 - bank * 0.2, -bank * 0.15];
+    p['ua' + O] = [0.2 + dn * 0.35 - up * 0.75, 0, m * 1.08]; p['fa' + O] = [0, m * (0.75 + up * 0.5 + mid * 0.15), 0]; p['ua' + L] = [0, 0, m * 1.3];
+    p['th' + L] = [0.34 - lu * 1.6 + ld * 0.12, 0, m * 0.05]; p['sh' + L] = [0.6 + ld * 0.55 - lu * 0.2, 0, 0];
+    p['th' + O] = [-0.28 - lu * 0.95 + ld * 0.7, 0, -m * 0.06]; p['sh' + O] = [1.15 - lu * 0.25 + ld * 0.1, 0, 0]; p.ftL = p.ftR = [0.6 + 0.08 * Math.sin(t * 2), 0, 0]; return p;
   },
-  zip: sym({ hips: [0.5, 0, 0], spine: [-0.15, 0, 0], chest: [-0.2, 0, 0], head: [-0.5, 0, 0], ua: [0.95, 0, -0.5], fa: [0, -0.35, 0], thL: [-0.6, 0, 0.05], shL: [1.6, 0, 0], thR: [0.55, 0, -0.05], shR: [0.4, 0, 0], ft: [0.7, 0, 0] }),
+  zip: sym({ hips: [0.5, 0, 0], spine: [-0.15, 0, 0], chest: [-0.2, 0, 0], head: [-0.5, 0, 0], ua: [0.8, 0, -1.08], fa: [0, -0.35, 0], thL: [-0.6, 0, 0.05], shL: [1.6, 0, 0], thR: [0.55, 0, -0.05], shR: [0.4, 0, 0], ft: [0.7, 0, 0] }),
   pull: sym({ hips: [0.85, 0, 0], spine: [-0.1, 0, 0], chest: [-0.1, 0, 0], head: [-0.75, 0, 0], ua: [-2.1, 0, -1.0], fa: [0, -0.15, 0], thL: [-0.4, 0, 0.05], shL: [1.2, 0, 0], thR: [0.35, 0, -0.05], shR: [0.35, 0, 0], ft: [0.7, 0, 0] }),
-  launch: sym({ hips: [0.1, 0, 0], spine: [-0.25, 0, 0], chest: [-0.3, 0, 0], head: [0.2, 0, 0], ua: [0.65, 0, -0.35], fa: [0, -0.15, 0], thL: [-1.35, 0, 0], shL: [1.75, 0, 0], thR: [0.35, 0, 0], shR: [0.12, 0, 0], ft: [0.75, 0, 0] }),
+  launch: sym({ hips: [0.1, 0, 0], spine: [-0.18, 0, 0], chest: [-0.2, 0, 0], head: [0.14, 0, 0], ua: [0.6, 0, -1.1], fa: [0, -0.45, 0], thL: [-1.35, 0, 0], shL: [1.75, 0, 0], thR: [0.35, 0, 0], shR: [0.12, 0, 0], ft: [0.75, 0, 0] }),
   perch: t => sym({ off: [0, -0.5, -0.05], hips: [0.42, 0, 0], spine: [0.22, 0, 0], chest: [0.12, 0, 0], head: [-0.62, Math.sin(t * 0.6) * 0.3, 0], uaL: [-0.75, 0, -1.2], faL: [0, -0.35, 0], uaR: [-0.3, 0, 1.15], faR: [0, 1.5, 0], thL: [-2.2, 0, 0.42], shL: [2.25, 0, 0], thR: [-1.95, 0, -0.38], shR: [2.2, 0, 0], ftL: [-0.45, 0, 0], ftR: [-0.6, 0, 0] }),
-  crawl: (ph, mv) => { const s = Math.sin(ph) * mv; return sym({ off: [0, -0.1, 0.05], hips: [0.1, 0, s * 0.12], spine: [-0.1, 0, -s * 0.1], chest: [-0.18, 0, 0], head: [-0.75, 0, 0], uaL: [-0.95, 0, 0.55 + s * 0.45], uaR: [-0.95, 0, -0.55 + s * 0.45], faL: [0, -0.6, 0.3 - s * 0.3], faR: [0, 0.6, -0.3 - s * 0.3], thL: [-1.0 + s * 0.4, 0, 0.95], thR: [-1.0 - s * 0.4, 0, -0.95], shL: [1.65, 0, 0], shR: [1.65, 0, 0], ft: [0.4, 0, 0] }); },
+  crawl: (ph, mv) => { const s = Math.sin(ph) * mv; return sym({ off: [0, -0.1, 0.05], hips: [0.1, 0, s * 0.12], spine: [-0.1, 0, -s * 0.1], chest: [-0.18, 0, 0], head: [-0.75, 0, 0], uaL: [-0.95, 0, 0.75 + s * 0.4], uaR: [-0.95, 0, -0.75 + s * 0.4], faL: [0, -0.6, 0.3 - s * 0.3], faR: [0, 0.6, -0.3 - s * 0.3], thL: [-1.1 + s * 0.4, 0, 0.62], thR: [-1.1 - s * 0.4, 0, -0.62], shL: [1.65, 0, 0], shR: [1.65, 0, 0], ft: [0.4, 0, 0] }); },
   // holding still on a wall: hips low and off the wall, knees wide, chest close, looking back over one shoulder
   cling: (t, m) => { const br = Math.sin(t * 1.6) * 0.02, lk = Math.sin(t * 0.45) * 0.22; return sym({ off: [-m * 0.03, -0.38 + br * 0.5, 0.02], hips: [0.42, -m * 0.12, m * 0.16], spine: [0.2 + br, m * 0.14, -m * 0.1], chest: [0.1 + br, m * 0.26, -m * 0.08], head: [-0.5 + br, m * (0.9 + lk), m * 0.1], ua: [-1.1, 0, 0.5], fa: [0, -0.8, 0], th: [-1.2, 0, 1], sh: [1.7, 0, 0], ft: [0.2, 0, 0] }); },
   tuck: sym({ hips: [0.2, 0, 0], spine: [0.55, 0, 0], chest: [0.4, 0, 0], head: [0.4, 0, 0], ua: [-0.95, 0, -0.95], fa: [0, -1.3, 0], th: [-2.15, 0, 0.1], sh: [2.2, 0, 0], ft: [0.4, 0, 0] }),
-  star: sym({ spine: [-0.25, 0, 0], chest: [-0.3, 0, 0], head: [0.25, 0, 0], ua: [0, 0.2, 0.3], fa: [0, 0, 0], th: [0, 0, 0.55], sh: [0.15, 0, 0], ft: [0.6, 0, 0] }),
-  sail: sym({ spine: [-0.2, 0, 0], chest: [-0.25, 0, 0], head: [-0.4, 0, 0], ua: [0, 0.25, 0], fa: [0, 0, 0], thL: [0.2, 0, 0.12], shL: [0.9, 0, 0], thR: [-0.1, 0, -0.1], shR: [0.2, 0, 0], ft: [0.7, 0, 0] }),
+  loom: sym({ hips: [-0.06, 0.2, 0], spine: [-0.1, 0.06, 0], chest: [-0.12, 0.12, 0], head: [0.3, -0.3, 0], uaL: [0.25, 0, -1.15], faL: [0, -0.35, 0], uaR: [-1.35, 0, 1.2], faR: [0, 0.5, 0], thL: [-0.35, 0, 0.04], shL: [0.75, 0, 0], thR: [0.05, 0, -0.04], shR: [0.2, 0, 0], ft: [0.7, 0, 0] }),
+  gather: sym({ hips: [-0.1, 0, 0], spine: [-0.06, 0, 0], chest: [-0.12, 0, 0], head: [-0.1, 0, 0], ua: [-1.05, 0, -0.95], fa: [0, -1.1, 0], thL: [-0.5, 0, 0.08], shL: [1, 0, 0], thR: [0.1, 0, -0.08], shR: [0.45, 0, 0], ft: [0.5, 0, 0] }),
+  slump: sym({ off: [0, -0.46, 0], hips: [0.55, 0, 0], spine: [0.35, 0, 0], chest: [0.25, 0, 0], head: [0.35, 0.1, 0], uaL: [-0.7, 0, -1.2], faL: [0, -0.7, 0], uaR: [-0.4, 0, 1.2], faR: [0, 1.1, 0], thL: [-1.8, 0, 0.12], shL: [2.05, 0, 0], thR: [-0.5, 0, -0.12], shR: [1.95, 0, 0], ft: [0.1, 0, 0] }),
   crouch: sym({ off: [0, -0.4, 0], hips: [0.5, 0, 0], spine: [0.3, 0, 0], chest: [0.1, 0, 0], head: [-0.5, 0, 0], uaL: [0.5, 0, -1.0], uaR: [-0.9, 0, 1.3], fa: [0, -0.3, 0], thL: [-1.75, 0, 0.3], shL: [2, 0, 0], thR: [-0.7, 0, -0.35], shR: [1.9, 0, 0], ft: [-0.2, 0, 0] }),
   guard: t => { const s = Math.sin(t * 5) * 0.03; return sym({ off: [0, -0.1 + s, 0], hips: [0.1, 0.45, 0], spine: [0.12, 0, 0], chest: [0.1, -0.1, 0], head: [-0.1, -0.35, 0], uaL: [-0.95, 0, -0.95], faL: [0, -1.55, 0], uaR: [-0.7, 0, 1.05], faR: [0, 1.95, 0], thL: [-0.55, 0, 0.14], shL: [0.7, 0, 0], thR: [0.15, 0, -0.16], shR: [0.55, 0, 0], ftR: [0.1, 0, 0] }); },
   jabL: sym({ off: [0, -0.1, 0.12], hips: [0.2, -0.35, 0], spine: [0.1, -0.2, 0], chest: [0.05, -0.35, 0], head: [-0.15, 0.6, 0], uaL: [-1.5, 0, -1.45], faL: [0, -0.05, 0], uaR: [-0.4, 0, 1.1], faR: [0, 2, 0], thL: [-0.75, 0, 0.1], shL: [0.75, 0, 0], thR: [0.55, 0, -0.1], shR: [0.35, 0, 0] }),
@@ -255,7 +273,7 @@ export const POSE = {
   aimGun: sym({ off: [0, -0.04, 0], hips: [0, 0.3, 0], chest: [0, -0.15, 0], head: [0, -0.15, 0], uaL: [-1.35, 0, -1.05], faL: [0, -0.5, 0], uaR: [-1.45, 0, 1.45], faR: [0, 0.25, 0], thL: [-0.35, 0, 0.12], shL: [0.4, 0, 0], thR: [0.2, 0, -0.12], shR: [0.35, 0, 0] }),
 };
 
-for (const [k, g] of Object.entries({ run: 0.75, jump: 0.3, fall: 0.12, dive: 0.05, swing: 0.95, zip: 0.9, pull: 1, launch: 0.2, perch: 0.05, crawl: 0.05, cling: 0.03, tuck: 0.8, star: 0, sail: 0, crouch: 0.15, guard: 1, jabL: 1, crossR: 1, kick: 1, upper: 1, slam: 1, windup: 1, hitB: 0.25, lie: 0.3, heave: 0.05, wrapped: 0.9, aimGun: 0.95 })) {
+for (const [k, g] of Object.entries({ run: 0.75, jump: 0.3, fall: 0.12, dive: 0.05, swing: 0.95, zip: 0.9, pull: 1, launch: 0.2, perch: 0.05, crawl: 0.05, cling: 0.03, tuck: 0.8, loom: 0.1, gather: 0.5, slump: 0.4, crouch: 0.15, guard: 1, jabL: 1, crossR: 1, kick: 1, upper: 1, slam: 1, windup: 1, hitB: 0.25, lie: 0.3, heave: 0.05, wrapped: 0.9, aimGun: 0.95 })) {
   const p = POSE[k]; if (typeof p === 'function') POSE[k] = (...a) => Object.assign(p(...a), { grip: g }); else p.grip = g;
 }
 
@@ -265,7 +283,7 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 export class Kite extends Figure {
   constructor(scene, suit = 'dawn') {
     super(scene, { body: 'kite', palette: kitePal(SUITS[suit]) });
-    this.scene = scene;
+    this.scene = scene; this.hero = true;
     const metal = std({ vertexColors: true, roughness: 0.35, metalness: 0.6 }, { vsHead: 'attribute float glow;varying float vG;\n', vs: 'vG=glow;', fsHead: 'varying float vG;', emissive: 'totalEmissiveRadiance+=vColor.rgb*vG*(1.6+2.*uNight);' });
     for (const [s, n] of [[1, 'faL'], [-1, 'faR']]) { // cable spools on the forearms
       const g = merge([{ g: cyl(0.056, 0.052, 0.13, 0, 0, 0, 16).rotateZ(Math.PI / 2), c: 0x2a3336 }, { g: cyl(0.06, 0.06, 0.018, 0, 0.035, 0, 16).rotateZ(Math.PI / 2), c: 0xffb04a, e: 1 }, { g: cyl(0.06, 0.06, 0.012, 0, -0.045, 0, 16).rotateZ(Math.PI / 2), c: 0xb8894a }, { g: cyl(0.026, 0.026, 0.07, 0, 0, 0, 12).rotateX(Math.PI / 2).translate(0, 0.06, 0), c: 0x8f9a98 }, { g: box(0.06, 0.02, 0.03, 0.05 * s, 0.06, 0), c: 0x2a3336 }]);
@@ -323,11 +341,11 @@ export class Kite extends Figure {
       else P = pl.guard ? clip('guard', time) : clip('idle', time);
       if (pl.rollT > 0) P = clip('rollrun', (1 - pl.rollT / 0.85) * 1.32);
     } else if (S === 'swing') {
-      const u0 = Math.max(-1, Math.min(1, (pl.ang ?? 0) / 0.95)); if (pl.t < 0.05) { this.su = -1.25; this.sv = 0; } this.sv += ((u0 - this.su) * 70 - this.sv * 8.5) * Math.min(dt, 0.033); this.su += this.sv * Math.min(dt, 0.033); const u = Math.max(-1.3, Math.min(1.25, this.su)); P = POSE.swing(u, pl.hand, time); k = 9;
+      const u0 = Math.max(-1, Math.min(1, (pl.ang ?? 0) / 0.95)); if (pl.t < 0.05) { this.su = -1.25; this.sv = 0; } this.sv += ((u0 - this.su) * 70 - this.sv * 8.5) * Math.min(dt, 0.033); this.su += this.sv * Math.min(dt, 0.033); const u = Math.max(-1.3, Math.min(1.25, this.su)); if (pl.t < 0.05) this.sl = -1.1; this.sl += (u - this.sl) * Math.min(1, dt * 7); this.bk = (this.bk || 0) + (Math.max(-1, Math.min(1, (this.lean || 0) * 2)) - (this.bk || 0)) * Math.min(1, dt * 5); P = POSE.swing(u, pl.hand, time, this.sl, this.bk); k = 10;
       up.copy(pl.anchor).sub(pl.p).normalize().lerp(Yv, 0.22).normalize(); if (hs > 2) fw.set(v.x, v.y * 0.4, v.z).normalize(); kr = 9;
     } else if (S === 'launch') { P = POSE.pull; k = 16; fw.copy(v).normalize(); if (Math.abs(fw.y) > 0.9) fw.y *= 0.9; kr = 18; }
     else if (S === 'perch') { P = POSE.perch(time); k = 18; }
-    else if (S === 'wall') { this.ph += dt * (3 + pl.v.length() * 0.75); const sp = pl.v.length();
+    else if (S === 'wall') { const lp = this.lp ??= new THREE.Vector3(), mv = this.wasWall ? Math.min(6, lp.distanceTo(pl.p) / Math.max(dt, 1e-3)) : 0, sp = Math.max(pl.v.length(), mv); lp.copy(pl.p); this.ph += dt * (3 + sp * 0.75);
       if (sp > 8.5) { P = gait(this, sp, dt); up.copy(pl.n); fw.copy(pl.v).normalize(); this.lift = -0.42; } else { P = POSE.crawl(this.ph, Math.min(1, sp / 2.5)); up.set(0, 1, 0); fw.copy(pl.n).negate(); this.lift = 0.06; } kr = 16;
       if (sp > 0.35) { this.still = 0; if (Math.abs(pl.v.y) < 20) this.cm = this.cs === 1 ? -1 : 1; } else { this.still = (this.still ?? 0) + dt; if (this.still > 0.12) { this.cs = this.cm ??= 1; P = POSE.cling(time, this.cs); k = 8; } } }
     else { // air
@@ -340,26 +358,26 @@ export class Kite extends Figure {
       else { P = POSE.fall(time); k = 7; }
       if (hs > 8 && !pl.dive) up.set((v.x / hs) * 0.16, 1, (v.z / hs) * 0.16).normalize();
     }
-    this.lastFlip = pl.flip > 0 ? pl.flip : 0;
+    this.lastFlip = pl.flip > 0 ? pl.flip : 0; this.wasWall = S === 'wall';
     // bank into turns
     const side = v3.set(-fw.z, 0, fw.x); const turnR = this.lastYaw === undefined ? 0 : Math.atan2(Math.sin(pl.yaw - this.lastYaw), Math.cos(pl.yaw - this.lastYaw)) / Math.max(dt, 1e-3); this.lastYaw = pl.yaw;
     this.lean += (Math.max(-0.55, Math.min(0.55, -turnR * hs * 0.011)) - this.lean) * Math.min(1, dt * 7); if (S !== 'wall' && !act) up.addScaledVector(side, this.lean).normalize();
     // build the orientation: keep "up", make forward perpendicular
-    const x = side.crossVectors(up, fw); if (x.lengthSq() < 1e-4) x.set(1, 0, 0); x.normalize(); const z = fw.crossVectors(x, up); mt.makeBasis(x, up, z); q2.setFromRotationMatrix(mt); this.root.quaternion.slerp(q2, 1 - Math.exp(-dt * (act ? 22 : kr)));
+    const x = side.crossVectors(up, fw); if (x.lengthSq() < 1e-4) x.set(1, 0, 0); x.normalize(); const z = fw.crossVectors(x, up); mt.makeBasis(x, up, z); q2.setFromRotationMatrix(mt); this.rq ??= this.root.quaternion.clone(); if (act) { this.root.quaternion.slerp(q2, 1 - Math.exp(-dt * 22)); this.rq.copy(this.root.quaternion); } else { const e = 1 - Math.exp(-dt * kr * 1.9); this.rq.slerp(q2, e); this.root.quaternion.slerp(this.rq, e); }
     // spins
     let ang = 0; const ax = this.spinA; ax.set(1, 0, 0);
     if (act?.spin) { ang = act.spin; ax.set(...(act.axis || [0, 1, 0])); this.spin = 0; }
     else this.spin = 0;
     q1.setFromAxisAngle(ax, ang); this.pivot.quaternion.slerp(q1, ang ? 1 : 1 - Math.exp(-dt * 12));
     this.root.position.copy(pl.p); this.root.position.addScaledVector(up.set(0, 1, 0).applyQuaternion(this.root.quaternion), 0.03 + (S === 'ground' ? 0 : 0)); if (S === 'wall') this.root.position.addScaledVector(pl.n, this.lift < 0 ? 0.55 : 0.12);
-    this.pose(P, dt, k); this.root.updateMatrixWorld(true); if (act?.load) this.brace(act.load, pl, dt);
-    this.cw = S === 'wall' && !act ? (this.cw ?? 0) + ((this.still > 0.12 ? 1 : 0) - (this.cw ?? 0)) * Math.min(1, dt * (this.still > 0.12 ? 7 : 16)) : 0; if (S !== 'wall') this.still = 0;
-    if (this.cw > 0.01) this.stick(pl, time);
-    if (S === 'swing') { this.aim(pl.hand > 0 ? 'uaL' : 'uaR', pl.hand > 0 ? 'faL' : 'faR', pl.real, Math.min(1, pl.t * 9)); this.root.updateMatrixWorld(true); }
+    this.ease = S === 'air' && !act ? 9 : 13; this.pose(P, dt, k); if (S !== 'wall' && !act?.load) this.fold(S === 'swing' ? 0.74 : 0.62, S === 'swing' ? (pl.hand > 0 ? 'L' : 'R') : '', dt); this.close(dt, !act && (S === 'air' || S === 'swing' || S === 'launch')); this.root.updateMatrixWorld(true); if (act?.load) this.brace(act.load, pl, dt);
+    this.hug = S === 'wall' && !act ? (this.hug ?? 0) + ((this.still > 0.12 ? 1 : 0) - (this.hug ?? 0)) * Math.min(1, dt * (this.still > 0.12 ? 7 : 16)) : 0; if (S !== 'wall') this.still = 0;
+    if (this.hug > 0.01) this.stick(pl, time);
+    if (S === 'swing') { this.aim(pl.hand > 0 ? 'uaL' : 'uaR', pl.hand > 0 ? 'faL' : 'faR', pl.real, Math.min(1, pl.t * pl.t * 9)); if (this.fq && !this.stale) for (const n of pl.hand > 0 ? ['uaL', 'faL'] : ['uaR', 'faR']) this.fq[n].copy(this.b[n].quaternion); this.root.updateMatrixWorld(true); }
   }
   // Palms and soles flat on the wall: one hand reaching high, the other braced low; one knee drawn up, the other leg long.
   stick(pl, time) {
-    const n = pl.n, m = this.cs || 1, b = pl.wallBox, w = this.cw, X = new THREE.Vector3(-n.z, 0, n.x), U = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), pole = new THREE.Vector3(), dir = new THREE.Vector3(), x = new THREE.Vector3();
+    const n = pl.n, m = this.cs || 1, b = pl.wallBox, w = this.hug, X = new THREE.Vector3(-n.z, 0, n.x), U = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), pole = new THREE.Vector3(), dir = new THREE.Vector3(), x = new THREE.Vector3();
     const put = (sx, y, off) => { at.copy(pl.p).addScaledVector(n, -0.42 + off).addScaledVector(X, sx); at.y += y; if (b) { at.y = Math.min(at.y, b.y1 - 0.06); if (n.x) at.z = Math.max(b.z0 + 0.08, Math.min(b.z1 - 0.08, at.z)); else at.x = Math.max(b.x0 + 0.08, Math.min(b.x1 - 0.08, at.x)); } return at; };
     for (const [s, k] of [[1, 'L'], [-1, 'R']]) {
       const hi = s === m; // the side that reaches up has the long leg

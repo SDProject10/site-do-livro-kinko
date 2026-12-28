@@ -7,7 +7,7 @@ import { loadModels } from './models.js';
 import { Dress } from './dress.js';
 import { packCity, kiteCapsules, RU } from './rt.js';
 import { buildView } from './cityview.js';
-import { Kite, Figure, Lines, SUITS, loadBodies, LOD } from './rig.js';
+import { Kite, POSE, Figure, Lines, SUITS, loadBodies, LOD } from './rig.js';
 import { Life, FX } from './life.js';
 import { Combat } from './combat.js';
 import { Traffic } from './traffic.js';
@@ -113,7 +113,7 @@ async function start() {
     for (const e of pl.events) { extras?.event(e);
       story.event(e); const p = pl.p;
       if (e.type === 'attach') { lines.drop(rope); const h = e.hand; rope = lines.fire(o => hero.hand(h, o), e.at, { hold: true }); snd.play('line'); fx.burst(e.at, 6, 3, { c: 0xffe0a8, k: 2, life: 0.3, size: 0.1 }); }
-      else if (e.type === 'release') { lines.drop(rope); rope = null; snd.play('release'); if (e.perfect) { combat.bark('Kite', 'swing', null, 0.1); snd.play('perfect'); if (mode === 'play') { combat.storm.gain(6); style += 15; pop('Clean release', 15); } fx.burst(p, 18, 5, { c: 0xffd08a, k: 2.5, life: 0.35, size: 0.07 }, pl.v.clone().multiplyScalar(0.6)); } if (e.perfect || e.jump || Math.random() < 0.4) { pl.flipD = pl.flip = 0.62; pl.flipS = Math.random() < 0.6 ? -1 : 1; } }
+      else if (e.type === 'release') { lines.drop(rope); rope = null; snd.play('release'); if (e.perfect) { combat.bark('Kite', 'swing', null, 0.1); snd.play('perfect'); if (mode === 'play') { combat.storm.gain(6); style += 15; pop('Clean release', 15); } fx.burst(p, 18, 5, { c: 0xffd08a, k: 2.5, life: 0.35, size: 0.07 }, pl.v.clone().multiplyScalar(0.6)); } if (e.perfect || e.jump || Math.random() < 0.4) { pl.flipD = pl.flip = 0.85; pl.flipS = Math.random() < 0.6 ? -1 : 1; } }
       else if (e.type === 'zip') { e.pts.forEach((q, i) => lines.fire(o => hero.hand(i ? 1 : -1, o), q, { life: 0.42 })); snd.play('zip'); pl.lofted = false; }
       else if (e.type === 'pull') { lines.drop(rope); rope = null; for (const h of [1, -1]) lines.fire(o => hero.hand(h, o), e.at, { life: 0.75 }); snd.play('line'); }
       else if (e.type === 'launch') { snd.play(e.perfect ? 'zip' : 'jump'); pl.lofted = true; if (e.perfect) { style += 20; snd.play('perfect'); if (mode === 'play') pop('Clean launch', 20); fx.dust(V(p.x, p.y - 0.95, p.z), 14, 6); pl.flipD = pl.flip = 0.7; pl.flipS = 1; } }
@@ -180,7 +180,7 @@ async function start() {
     return dt;
   }
   function draw(dt, rdt) {
-    camera(dt, rdt); if (mode === 'menu') menuCam(rdt); const A = combat.act; let ao = null; if (A) { ao = { pose: A.pose, k: A.k, spin: A.spin, axis: A.axis, load: A.load }; } else if (combat.downed) ao = { pose: { ...{} }, k: 6 }; hero.update(dt, pl, T, ao); hero.cloth(Math.max(dt, 1e-3), pl.v, T); lines.update(dt); fx.update(dt); blast.update(dt, cam);
+    camera(dt, rdt); if (mode === 'menu') menuCam(rdt); const A = combat.act; let ao = null; if (A) { ao = { pose: A.pose, k: A.k, spin: A.spin, axis: A.axis, load: A.load }; } else if (combat.downed) ao = { pose: POSE.slump, k: 8 }; hero.update(dt, pl, T, ao); hero.cloth(Math.max(dt, 1e-3), pl.v, T); lines.update(dt); fx.update(dt); blast.update(dt, cam);
     if (pl.speed > 34 && Math.random() < 0.7) { const a = Math.random() * 6.28, r = 2 + Math.random() * 3.4, d = pl.v.clone().normalize(), u = V(-d.z, 0, d.x).normalize(), w = u.clone().cross(d), q = pl.p.clone().addScaledVector(d, 16).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); fx.add(q.x, q.y, q.z, 0, 0, 0, { c: 0xfff0d8, k: 0.5, life: 0.4, size: 0.035 }); }
     if (!params.noLife && mode !== 'pause') life.update(dt, T, pl.p); dress.update(cam, q); U.uEye.value.copy(cam.position); if (rtOn()) { kiteCapsules(hero.b); RU.uSuit.value.set(SUITS[save.suit].c[0]); RU.uSuit2.value.set(SUITS[save.suit].c[1]); } U.uHero.value.copy(pl.p); atmo.follow(pl.p); U.uInvView.value.copy(cam.matrixWorld);
     const o = post.mOut.uniforms; o.time.value = real % 60; o.hurt.value += ((combat.hurtT * 0.7 + (combat.hp < 30 ? 0.22 + 0.1 * Math.sin(real * 6) : 0)) - o.hurt.value) * 0.3; o.focus.value += ((combat.slow > 0 ? 0.8 : 0) - o.focus.value) * 0.15; o.sp.value += ((save.opt.blur ? clamp((pl.speed - 26) / 40, 0, 1) : 0) - o.sp.value) * 0.1; pv.copy(pl.p).project(cam); o.hero.value.set(pv.x * 0.5 + 0.5, pv.y * 0.5 + 0.5); post.render(scene, cam, U.uSunDir.value, rdt); hud(rdt);
