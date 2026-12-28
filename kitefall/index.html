@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Kitefall</title>
+<meta name="claude:search" content="Kitefall is an original 3D open-world action game that runs in the browser. You play Kite, a cable-swinging courier hero, and swing, zip, wall-run and fight across the skyline of Port Solace at golden hour. It has a four-chapter story, rooftop fights, a giant machine boss, line races and hidden kites. A superhero swinging game with keyboard, gamepad and touch controls.">
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:600;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format('woff2')}@font-face{font-family:"Barlow Condensed";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format('woff2')}@font-face{font-family:"Barlow Condensed";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}@font-face{font-family:"Barlow Condensed";font-weight:800;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-latin-800-normal.woff2) format('woff2')}@font-face{font-family:"Barlow Condensed";font-weight:800;font-style:italic;font-display:swap;src:url(fonts/barlow-condensed-latin-800-italic.woff2) format('woff2')}
+:root{color-scheme:dark;--paper:#fff4e0;--amber:#ffb04a;--ember:#ff6a3c;--teal:#7ff0e0;--deep:#10262c;--glass:rgba(12,28,33,.72)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#d89a68;color:var(--paper);font:500 16px/1.45 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+button{font:600 18px/1.1 "Barlow Condensed",Barlow,sans-serif;color:var(--paper);background:rgba(255,244,224,.1);border:0;border-radius:3px;min-height:44px;padding:9px 14px;cursor:pointer;text-align:left}
+button:hover{background:rgba(255,244,224,.2)}button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button[aria-pressed=true]{background:var(--paper);color:var(--deep)}button small{display:block;font:500 13px/1.2 Barlow,sans-serif;opacity:.75;margin-top:3px}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;margin:0;line-height:.92}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;gap:16px;justify-items:center;text-align:center;padding:24px;background:linear-gradient(#2f6478,#e9a266 62%,#f7c98a)}
+#load h1{font-size:clamp(56px,13vw,120px);font-style:italic;font-weight:800}#track{width:min(320px,70vw);height:6px;background:rgba(16,38,44,.3)}#bar{height:100%;width:0;background:var(--paper);transition:width .25s}
+.hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;text-shadow:0 1px 3px rgba(8,18,22,.75)}body[data-mode=play] .hud{opacity:1}
+#tl{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));width:min(270px,44vw)}
+.m{height:11px;background:rgba(10,24,28,.6);transform:skewX(-18deg);margin-bottom:6px;overflow:hidden}.m i{display:block;height:100%;width:100%;background:var(--paper);transition:width .18s}.m.low i{background:var(--ember)}#fo{height:7px;width:78%}#fo i{background:var(--amber)}#fo.full i{background:var(--teal)}
+#sub{display:flex;gap:12px;flex-wrap:wrap;font:600 15px/1.3 "Barlow Condensed",sans-serif}#ammo{letter-spacing:2px;color:var(--amber)}
+#mini{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:168px;height:168px;border-radius:50%;border:2px solid rgba(255,244,224,.55);background:#2b3d42}
+#spd{position:absolute;left:26px;bottom:200px;font:italic 800 30px/1 "Barlow Condensed",sans-serif}
+#goal{position:absolute;right:max(20px,env(safe-area-inset-right));top:74px;max-width:min(330px,46vw);text-align:right}#gt{font:800 25px/1.05 "Barlow Condensed",sans-serif}#gh{font-size:16px;color:#ffe0ae}
+#timer{position:absolute;top:20px;left:50%;transform:translateX(-50%);font:italic 800 44px/1 "Barlow Condensed",sans-serif}
+#combo{position:absolute;right:26px;top:42%;text-align:right;font:600 19px/1 "Barlow Condensed",sans-serif}#combo b{display:block;font:italic 800 76px/.85 "Barlow Condensed",sans-serif;color:var(--amber)}#pops{position:absolute;right:26px;top:calc(42% + 104px);text-align:right;font:600 19px/1.25 "Barlow Condensed",sans-serif}#pops div{animation:pop 1.5s both}@keyframes pop{0%{opacity:0;transform:translateX(18px)}12%,70%{opacity:1;transform:none}100%{opacity:0}}
+#ban{position:absolute;left:0;right:0;top:21%;text-align:center;opacity:0;transform:translateY(10px);transition:.35s}#ban.on{opacity:1;transform:none}#ban b{display:block;font:italic 800 clamp(38px,6.4vw,76px)/.95 "Barlow Condensed",sans-serif}#ban span{font-size:19px;color:#ffe0ae}
+#toast{position:absolute;left:50%;top:15%;transform:translateX(-50%);background:var(--glass);padding:8px 16px;opacity:0;transition:.3s;white-space:nowrap}#toast.on{opacity:1}
+#say{position:absolute;left:50%;bottom:max(34px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,52vw);text-align:center;background:var(--glass);padding:10px 18px;font-size:17px}#say b{color:var(--amber);margin-right:8px}
+#boss{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:min(520px,42vw);text-align:center;font:800 22px/1.2 "Barlow Condensed",sans-serif}#boss div{height:12px;background:rgba(10,24,28,.65);transform:skewX(-18deg)}#boss i{display:block;height:100%;background:var(--teal);transition:width .3s}
+#prompt{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);pointer-events:auto;background:var(--paper);color:var(--deep);text-shadow:none;font-size:20px}#fin{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);font:italic 800 28px/1 "Barlow Condensed",sans-serif;color:var(--teal)}
+#lk{position:absolute;left:50%;bottom:34%;transform:translateX(-50%);white-space:nowrap;font:600 20px/1 'Barlow Condensed',sans-serif;color:var(--teal)}#tgt.link::before{border-color:var(--teal);width:30px;height:30px;margin:-15px}
+#tgt,.mk,#warn{position:absolute;left:0;top:0;will-change:transform}#tgt::before{content:"";position:absolute;width:20px;height:20px;margin:-10px;border:2.5px solid var(--paper);transform:rotate(45deg);box-shadow:0 0 0 1.5px rgba(10,24,28,.55),inset 0 0 0 1.5px rgba(10,24,28,.4)}
+.mk i{position:absolute;width:14px;height:20px;margin:-10px -7px;background:var(--amber);clip-path:polygon(50% 0,100% 38%,50% 100%,0 38%)}.mk.crime i{background:var(--ember)}.mk.race i{background:var(--teal)}.mk.kite i{width:8px;height:12px;margin:-6px -4px;background:#ffd9a0}.mk span{position:absolute;top:13px;transform:translateX(-50%);white-space:nowrap;font:600 16px/1 "Barlow Condensed",sans-serif}
+#warn::before{content:"";position:absolute;width:74px;height:37px;left:-37px;top:-46px;border:5px solid var(--ember);border-bottom:0;border-radius:74px 74px 0 0;animation:wn .22s infinite alternate}@keyframes wn{to{transform:scale(1.18);border-color:#fff4e0}}
+.eb{position:absolute;left:0;top:0;width:64px;height:6px;margin:-3px -32px;background:rgba(10,24,28,.7)}.eb i{display:block;height:100%;background:var(--ember)}
+#say{max-width:min(620px,calc(100vw - 720px),64vw)!important;min-width:min(360px,60vw)}@media(max-width:1100px){body:not(.touch) #say{bottom:96px;max-width:min(620px,60vw)!important}}
+#pw{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:7px}#pw button{position:relative;width:54px;min-height:54px;height:54px;padding:0;overflow:hidden;border-radius:3px;background:rgba(10,40,38,.72);text-shadow:none;text-align:center}#pw i{position:absolute;inset:0;background:rgba(6,14,17,.72);transform-origin:top}#pw svg{position:relative;width:28px;height:28px;margin-top:-10px;fill:none;stroke:#cfe5dc;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;opacity:.6}#pw .ready svg{stroke:#8dffd2;opacity:1}#pw .live{background:#1f8a69}#pw b{position:absolute;left:0;right:0;bottom:3px;font:600 13px/1 'Barlow Condensed',sans-serif}body.touch #pw{right:14px;bottom:292px}body.touch #pw button{pointer-events:auto;width:50px;min-height:50px;height:50px}body.touch #pw svg{margin-top:2px}@media(max-height:480px){body.touch #pw{right:276px;bottom:78px}}
+#perf{position:absolute;right:20px;bottom:92px;white-space:pre;text-align:right;font:500 13px/1.4 ui-monospace,monospace}
+#pbtn{position:absolute;right:max(20px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));pointer-events:auto;background:var(--glass)}
+.screen{position:fixed;inset:0;z-index:5;overflow:auto;touch-action:pan-y;padding:max(24px,env(safe-area-inset-top)) max(5vw,20px) max(24px,env(safe-area-inset-bottom))}
+#s-menu{display:flex;flex-direction:column;justify-content:safe center;gap:clamp(10px,2.4vh,22px);background:linear-gradient(90deg,rgba(14,34,40,.86),rgba(14,34,40,.5) 44%,transparent 72%)}#s-menu>*{width:min(460px,100%);flex:none}
+#s-menu h1{font-size:clamp(64px,min(12vw,19vh),150px);font-style:italic;font-weight:800;margin-left:-4px;width:auto}#s-menu p{margin:0;font-size:18px;max-width:42ch}
+#play{font:italic 800 34px/1 "Barlow Condensed",sans-serif;background:var(--ember);color:#200b04;padding:16px 26px;align-self:flex-start;width:auto;min-width:220px}#play:hover{background:#ff8456}
+fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;font-weight:600}.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
+#s-pause,#s-map{background:rgba(12,30,36,.9)}#s-pause h2,#s-map h2{font-size:52px;font-style:italic;font-weight:800;margin-bottom:6px}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px 44px;max-width:1180px;margin:20px auto 0}.cols>div{display:grid;gap:20px;align-content:start}.wrap{max-width:1180px;margin:auto}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+label{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:44px}input[type=range]{width:55%;accent-color:var(--amber);height:44px}input[type=checkbox]{width:24px;height:24px;accent-color:var(--amber)}
+dl{display:grid;grid-template-columns:1fr auto auto;gap:7px 18px;margin:0;font-size:16px}dt{opacity:.95}dd{margin:0;font-weight:600;color:#ffd79a;text-align:right}
+#big{width:100%;height:calc(100% - 190px);min-height:180px;display:block}#s-map .wrap{height:100%}
+#touch{display:none}body.touch[data-mode=play] #touch{display:block}#touch{position:fixed;inset:0;pointer-events:none;z-index:2}#stick{position:absolute;left:14px;bottom:34px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,244,224,.4)}#nub{position:absolute;inset:34px;border-radius:50%;background:rgba(255,244,224,.45)}
+#touch button{position:absolute;pointer-events:auto;border-radius:50%;width:64px;height:64px;padding:0;text-align:center;font-size:15px;background:rgba(12,28,33,.55)}#touch button.on{background:var(--amber);color:var(--deep)}
+body.touch #mini{width:104px;height:104px;bottom:auto;top:92px}body.touch #spd{left:20px;bottom:auto;top:206px;font-size:22px}body.touch #say{width:44vw;font-size:15px}
+@media(max-width:640px){#goal{top:70px}#gt{font-size:20px}#say{width:84vw;bottom:200px}#spd{font-size:22px}#mini{width:112px;height:112px}#spd{bottom:144px}body.touch #say{width:84vw;bottom:auto;top:240px}#s-menu{background:linear-gradient(rgba(14,34,40,.35),rgba(14,34,40,.88) 45%);justify-content:safe flex-end}.seg{grid-template-columns:repeat(2,1fr)}#combo b{font-size:52px}}
+@media(max-height:480px){#say,body.touch #say{top:auto;bottom:12px;width:44vw;font-size:15px}}
+@media(prefers-reduced-motion:reduce){#pops div,#warn::before{animation:none}}
+#say{font-size:calc(17px*var(--subs,1))!important}
+#tip{position:absolute;left:max(20px,env(safe-area-inset-left));top:112px;width:min(320px,44vw);background:var(--glass);padding:12px 16px;font-size:17px;color:#ffe0ae}
+#ach{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:96px;background:var(--paper);color:var(--deep);text-shadow:none;padding:10px 18px;font-size:15px;opacity:0;transform:translateY(12px);transition:.35s}#ach.on{opacity:1;transform:none}#ach b{display:block;font:800 26px/1.1 "Barlow Condensed",sans-serif}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 22px}.tabs button{font-size:20px}
+#keys{grid-template-columns:minmax(0,1fr) minmax(110px,auto) auto;align-items:center;max-width:760px;gap:5px 22px}#keys dd{display:flex;gap:10px;align-items:center;justify-content:flex-end}#keys .key{min-width:104px;min-height:36px;padding:5px 12px;text-align:center}#keys .wait{background:var(--amber);color:var(--deep)}#keys small{font-weight:500;opacity:.8}
+#achl{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:18px 34px}#achl li{opacity:.6}#achl li.on{opacity:1}#achl b{display:block;font:800 23px/1.1 "Barlow Condensed",sans-serif}#achl .on b{color:var(--amber)}#achl span{display:block}#achl small{color:#ffd79a}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:6px 60px;max-width:900px}.cred{max-width:62ch}.cred p{margin:0 0 12px}
+</style>
+</head>
+<body data-mode="load">
+<canvas id="c" tabindex="0" aria-label="Kitefall game view"></canvas>
+<div id="load"><h1>Kitefall</h1><div id="track"><div id="bar"></div></div><div id="ltext" role="status">Loading</div></div>
+
+<div class="hud">
+  <div id="tl"><div class="m" id="hp"><i></i></div><div class="m" id="fo"><i></i></div><div id="sub"><span id="ammo"></span><span id="net"></span><span id="lvl"></span></div></div>
+  <div id="goal" hidden><div id="gt"></div><div id="gh"></div></div>
+  <div id="timer" hidden></div><div id="boss" hidden><span></span><div><i></i></div></div>
+  <div id="combo" hidden><b></b>hits</div><div id="pops"></div>
+  <div id="ban"><b></b><span></span></div><div id="toast" role="status"></div><div id="tip" role="status" hidden></div><div id="ach" role="status">Achievement<b></b></div><div id="say" hidden><b></b><span></span></div>
+  <div id="marks"></div><div id="tgt" hidden></div><div id="warn" hidden></div>
+  <button id="prompt" type="button" hidden></button><div id="lk" hidden></div><div id="fin" hidden>Finisher ready</div>
+  <canvas id="mini" width="336" height="336"></canvas><div id="spd"></div><div id="pw"></div><div id="perf" hidden></div>
+  <button id="pbtn" type="button">Pause</button>
+</div>
+
+<div id="touch"><div id="stick"><div id="nub"></div></div>
+  <button data-a="swing" style="right:24px;bottom:112px;width:88px;height:88px">Swing</button><button data-a="jump" style="right:120px;bottom:74px">Jump</button><button data-a="attack" style="right:34px;bottom:34px">Hit</button><button data-a="dive" style="right:112px;bottom:0">Dive</button><button data-a="launch" style="right:122px;bottom:148px">Point</button><button data-a="strike" style="right:40px;bottom:212px">Strike</button><button data-a="shoot" style="right:178px;bottom:118px">Cable</button><button data-a="link" style="right:118px;bottom:224px">Link</button><button data-a="trick" style="right:176px;bottom:32px">Trick</button></div>
+
+<section class="screen" id="s-menu" hidden>
+  <h1>Kitefall</h1>
+  <p>Port Solace has one courier who never takes the stairs. Swing the avenues, run the walls, and keep the Magpies off the roofs.</p>
+  <button id="play" type="button">Play</button>
+  <fieldset><legend>Graphics</legend><div class="seg" id="m-q"></div></fieldset><fieldset><legend>Ray tracing</legend><div class="seg" id="m-r"></div></fieldset>
+  <fieldset><legend>Time of day</legend><div class="seg" id="m-t"></div></fieldset>
+</section>
+
+<section class="screen" id="s-pause" hidden><div class="wrap">
+  <h2>Paused</h2><div id="stats"></div>
+  <div class="row"><button id="resume" type="button" aria-pressed="true">Resume</button><button id="tohome" type="button">Return to home roof</button><button id="full" type="button">Full screen</button><button id="quit" type="button" hidden>Quit to desktop</button><button id="perfb" type="button" aria-pressed="false">Performance readout</button></div>
+  <div class="tabs"><button type="button" data-tab="city">Play</button><button type="button" data-tab="set">Settings</button><button type="button" data-tab="keys">Controls</button><button type="button" data-tab="ach">Achievements</button><button type="button" data-tab="cred">Credits</button></div>
+  <div data-panel="city"><div class="cols"><div><fieldset><legend>Story</legend><div class="seg" id="p-c"></div></fieldset><fieldset id="world" hidden><legend>City</legend><div class="seg" id="p-w"></div></fieldset></div><div><fieldset><legend>Suit</legend><div class="seg" id="p-s"></div></fieldset><fieldset><legend>Time of day</legend><div class="seg" id="p-t"></div></fieldset></div></div></div>
+  <div data-panel="set" hidden><div class="cols"><div><fieldset><legend>Graphics</legend><div class="seg" id="p-q"></div></fieldset><fieldset><legend>Ray tracing</legend><div class="seg" id="p-r"></div></fieldset></div><div class="set" style="gap:6px"><label>Music<input id="v-music" type="range" min="0" max="1" step=".05"></label><label>Effects<input id="v-sfx" type="range" min="0" max="1" step=".05"></label><label>Voices<input id="v-voice" type="range" min="0" max="1" step=".05"></label><label>Look speed<input id="v-sens" type="range" min=".3" max="2.5" step=".1"></label><label>Invert vertical look<input id="v-inv" type="checkbox"></label><label>Camera follows flight<input id="v-asst" type="checkbox"></label><label>Lighter damage<input id="v-easy" type="checkbox"></label>
+    <label>Field of view<input id="o-fov" type="range" min="-10" max="25" step="1"></label><label>Camera shake<input id="o-shake" type="range" min="0" max="1" step=".1"></label><label>Speed blur<input id="o-blur" type="checkbox"></label><label>Subtitle size<input id="o-subs" type="range" min=".8" max="1.8" step=".1"></label><label>Tips while playing<input id="o-hints" type="checkbox"></label><label>Controller rumble<input id="o-rumble" type="checkbox"></label></div></div>
+    <div class="row"><button id="wipe" type="button">Erase saved progress</button></div></div>
+  <div data-panel="keys" hidden><dl id="keys"></dl><div class="row"><button id="keyreset" type="button">Put the original keys back</button></div></div>
+  <div data-panel="ach" hidden><div id="achn"></div><ul id="achl"></ul></div>
+  <div data-panel="cred" hidden class="cred"><p>Kitefall is an original game. Its city, characters, story, sound and music were made for it with Claude.</p><p>The motion data was obtained from mocap.cs.cmu.edu, the CMU Graphics Lab Motion Capture Database, which was created with funding from NSF EIA-0196217. BVH conversion by B. Hahne.</p><p>Voices are synthetic, made with Kokoro (Apache 2.0). No actor was recorded or copied.</p><p>Drawn with three.js (MIT). Cars and buildings modelled in Blender. Typeface: Barlow by Jeremy Tribby (SIL Open Font License).</p></div>
+</div></section>
+
+<section class="screen" id="s-map" hidden><div class="wrap"><h2>Port Solace</h2><div id="mapinfo"></div><canvas id="big"></canvas><div class="row"><button id="mapback" type="button">Back to the game</button></div></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
