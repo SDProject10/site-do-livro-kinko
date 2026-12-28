@@ -74,7 +74,11 @@ const FACADE = {
       vec3 sc=.5+.5*cos(6.283*(hu+vec3(0,.33,.62)));sc=mix(sc,vec3(.75,.68,.55),.45);
       float aw=bar(sx,.04,.96,aa.x)*bar(hB,2.8,3.35,.03);float str=step(.5,fract(sx*9.));wall=mix(wall,mix(sc,vec3(.86,.82,.74),str*step(.5,h11(hu*91.)))*.8,aw);
       gEm+=sc*aw*uNight*.55;wf=vec2(sx,hB/fh);fr=1.-bar(fract(sx*3.),.03,.97,.02);float l2;if(uRooms>.5&&dist<130.){rm=room(clamp(vec2(sx,(hB-.45)/2.3),.01,.99),vec2(sw,2.6),vd,vec2(s2+40.,3.),sd,l2);rm=max(rm,rm*2.4*(1.-l2))*mix(vec3(1.15,.95,.7),sc*1.4,.25);
-        float shelf=step(.55,fract((hB+vd.y*1.2)*1.6))*step(.4,h21(floor(vec2((X+vd.x*1.4)*3.,(hB+vd.y*1.2)*1.6))));rm=mix(rm,rm*(.35+1.1*cos(6.283*(h21(floor(vec2((X+vd.x*1.4)*3.,(hB+vd.y*1.2)*1.6))+3.)+vec3(0,.33,.62)))*.5+.55),shelf*.6*(1.-far));}
+        // goods on shelves a metre behind the glass: rows of boxes, jars and folded things in the shop's own few colours, softened with distance
+        vec2 sp=vec2(X+vd.x/max(vd.z,.25)*.9,hB+vd.y/max(vd.z,.25)*.9);float rw=floor((sp.y-.5)/.52),ry=fract((sp.y-.5)/.52)*.52,wd=mix(.16,.42,h21(vec2(rw+s2*7.,sd)));float it=floor(sp.x/wd),ix=fract(sp.x/wd)*wd,q1=h21(vec2(it+s2*31.,rw+sd)),q2=h21(vec2(it*1.7+9.,rw*3.+sd)),ht=mix(.16,.4,q1);
+        float inr=step(0.,rw)*step(rw,hu<.3?0.:hu<.5?1.:3.),sf=1.-smoothstep(22.,60.,dist);vec3 c1=sc*.8,c2=mix(vec3(.82,.78,.7),sc,.18),c3=mix(vec3(.2,.17,.15),sc,.25),pc=q2<.4?c1:q2<.75?c2:c3;
+        float jar=step(.6,h21(vec2(rw,s2+sd))),hw=wd*.5-.025-jar*.05*smoothstep(ht*.6,ht*.75,ry),ob=step(abs(ix-wd*.5),hw)*step(.03,ry)*step(ry,ht)*step(.16,q2+q1*.5),lab=step(abs(ry-ht*.45),ht*.13)*step(abs(ix-wd*.5),hw*.8);
+        vec3 gd=mix(rm*.45,pc*(.55+.45*smoothstep(0.,.05,ix)*smoothstep(0.,.05,wd-ix))*mix(1.,1.35,lab),ob);gd=mix(gd,vec3(.36,.25,.16),step(ry,.03));rm=mix(rm,gd*(.4+.75*smoothstep(-.1,.52,ry)*.6+.25),inr*.85*sf);}
       else rm=mix(vec3(.95,.66,.36),sc,.35)*.6;rm*=mix(1.7,1.25,uNight);lit=1.;}
     fr*=win;gWin=win*(1.-fr);
     vec3 face=mix(wall,wall*.35+.05,fr*(st<2.5&&st>1.5?1.:.55));
@@ -293,15 +297,25 @@ export function buildView(scene, city, q) {
   const fins = [], sp = city.spire; for (const [r, y] of [[22, 60], [18.5, 150], [15, 230], [11, 296], [7, 338]]) for (const [a, c] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const ry = Math.atan2(a, c) - Math.atan2(-1, 1), k = r > 12 ? 1.25 : 0.8, ox = -1.5 * k, oz = 1.5 * k; fins.push([sp.x + a * (r + 0.3) - (Math.cos(ry) * ox + Math.sin(ry) * oz), y - 8 * k, sp.z + c * (r + 0.3) - (-Math.sin(ry) * ox + Math.cos(ry) * oz), ry, k, 0.5]); }
   group.add(statics('spirefin', fins, 'near'));
 
-  const tr = rng(9), parts = [{ g: cyl(0.1, 0.19, 3.2, 0, 1.6, 0, 6), c: 0x54422f }];
-  const blobs = q.leaf > 1 ? 7 : 4;
-  for (let i = 0; i < blobs; i++) {
-    const g = new THREE.IcosahedronGeometry(1.05 + tr() * 0.6, q.leaf), a = (i / blobs) * 6.28, r = i ? 0.95 : 0, p = g.attributes.position;
-    for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), s = 1 + 0.17 * Math.sin(x * 7 + i) * Math.sin(y * 8) * Math.sin(z * 7 + 1); p.setXYZ(k, x * s, y * s * 0.88, z * s); }
-    g.computeVertexNormals(); g.translate(Math.cos(a) * r, 3.7 + tr() * 1.5 + (i ? 0 : 0.9), Math.sin(a) * r); parts.push({ g, c: [0x5f7a34, 0x6f8a3a, 0x4f6b30, 0x7d8c3c][i % 4] });
+  // trees: a forked trunk, a dark heart, and a crown of leaf sprays that are cut to shape as they are drawn
+  const tr = rng(9), limb = (a, b, r0, r1) => { const d = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(r1, r0, d.length(), 6, 1, true); g.translate(0, d.length() / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return g.translate(a.x, a.y, a.z); };
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z), parts = [{ g: limb(V3(0, 0, 0), V3(0.05, 2.5, 0), 0.19, 0.12), c: 0x54422f }], puffs = [[0, 5, 0, 1.25]];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + tr() * 0.6, r = 0.85 + tr() * 0.45, y = 3.5 + tr() * 1.3; puffs.push([Math.cos(a) * r, y, Math.sin(a) * r, 0.8 + tr() * 0.35]); if (i % 2 === 0) parts.push({ g: limb(V3(0.05, 2.35, 0), V3(Math.cos(a) * r * 0.8, y, Math.sin(a) * r * 0.8), 0.09, 0.035), c: 0x54422f }); }
+  for (const [x, y, z, r] of puffs) parts.push({ g: new THREE.IcosahedronGeometry(r * 0.56, 1).translate(x, y, z), c: 0x3d5226 });
+  const solidN = merge(parts), nS = solidN.attributes.position.count, cards = q.leaf > 1 ? 420 : 230, nT = nS + cards * 6, tg = new THREE.BufferGeometry();
+  const tP = new Float32Array(nT * 3), tN = new Float32Array(nT * 3), tC = new Float32Array(nT * 3), tL = new Float32Array(nT * 3); tP.set(solidN.attributes.position.array); tN.set(solidN.attributes.normal.array); tC.set(solidN.attributes.color.array);
+  for (let i = 0, o = nS, e1 = V3(0, 0, 0), e2 = V3(0, 0, 0), sz = q.leaf > 1 ? 0.42 : 0.55, lc = new THREE.Color(); i < cards; i++) {
+    const p = puffs[i % puffs.length], u = tr() * 2 - 1, a = tr() * 6.28, s = Math.sqrt(1 - u * u), n = V3(s * Math.cos(a), u * 0.9, s * Math.sin(a)), c = V3(p[0], p[1], p[2]).addScaledVector(n, p[3] * (0.72 + tr() * 0.3)), k = sz * (0.8 + tr() * 0.5);
+    e1.set(tr() - 0.5, tr() - 0.5, tr() - 0.5).cross(n).normalize(); e2.crossVectors(n, e1).addScaledVector(n, (tr() - 0.5) * 1.3).normalize(); const out = V3(c.x, (c.y - 4) * 0.9 + 0.35, c.z).normalize().addScaledVector(n, 0.8).normalize(); lc.set([0x5f7a34, 0x6f8a3a, 0x4f6b30, 0x7d8c3c][i % 4]).multiplyScalar(0.72 + 0.4 * Math.min(1, Math.max(0, (c.y - 3) / 2.8)));
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { tP.set([c.x + (e1.x * x + e2.x * y) * k, c.y + (e1.y * x + e2.y * y) * k, c.z + (e1.z * x + e2.z * y) * k], o * 3); tN.set([out.x, out.y, out.z], o * 3); tC.set([lc.r, lc.g, lc.b], o * 3); tL.set([x, y, 1 + i % 7], o * 3); o++; }
   }
-  const tg = merge(parts), wind = 'float sw=smoothstep(2.4,5.5,position.y);vec3 ip=instanceMatrix[3].xyz;transformed.x+=sw*.12*sin(uTime*1.7+ip.x*.3+position.y);transformed.z+=sw*.1*sin(uTime*1.3+ip.z*.3+position.x);';
-  const tmm = inst(tg, std({ vertexColors: true, roughness: 0.95 }, { vs: wind, color: 'float lf=step(diffuseColor.r,diffuseColor.g);float sp=vn(wPos.xz*5.+wPos.y*6.);diffuseColor.rgb*=mix(1.,.55+.8*sp,lf);diffuseColor.rgb=mix(diffuseColor.rgb,(vn(wPos.xz*.02)>.5?vec3(.08,.42,.4):vec3(.62,.2,.22))*(.45+.7*sp),lf*retro(wPos));', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*lf*pow(max(0.,dot(normalize(wPos-wCam),uSunDir)),4.)*farShadow(wPos)*1.4*(1.-uNight*.7);' }), trees.length);
+  tg.setAttribute('position', new THREE.BufferAttribute(tP, 3)); tg.setAttribute('normal', new THREE.BufferAttribute(tN, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tC, 3)); tg.setAttribute('aL', new THREE.BufferAttribute(tL, 3));
+  const wind = 'vL=aL;float sw=smoothstep(2.4,5.5,position.y);vec3 ip=instanceMatrix[3].xyz;transformed.x+=sw*.12*sin(uTime*1.7+ip.x*.3+position.y)+step(.5,aL.z)*.025*sin(uTime*5.+position.x*9.+aL.z);transformed.z+=sw*.1*sin(uTime*1.3+ip.z*.3+position.x);';
+  const LEAF = `varying vec3 vL;float gLf;float spray(vec3 L,float w){gLf=.5;if(L.z<.5)return 1.;float b=-1.;for(int i=0;i<2;i++){float fi=float(i),a=L.z*1.7+fi*1.1;vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*L.xy*2.7+fi*.5+L.z*3.,c=floor(q);float h=fract(sin(dot(c,vec2(12.9,78.2))+L.z)*4375.5);vec2 m=c+.5-fi*.5-L.z*3.;if(length(m)>2.55)continue;vec2 p=q-c-.5;float t=h*6.28;p=mat2(cos(t),sin(t),-sin(t),cos(t))*p;float e=1.-p.x*p.x*4.2,d=e*(.23+w*.5)*(1.-.35*p.x)-abs(p.y);if(d>0.){gLf=h;b=max(b,d);}}return b;}
+`;
+  const tmat = std({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }, { vsHead: 'attribute vec3 aL;varying vec3 vL;\n', vs: wind, fsHead: LEAF, normal: 'if(vL.z>.5)normal=normalize(vNormal);', color: 'if(spray(vL,smoothstep(50.,160.,distance(wPos,wCam))*.8)<0.)discard;float lf=step(diffuseColor.r,diffuseColor.g);float sp=vn(wPos.xz*5.+wPos.y*6.);diffuseColor.rgb*=mix(1.,.72+.55*sp,lf);if(vL.z>.5)diffuseColor.rgb*=.72+.5*gLf;diffuseColor.rgb=mix(diffuseColor.rgb,(vn(wPos.xz*.02)>.5?vec3(.08,.42,.4):vec3(.62,.2,.22))*(.45+.7*sp),lf*retro(wPos));', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*lf*pow(max(0.,dot(normalize(wPos-wCam),uSunDir)),4.)*farShadow(wPos)*1.4*(1.-uNight*.7);' });
+  const tmm = inst(tg, tmat, trees.length), dm = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), { vsHead: 'attribute vec3 aL;varying vec3 vL;\n', vs: wind, fsHead: LEAF }), ob = dm.onBeforeCompile;
+  dm.onBeforeCompile = sh => { ob(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'if(spray(vL,.3)<0.)discard;'); }; dm.customProgramCacheKey = () => 'leafdepth'; tmm.customDepthMaterial = dm;
   trees.forEach((t, i) => { put(tmm, i, t[0], t[1], t[2], t[3], t[3], t[3], i * 2.4); tmm.setColorAt(i, C.setHSL(0.13 + R() * 0.12, 0.25, 0.72 + R() * 0.2)); }); group.add(tmm);
 
   /* harbour */
