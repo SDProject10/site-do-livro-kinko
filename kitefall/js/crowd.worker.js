@@ -38,16 +38,20 @@ function initCars(per) {
   cars = []; let q = 0;
   for (const L of D.lanes) { const n = Math.floor((L.len / 60) * per * (0.6 + h(q + 1) * 0.7)), l = { ...L, c: [] }; for (let i = 0; i < n; i++) { const v = 10 + h(++q) * 6; l.c.push({ s: ((i + h(q + 0.5) * 0.5) / n) * L.len, v, top: v, id: q, ...kindOf(q, L.at) }); } l.c.sort((a, b) => a.s - b.s); cars.push(l); }
 }
-function stepCars(dt, t) {
-  const ph = t % 26, goX = ph < 11, goZ = ph > 13 && ph < 24; let n = 0; for (const l of cars) n += l.c.length; const out = new Float32Array(n * 6); let k = 0;
+const out_ = new Map(); // cars that Kite has picked up or knocked out of their lane
+function take(id) { for (const l of cars) { const i = l.c.findIndex(a => a.id % 9973 === id); if (i >= 0) { out_.set(id, [l, l.c[i]]); l.c.splice(i, 1); return; } } }
+function give(id) { const q = out_.get(id); if (!q) return; const [l, a] = q; out_.delete(id); a.s = (a.s + l.len / 2) % l.len; a.v = 0; l.c.push(a); l.c.sort((a, b) => a.s - b.s); }
+function stepCars(dt, t, ob) {
+  const ph = t % 26, goX = ph < 11, goZ = ph > 13 && ph < 24; let n = 0; for (const l of cars) n += l.c.length; const out = new Float32Array(n * 7); let k = 0;
   for (const l of cars) {
-    const c = l.c, green = l.axis ? goZ : goX;
+    const c = l.c, green = l.axis ? goZ : goX, wait = []; if (ob) for (let i = 0; i < ob.length; i += 2) { const side = l.axis ? ob[i] : ob[i + 1], along = (l.axis ? ob[i + 1] : ob[i]) - l.from; if (Math.abs(side - l.at) < 1.9) wait.push(l.dir > 0 ? along : l.len - along); }
     for (let i = 0; i < c.length; i++) {
       const a = c[i], b = c[(i + 1) % c.length]; let gap = c.length > 1 ? (b.s - a.s + l.len) % l.len - (a.len + b.len) / 2 : 1e3;
       if (!green) { const st = l.stops; for (const q of st) { const g = q - a.s - a.len / 2; if (g > -0.5 && g < 60) { gap = Math.min(gap, Math.max(0.1, g + 1.5)); break; } } }
+      for (const s of wait) { const g = s - a.s - a.len / 2 - 0.6; if (g > -1 && g < 45) gap = Math.min(gap, Math.max(0.1, g)); } // someone, or something, is in the road
       const want = 2.2 + a.v * 1.1, acc = 2.6 * (1 - (a.v / a.top) ** 4 - (want / Math.max(gap, 0.3)) ** 2); a.v = Math.max(0, a.v + Math.max(-11, acc) * dt);
     }
-    for (const a of c) { a.s = (a.s + a.v * dt) % l.len; const u = l.dir > 0 ? a.s : l.len - a.s, e = Math.min(1, Math.min(a.s, l.len - a.s) / 12); out[k++] = l.axis ? l.at : l.from + u; out[k++] = l.axis ? l.from + u : l.at; out[k++] = l.axis ? 0 : l.dir; out[k++] = l.axis ? l.dir : 0; out[k++] = a.ty + a.liv * 10 + Math.min(0.999, Math.max(0.01, e)); out[k++] = a.id % 9973; }
+    for (const a of c) { a.s = (a.s + a.v * dt) % l.len; const u = l.dir > 0 ? a.s : l.len - a.s, e = Math.min(1, Math.min(a.s, l.len - a.s) / 12); out[k++] = l.axis ? l.at : l.from + u; out[k++] = l.axis ? l.from + u : l.at; out[k++] = l.axis ? 0 : l.dir; out[k++] = l.axis ? l.dir : 0; out[k++] = a.ty + a.liv * 10 + Math.min(0.999, Math.max(0.01, e)); out[k++] = a.id % 9973; out[k++] = a.v; }
     c.sort((a, b) => a.s - b.s);
   }
   return out;
@@ -68,9 +72,9 @@ function stepBirds(dt, t, px, py, pz) {
   const out = new Float32Array(n * 6); for (let i = 0; i < n; i++) { out.set(p.subarray(i * 3, i * 3 + 3), i * 6); out.set(v.subarray(i * 3, i * 3 + 3), i * 6 + 3); } return out;
 }
 onmessage = e => {
-  const m = e.data;
+  const m = e.data; if (m.take != null) return take(m.take); if (m.give != null) return give(m.give);
   if (m.init) { kind = m.init; D = m.data; seed = 1.37; if (kind === 'peds') initPeds(m.n, m.id); else if (kind === 'cars') initCars(m.n); else initBirds(m.n); return; }
   const t0 = performance.now(), dt = Math.min(0.1, m.dt);
-  const out = kind === 'peds' ? stepPeds(dt, m.x, m.y, m.z, m.r) : kind === 'cars' ? stepCars(dt, m.t) : stepBirds(dt, m.t, m.x, m.y, m.z);
+  const out = kind === 'peds' ? stepPeds(dt, m.x, m.y, m.z, m.r) : kind === 'cars' ? stepCars(dt, m.t, m.ob) : stepBirds(dt, m.t, m.x, m.y, m.z);
   postMessage({ out, ms: performance.now() - t0 }, [out.buffer]);
 };

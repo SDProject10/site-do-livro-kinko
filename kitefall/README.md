@@ -10,7 +10,9 @@ Run it from a web server (modules and workers do not load from `file://`):
 - `js/citydata.js` city layout and collision, `js/cityview.js` how it is drawn
 - `tools/sculpt.mjs` sculpts every character; run `node tools/sculpt.mjs` after a change to rebuild `js/bodies.js`
 - `js/bones.js` skeleton, `js/rig.js` materials, suits and poses, `js/combat.js` fights and the boss, `js/storm.js` the lightning powers (1 to 4, V)
-- `js/anormal.js` the Anormal Family and the Blank (story chapters 5 to 7)
+- `js/traffic.js` cars as solid things: standing on them, being hit, kicking, lifting and throwing
+- `js/retro.js` the City of Tomorrow, the world The Concept leaves behind after chapter 7; shaders ask `retro(position)` whether the rewrite has reached them
+- `js/anormal.js` the Anormal Family and The Concept (story chapters 5 to 7)
 - `tools/voices.py` records every spoken line with Kokoro and packs them into `js/voices.js`; run it after changing dialogue (`list` prints the script)
 - `js/story.js` chapters, races, crimes, kites; `js/audio.js` score and effects
 - `js/crowd.worker.js` citizens, traffic and birds on spare CPU cores

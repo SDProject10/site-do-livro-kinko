@@ -5,7 +5,7 @@ import { PARTS } from './models.js';
 export const KINDS = ['sash', 'arch', 'sashac', 'sashpl', 'deco', 'curtain', 'frame', 'awning', 'signed', 'cornice', 'crown', 'escape', 'tank', 'hvac', 'duct', 'dish', 'lamp', 'signal', 'bench', 'hydrant'];
 // how far each piece is drawn, as a share of the quality setting's reach
 const REACH = KINDS.map(k => ({ cornice: 1.6, crown: 1.7, escape: 1.35, awning: 1.25, signed: 1.25 })[k] || 1);
-const COLOR = /* glsl */`{float I=vI,s=vC.w;vec3 w=vC.rgb,c=vec3(.5);dR=.8;dM=0.;dE=vec3(0);
+const COLOR = /* glsl */`{float I=vI,s=vC.w;vec3 w=mix(vC.rgb,rWall(vC.rgb),retro(wPos)),c=vec3(.5);dR=.8;dM=0.;dE=vec3(0);
   float n=fbm(wPos.xy*1.7+wPos.zy*1.3);
   if(I<.5){c=w*.95;}else if(I<1.5){c=mix(w*1.15,vec3(.68,.62,.53),.72);dR=.86;}
   else if(I<2.5){float q=fract(s*7.3);c=q<.3?vec3(.035,.06,.05):q<.55?vec3(.42,.39,.32):q<.8?vec3(.05,.045,.045):vec3(.16,.07,.045);dR=.5;}

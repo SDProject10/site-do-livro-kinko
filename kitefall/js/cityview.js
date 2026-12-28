@@ -28,10 +28,10 @@ const FACADE = {
   `,
   color: /* glsl */`
   gWin=0.;gRgh=.9;gMet=0.;gEm=vec3(0);gN=vec3(0);
-  float dist=length(wPos-wCam);vec3 bc=diffuseColor.rgb;float st=vSt,fh=vA.z,sd=vA.x;
+  float dist=length(wPos-wCam);float rT=retro(wPos);vec3 bc=mix(diffuseColor.rgb,rWall(diffuseColor.rgb),rT);float st=vSt,fh=vA.z,sd=vA.x;
   if(vON.y>.5){ // roof
     float n=fbm(wPos.xz*.6),g=vn(wPos.xz*9.);bc=mix(vec3(.2,.19,.185),vec3(.36,.34,.31),h11(sd))*(.6+.5*n+.14*g);
-    vec2 pz=abs(fract(wPos.xz/3.)-.5);bc*=1.-.18*smoothstep(.485,.5,max(pz.x,pz.y))*exp(-dist*.02);
+    vec2 pz=abs(fract(wPos.xz/3.)-.5);bc*=1.-.18*smoothstep(.485,.5,max(pz.x,pz.y))*exp(-dist*.02);bc=mix(bc,rWall(diffuseColor.rgb*1.3)*(.62+.3*n),rT*.75);
   }else{
     float X=abs(vON.x)>.5?vL.z*vSz.z:vL.x*vSz.x;float W=abs(vON.x)>.5?vSz.z:vSz.x;
     float hB=wPos.y;                             // height above the street
@@ -56,6 +56,8 @@ const FACADE = {
     else{float pil=1.-bar(f.x,.14,.86,aa.x);wall*=1.+.2*pil*(1.-far);wall=mix(wall,vec3(.85,.6,.26),bar(fromTop,.6,1.6,.1));}
     float band=st<2.?step(mod(id.y,st<.5?99.:9.),.5)*bar(f.y,-.1,.1,aa.y):0.;wall=mix(wall,wall*1.3+.04,band*(1.-far));
     wall=mix(wall,wall*1.18,solid);
+    // tomorrow's walls: smooth enamel, chrome belts, tubes of light
+    float tube=0.;if(rT>0.){float fl=mod(id.y,4.);wall=mix(wall,bc*(.86+.2*stain),rT);float belt=step(fl,.5)*bar(f.y,-.1,.13,aa.y)*(1.-far);wall=mix(wall,vec3(.6,.64,.66),belt*rT);tube=(step(fl,.5)*bar(f.y,.0,.045,aa.y)*(1.-far*.6)+bar(fromTop,.2,.62,.06))*rT;}
     // window: glass, frame, and a room with depth behind it
     vec2 wf=(f-w.xz)/(w.yw-w.xz);
     float fr=1.-bar(wf.x,.05,.95,aa.x*2.)*bar(wf.y,.04,.96,aa.y*2.);if(st<1.5)fr=max(fr,bar(wf.y,.47,.53,aa.y*2.));if(st>2.5&&st<3.5)fr=max(fr,bar(wf.x,.48,.52,aa.x*2.));
@@ -85,6 +87,7 @@ const FACADE = {
     gN=(h33(vec3(id,sd))-.5)*.035*gWin*(1.-far);
     bc*=mix(.62,1.,smoothstep(0.,26.,hB));                       // canyon occlusion
     gEm+=vec3(1.,.62,.3)*uNight*.12*exp(-hB*.16)*(1.-gWin)*bc*4.; // street light spill
+    gEm+=rNeon(sd)*tube*(1.-gWin)*(1.1+2.2*uNight);
     if(st>3.5)gEm+=vec3(1.,.66,.3)*uNight*.9*exp(-mod(hB,1e4)*0.)*bar(fromTop,.0,1.8,.2);
   }
   diffuseColor.rgb=bc;`,
@@ -155,6 +158,7 @@ function groundMat() {
     gE=vec3(1.,.66,.34)*uNight*exp(-dot(lp,lp)*.022)*a*5.5;
     // the dark under each car
     if(D<140.)for(int i=0;i<uCarN;i++){vec4 p=uCarA[i];vec2 q=w-p.xy;if(dot(q,q)>46.)continue;float ty=uCarB[i].x;vec2 h=ty>4.5?vec2(1.2,5.7):ty>3.5?vec2(1.,3.4):vec2(.86,2.2);vec2 e=abs(vec2(dot(q,vec2(p.w,-p.z)),dot(q,p.zw)))-h;float s=length(max(e,0.))+min(max(e.x,e.y),0.);float o=1.-.86*smoothstep(.55,-.35,s);a*=o;gE*=o;}
+    float rT=retro(wPos);if(rT>0.){float ln=avX&&!cross_?smoothstep(.12+aw,.08,abs(abs(r.x)-8.7)):avZ&&!cross_?smoothstep(.12+aw,.08,abs(abs(r.y)-6.4)):0.;a=mix(a,a*vec3(.85,1.12,1.2)+vec3(.012,.02,.024),rT);gE+=vec3(.1,1.,.9)*ln*rT*(.7+1.3*uNight);}
     diffuseColor.rgb=a;}`,
     rough: 'roughnessFactor=mix(.88,.06,gW);', emissive: 'totalEmissiveRadiance+=gE;', rt: 'gW*step(distance(wPos,wCam),500.)',
     normal: 'normal=normalize(mix(normal+ (vn(wPos.xz*20.)-.5)*.05,normal,gW));',
@@ -235,7 +239,7 @@ export function buildView(scene, city, q) {
     for (let e = 0; e < n; e++) { trim(x - 3, G.curb + e * 2.6, z - 1.25, x + 3, G.curb + e * 2.6 + 2.5, z + 1.25, [0x9c3d2a, 0x2e6a70, 0xc08a35, 0x54606a][(R() * 4) | 0]); }
     city.insert({ x0: x - 3, x1: x + 3, y0: 0, y1: G.curb + n * 2.6, z0: z - 1.25, z1: z + 1.25, prop: 1 });
   }
-  const tm = inst(new THREE.BoxGeometry(1, 1, 1), std({ color: 0xffffff, roughness: 0.8 }, { color: 'diffuseColor.rgb*=.8+.35*fbm(wPos.xz*.8+wPos.y);' }), T.length);
+  const tm = inst(new THREE.BoxGeometry(1, 1, 1), std({ color: 0xffffff, roughness: 0.8 }, { color: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.6,.54)*(.45+dot(diffuseColor.rgb,vec3(.8))),retro(wPos))*(.8+.35*fbm(wPos.xz*.8+wPos.y));' }), T.length);
   T.forEach((t, i) => { put(tm, i, (t[0] + t[3]) / 2, (t[1] + t[4]) / 2, (t[2] + t[5]) / 2, t[3] - t[0], t[4] - t[1], t[5] - t[2]); tm.setColorAt(i, C.set(t[6])); }); group.add(tm);
 
   // rooftop units are solid, and posts are remembered: both can hold a tied-up Magpie
@@ -258,6 +262,9 @@ export function buildView(scene, city, q) {
   });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const adM = std({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.0, side: THREE.DoubleSide, roughness: 0.7 }, { emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*(.08+uNight*1.1);' });
+  // the billboards of the City of Tomorrow, painted the first time they are needed
+  let old = null; const ads2 = [['ATOM TEA', 'glows in the cup', '#0f5f63', '#ffe2a8'], ['ROCKET FERRY', 'to the Moon, hourly', '#f0e2c4', '#d4492f'], ['Vita-Dome', 'live under glass', '#e0644a', '#fff2d8'], ['ROBO-MAID', 'she never asks why', '#efc25a', '#134a52'], ['The Tomorrow Times', 'the news is good', '#f3ead6', '#0f5f63'], ['SMILE', 'it is all finished now', '#173b46', '#7ff5ea']];
+  const swapAds = on => { if (!on && !old) return; if (on && !old) { old = document.createElement('canvas'); old.width = 1024; old.height = 1536; old.getContext('2d').drawImage(cv, 0, 0); } if (!on) { x2.drawImage(old, 0, 0); } else ads2.forEach(([a, b, bg, fg], i) => { const y = i * 256, X = i % 2 ? 890 : 130; x2.save(); x2.beginPath(); x2.rect(0, y, 1024, 256); x2.clip(); x2.fillStyle = bg; x2.fillRect(0, y, 1024, 256); x2.strokeStyle = x2.fillStyle = fg; x2.globalAlpha = 0.16; for (let r = 0; r < 12; r++) { x2.beginPath(); x2.moveTo(X, y + 128); x2.arc(X, y + 128, 1100, r * 0.5236, r * 0.5236 + 0.26); x2.fill(); } x2.globalAlpha = 1; x2.lineWidth = 7; for (let r = 0; r < 3; r++) { x2.beginPath(); x2.ellipse(X, y + 128, 92, 32, r * 1.047, 0, 7); x2.stroke(); } x2.beginPath(); x2.arc(X, y + 128, 19, 0, 7); x2.fill(); x2.textAlign = 'center'; x2.font = `800 italic ${a.length > 14 ? 78 : 108}px "Barlow Condensed",sans-serif`; x2.fillText(a, i % 2 ? 420 : 610, y + 138); x2.font = '500 50px "Barlow Condensed",sans-serif'; x2.fillText(b, i % 2 ? 420 : 610, y + 205); x2.restore(); }); tex.needsUpdate = true; };
   signs.forEach(([x, y, z, , w, k]) => {
     const h = w * 0.27, g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setY(i, 1 - (k + 1 - uv.getY(i)) / 6);
     const back = g.clone().rotateY(Math.PI); for (const e of [g.translate(0, 0, 0.13), back.translate(0, 0, -0.13)]) { const m = new THREE.Mesh(e, adM); m.position.set(x, y + 2.2 + h / 2, z); m.castShadow = true; m.updateMatrix(); m.matrixAutoUpdate = false; group.add(m); }
@@ -294,7 +301,7 @@ export function buildView(scene, city, q) {
     g.computeVertexNormals(); g.translate(Math.cos(a) * r, 3.7 + tr() * 1.5 + (i ? 0 : 0.9), Math.sin(a) * r); parts.push({ g, c: [0x5f7a34, 0x6f8a3a, 0x4f6b30, 0x7d8c3c][i % 4] });
   }
   const tg = merge(parts), wind = 'float sw=smoothstep(2.4,5.5,position.y);vec3 ip=instanceMatrix[3].xyz;transformed.x+=sw*.12*sin(uTime*1.7+ip.x*.3+position.y);transformed.z+=sw*.1*sin(uTime*1.3+ip.z*.3+position.x);';
-  const tmm = inst(tg, std({ vertexColors: true, roughness: 0.95 }, { vs: wind, color: 'float lf=step(diffuseColor.r,diffuseColor.g);float sp=vn(wPos.xz*5.+wPos.y*6.);diffuseColor.rgb*=mix(1.,.55+.8*sp,lf);', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*lf*pow(max(0.,dot(normalize(wPos-wCam),uSunDir)),4.)*farShadow(wPos)*1.4*(1.-uNight*.7);' }), trees.length);
+  const tmm = inst(tg, std({ vertexColors: true, roughness: 0.95 }, { vs: wind, color: 'float lf=step(diffuseColor.r,diffuseColor.g);float sp=vn(wPos.xz*5.+wPos.y*6.);diffuseColor.rgb*=mix(1.,.55+.8*sp,lf);diffuseColor.rgb=mix(diffuseColor.rgb,(vn(wPos.xz*.02)>.5?vec3(.08,.42,.4):vec3(.62,.2,.22))*(.45+.7*sp),lf*retro(wPos));', emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*lf*pow(max(0.,dot(normalize(wPos-wCam),uSunDir)),4.)*farShadow(wPos)*1.4*(1.-uNight*.7);' }), trees.length);
   trees.forEach((t, i) => { put(tmm, i, t[0], t[1], t[2], t[3], t[3], t[3], i * 2.4); tmm.setColorAt(i, C.setHSL(0.13 + R() * 0.12, 0.25, 0.72 + R() * 0.2)); }); group.add(tmm);
 
   /* harbour */
@@ -326,5 +333,5 @@ export function buildView(scene, city, q) {
   for (const m of [...group.children]) if (m.isInstancedMesh && m.count > 200) {
     const parts = sectors(m); group.remove(m); parts.forEach(p => group.add(p)); if (casters.includes(m)) casters.splice(casters.indexOf(m), 1, ...parts);
   }
-  return { group, casters };
+  return { group, casters, ads: swapAds };
 }

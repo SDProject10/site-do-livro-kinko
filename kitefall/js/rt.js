@@ -64,7 +64,7 @@ vec3 rlight(vec3 p,vec3 n){return ramb(n)*mix(.5,1.,smoothstep(0.,34.,p.y))+uSun
 float rbar(float x,float a,float b,float w){return smoothstep(a-w,a+w,x)*smoothstep(b+w,b-w,x);}
 // what a facade looks like from afar: same windows, same lights as the real one. gl = how much of it is glass
 vec3 rwall(vec3 p,vec3 n,int id,float t,out float gl){
-  vec4 A=rbox(id,0),B=rbox(id,1),C=rbox(id,2);gl=0.;vec3 L=rlight(p,n);if(n.y>.5)return mix(vec3(.2,.19,.185),vec3(.34,.32,.3),h11(B.w))*L;
+  vec4 A=rbox(id,0),B=rbox(id,1),C=rbox(id,2);gl=0.;C.rgb=mix(C.rgb,rWall(C.rgb),retro(p));vec3 L=rlight(p,n);if(n.y>.5)return mix(vec3(.2,.19,.185),vec3(.34,.32,.3),h11(B.w))*L;
   float st=A.w,ww=floor(C.w/10.)*.1,fh=C.w-ww*100.;bool sx=abs(n.x)>.5;float W=sx?B.z-A.z:B.x-A.x,X=sx?p.z-A.z:p.x-A.x,nW=max(1.,floor(W/ww)),cw=W/nW;vec2 uv=vec2(X/cw,p.y/fh),i=floor(uv),f=uv-i;vec2 aa=vec2(t*.0016)/vec2(cw,fh)+.01;
   vec4 w=st<.5?vec4(.27,.73,.2,.74):st<1.5?vec4(.24,.76,.12,.86):st<2.5?vec4(.035,.965,.03,.8):st<3.5?vec4(.1,.9,.26,.82):vec4(.2,.8,.1,.9);
   float win=mix(rbar(f.x,w.x,w.y,aa.x)*rbar(f.y,w.z,w.w,aa.y),(w.y-w.x)*(w.w-w.z),smoothstep(.2,.6,max(aa.x,aa.y)))*step(.6,B.y-p.y);
@@ -83,7 +83,7 @@ vec3 rtrace(vec3 o,vec3 d,float mx,bool fine,out float dist,out vec3 P,out vec3 
   float gt=d.y<0.?(.01-o.y)/d.y:1e9;P=o+d*gt;bool land=abs(P.x)<${EXT.x + 22}.&&abs(P.z)<${EXT.z + 22}.;if(gt>0.&&gt<T&&land){dist=gt;N=vec3(0,1,0);return haze(rground(P),P,o);}
   dist=T;P=o+d*T;vec3 col;
   if(k>=0)col=(k==0||k>9?uSuit2:uSuit)*rlight(P,N);
-  else if(c>=0){vec4 q=uCarB[c];vec3 L=rlight(P,N);col=part>3.5?vec3(.025)*L:part>.5&&part<1.5?vec3(.02)*L+rsky(reflect(d,N))*.12:carPaint(q.y,q.z,q.x)*L;if(part>1.5&&part<3.5&&P.y>.55&&P.y<.95){vec2 e=P.xz-uCarA[c].xy;float s=abs(dot(e,vec2(uCarA[c].w,-uCarA[c].z)));if(s>.42)col+=part<2.5?vec3(1.,.9,.7)*(.4+9.*uNight):vec3(1.,.06,.02)*(.25+4.*uNight);}gl=part<1.5?.3:0.;}
+  else if(c>=0){vec4 q=uCarB[c];vec3 L=rlight(P,N);col=part>3.5?vec3(.025)*L:part>.5&&part<1.5?vec3(.02)*L+rsky(reflect(d,N))*.12:mix(carPaint(q.y,q.z,q.x),rPal(q.y*.37),retro(P))*L;if(part>1.5&&part<3.5&&P.y>.55&&P.y<.95){vec2 e=P.xz-uCarA[c].xy;float s=abs(dot(e,vec2(uCarA[c].w,-uCarA[c].z)));if(s>.42)col+=part<2.5?vec3(1.,.9,.7)*(.4+9.*uNight):vec3(1.,.06,.02)*(.25+4.*uNight);}gl=part<1.5?.3:0.;}
   else if(b>=0)col=rwall(P,N,b,T,gl);
   else{dist=1e4;return d.y<0.?mix(uFogCol,uFogSun,pow(max(dot(d,uSunDir),0.),6.))*.8:rsky(d);}
   return haze(col,P,o);}

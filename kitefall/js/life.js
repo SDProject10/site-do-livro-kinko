@@ -10,18 +10,19 @@ const C = new THREE.Color();
 const GL = 'attribute float glow;varying float vG;\n';
 
 export class Life {
-  constructor(scene, city) { this.scene = scene; this.city = city; this.w = []; this.ms = {}; this.cores = 0; }
+  constructor(scene, city) { this.scene = scene; this.city = city; this.w = []; this.ms = {}; this.cores = 0; this.hide = new Set(); this.loose = []; this.ob = []; }
+  post(kind, m) { this.w.find(w => w.kind === kind)?.k.postMessage(m); }
   stop() { this.w.forEach(w => { w.k.terminate(); w.near?.forEach(m => { m.removeFromParent(); m.dispose(); }); w.mesh.removeFromParent(); if (w.mesh.sets) w.mesh.children.forEach(m => m.dispose()); else w.mesh.geometry.dispose(); }); this.w = []; }
   start(q) {
     this.stop(); this.q = q;
-    const cores = Math.max(1, (navigator.hardwareConcurrency || 4) - 1), nP = q.allCores ? Math.max(2, cores - 2) : Math.min(3, Math.max(1, cores - 2));
+    const cores = Math.max(1, (navigator.hardwareConcurrency || 4) - 1), nP = Math.min(Math.max(1, cores - 2), Math.ceil(q.peds / 2500)); this.hide.clear(); this.loose.length = 0;
     const blocks = this.city.blocks.map(b => [b.x0, b.x1, b.z0, b.z1]);
     const lanes = [];
     for (let i = 0; i <= G.cols; i++) for (const [o, dir] of [[2.2, -1], [6, -1], [-2.2, 1], [-6, 1]]) lanes.push({ axis: 1, at: roadX(i) + o, from: -EXT.z, len: EXT.z * 2, dir });
     for (let j = 0; j <= G.rows; j++) for (const [o, dir] of [[2.4, 1], [-2.4, -1]]) lanes.push({ axis: 0, at: roadZ(j) + o, from: -EXT.x, len: EXT.x * 2, dir });
     for (const l of lanes) { l.stops = []; const n = l.axis ? G.rows : G.cols, p = l.axis ? G.pz : G.px, m = (l.axis ? G.sz : G.ax) + 5.2; for (let k = 0; k <= n; k++) { const s = k * p - m; if (s > 4) l.stops.push(s); } }
     for (let i = 0; i < nP; i++) this.spawn('peds', this.pedMesh(Math.ceil(q.near / nP)), { blocks }, Math.floor(q.peds / nP), i);
-    this.spawn('cars', this.carMesh(1800), { lanes }, q.cars, 0);
+    this.spawn('cars', this.carMesh(700), { lanes }, q.cars, 0);
     this.spawn('birds', this.birdMesh(q.birds), { flocks: 5 }, q.birds, 0);
     this.cores = this.w.length + 1; this.count = q.peds;
   }
@@ -43,7 +44,7 @@ export class Life {
       vsHead: GL + 'attribute vec2 iP;flat varying float vI;\n',
       vs: `vG=glow;vI=iP.y;{float s=sin(iP.x);float a=0.;vec2 pv=vec2(0);if(glow>.5&&glow<2.5){a=(glow<1.5?s:-s)*.52;pv=vec2(.9,0.);}else if(glow>2.5&&glow<4.5){a=(glow<3.5?-s:s)*.5;pv=vec2(1.4,0.);}
         float cs=cos(a),sn=sin(a);vec2 q=vec2(transformed.y-pv.x,transformed.z);transformed.y=pv.x+q.x*cs-q.y*sn;transformed.z=q.x*sn+q.y*cs;transformed.y+=abs(cos(iP.x))*.035;float sc=.9+.16*fract(iP.y*.37);transformed*=vec3(sc);}`,
-      fsHead: 'varying float vG;flat varying float vI;', color: `{float a=h11(vI),b=h11(vI+7.),d=h11(vI+13.);vec3 sh=.5+.5*cos(6.283*(a+vec3(0,.3,.6)));sh=mix(sh,vec3(dot(sh,vec3(.33))),.55)*mix(.25,.95,b);vec3 pa=mix(vec3(.08,.1,.15),vec3(.34,.28,.2),d*d);vec3 sk=mix(vec3(.72,.5,.38),vec3(.2,.11,.07),h11(vI+21.));vec3 hr=mix(vec3(.05,.035,.03),vec3(.42,.27,.13),pow(h11(vI+31.),2.));
+      fsHead: 'varying float vG;flat varying float vI;', color: `{float a=h11(vI),b=h11(vI+7.),d=h11(vI+13.);vec3 sh=.5+.5*cos(6.283*(a+vec3(0,.3,.6)));sh=mix(sh,vec3(dot(sh,vec3(.33))),.55)*mix(.25,.95,b);float rT=retro(wPos);sh=mix(sh,rPal(a+b)*.9,rT);vec3 pa=mix(vec3(.08,.1,.15),vec3(.34,.28,.2),d*d);pa=mix(pa,vec3(.6,.63,.66),rT);vec3 sk=mix(vec3(.72,.5,.38),vec3(.2,.11,.07),h11(vI+21.));vec3 hr=mix(vec3(.05,.035,.03),vec3(.42,.27,.13),pow(h11(vI+31.),2.));
         diffuseColor.rgb=vG<.5?sh:vG<2.5?pa:vG<4.5?sh*.92:vG<5.5?sk:hr;}` }), n);
     m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; return m;
   }
@@ -51,12 +52,12 @@ export class Life {
   carMesh(n) {
     const grp = new THREE.Group(); grp.sets = [];
     const p = glass => ({
-      vsHead: 'attribute vec4 aI;attribute float aW;attribute vec4 iP;flat varying float vI;varying float vAo;varying vec3 vO;flat varying vec4 vP;uniform vec3 uAx[6];float cS,cC;vec3 cA;\n',
+      vsHead: 'attribute vec4 aI;attribute float aW;attribute vec4 iP;flat varying float vI;flat varying float vW;varying float vAo;varying vec3 vO;flat varying vec4 vP;uniform vec4 uWave;uniform vec3 uAx[6];float cS,cC;vec3 cA;\n',
       vsn: 'cA=uAx[int(iP.x)];cS=0.;cC=1.;if(aW>.5){vec2 cd=normalize(instanceMatrix[2].xz);float ph=dot(instanceMatrix[3].xz,cd)/cA.z;ph=mod(ph,6.283185);cS=sin(ph);cC=cos(ph);objectNormal.yz=vec2(objectNormal.y*cC-objectNormal.z*cS,objectNormal.y*cS+objectNormal.z*cC);}',
-      vs: 'vI=aI.x;vAo=aI.y/255.;vO=position;vP=iP;if(aW>.5){float cz=aW<1.5?cA.x:cA.y;vec2 q=transformed.yz-vec2(cA.z,cz);transformed.yz=vec2(q.x*cC-q.y*cS,q.x*cS+q.y*cC)+vec2(cA.z,cz);}if((aI.x==7.&&iP.z!=1.)||(aI.x==9.&&iP.z!=2.))transformed*=0.;',
-      fsHead: 'flat varying float vI;varying float vAo;varying vec3 vO;flat varying vec4 vP;vec3 cE;float cR,cM,cK;\n' + '#ifndef RTL\n' + CARPAINT + '#endif\n',
+      vs: 'vI=aI.x;vAo=aI.y/255.;vO=position;vP=iP;if(aW>.5){float cz=aW<1.5?cA.x:cA.y;vec2 q=transformed.yz-vec2(cA.z,cz);transformed.yz=vec2(q.x*cC-q.y*cS,q.x*cS+q.y*cC)+vec2(cA.z,cz);if(distance(instanceMatrix[3].xz,uWave.xy)<uWave.z){float sd=sign(position.x);vec2 e=vec2(transformed.x-sd*.78,transformed.y-cA.z);transformed.xy=vec2(sd*.66+e.y,cA.z*.5-e.x*sd*.6);}}vW=aW;if((aI.x==7.&&iP.z!=1.)||(aI.x==9.&&iP.z!=2.))transformed*=0.;',
+      fsHead: 'flat varying float vI;flat varying float vW;varying float vAo;varying vec3 vO;flat varying vec4 vP;vec3 cE;float cR,cM,cK;\n' + '#ifndef RTL\n' + CARPAINT + '#endif\n',
       uniforms: { uAx: { value: TYPES.map(t => new THREE.Vector3(...AXLES[t])) } },
-      color: `{float I=vI;vec3 p=carPaint(vP.y,vP.z,vP.x),c=p;cE=vec3(0);cR=.2;cM=.25;cK=.0;bool side=abs(vO.x)>.8;
+      color: `{float I=vI;float rT=retro(wPos);vec3 p=mix(carPaint(vP.y,vP.z,vP.x),rPal(vP.y*.37),rT),c=p;cE=vec3(0);cR=.2;cM=.25;cK=.0;bool side=abs(vO.x)>.8;
         if(I<.5){cK=.85;if(vP.z==1.&&side&&vO.y>.56&&vO.y<.7){vec2 q=floor(vec2(vO.z,vO.y)/.07);c=mod(q.x+q.y,2.)<.5?vec3(.85,.8,.62):vec3(.03);}
           if(vP.z==2.){if(side&&vO.y>.5&&vO.y<.8)c=vec3(.02,.05,.16);if(vO.y<.88&&abs(vO.z)>1.3&&!side)c=vec3(.7);}
           if(vP.x==5.)c=mix(c,vec3(.72,.68,.58),step(1.3,vO.y));}
@@ -75,29 +76,30 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
         else if(I<13.5){c=vec3(.3);cR=.35;cM=.9;}else if(I<14.5){vec2 q=vO.x*vO.x>1.4?vec2(vO.z,vO.y):vec2(vO.x,vO.y);q*=vec2(14.,22.);float o=step(.5,h21(floor(q)+floor(vP.y)))*step(.2,fract(q.x))*step(.15,fract(q.y));c=vec3(.02);cE=vec3(1.,.6,.12)*o*2.2;}
         else if(I<15.5){c=vec3(.008);cR=.95;cM=0.;}else if(I<16.5){c=vO.y>(vP.x==5.?1.95:vP.x>2.5?1.55:1.12)?mix(vec3(.5,.31,.22),vec3(.14,.08,.05),h11(vP.y+8.)):.12+.3*h33(vec3(vP.y,3.,1.));cR=.85;cM=0.;}else{c=vec3(.72);cR=.08;cM=1.;cK=.8;}
         float dirt=smoothstep(.75,.2,vO.y)*(.35+.5*fbm(vO.zy*5.+vP.y));if(I<.5){c=mix(c,vec3(.2,.17,.14),dirt*.35);cR+=dirt*.35;}
-        float ao=vAo*vAo;c*=mix(.22,1.,ao);cK*=smoothstep(.2,.7,ao)*step(distance(wPos,wCam),160.);diffuseColor.rgb=c;${glass ? 'float fz=pow(1.-abs(dot(normalize(wPos-wCam),wNrm)),3.);diffuseColor.a=mix(.42,.95,fz);' : ''}}`,
+        if(vW>.5)cE+=rNeon(vP.y)*rT*.9;float ao=vAo*vAo;c*=mix(.22,1.,ao);cK*=smoothstep(.2,.7,ao)*step(distance(wPos,wCam),160.);diffuseColor.rgb=c;${glass ? 'float fz=pow(1.-abs(dot(normalize(wPos-wCam),wNrm)),3.);diffuseColor.a=mix(.42,.95,fz);' : ''}}`,
       rough: 'roughnessFactor=cR;', metal: 'metalnessFactor=cM;', emissive: 'totalEmissiveRadiance+=cE;', rt: 'cK',
     });
     const solid = std({ color: 0xffffff }, p(false)), glass = std({ color: 0xffffff, transparent: true, side: THREE.DoubleSide }, p(true));
     for (const t of TYPES) {
       const S = {}; for (const [l, cap] of [['near', 14], ['glass', 14], ['mid', 160], ['far', n]]) {
         const s = CARS[t][l], g = new THREE.BufferGeometry(); g.index = s.index; for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
-        const m = S[l] = new THREE.InstancedMesh(g, l === 'glass' ? glass : solid, cap); m.count = 0; m.frustumCulled = false; m.castShadow = l !== 'glass'; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m);
+        const m = S[l] = new THREE.InstancedMesh(g, l === 'glass' ? glass : solid, cap); m.count = 0; m.frustumCulled = false; m.castShadow = l === 'near' || l === 'mid'; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m);
       } grp.sets.push(S);
     }
     return grp;
   }
   writeCars(w) {
     const o = w.cur, sets = w.mesh.sets, cam = LOD.cam, c = cam.position, e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], q = this.q.car || [0, 40], cnt = sets.map(() => ({ near: 0, mid: 0, far: 0 })), H = [];
-    let budget = q[2] || 0;
-    for (let a = 0; a < o.length; a += 6) {
-      const x = o[a] - c.x, z = o[a + 1] - c.z, d = x * x + z * z + c.y * c.y * 0.6; if (d < 19600) H.push([d, a]); if (d > 2500 && x * fx + z * fz < 0) continue;
-      const v = o[a + 4], ty = Math.floor(v) % 10, liv = Math.floor(v / 10), k = Math.min(1, (v % 1) * 1.01), S = sets[ty], C = cnt[ty]; let l = 'far'; if (d < q[0] * q[0] && budget > 0 && C.near < 14) { l = 'near'; budget--; } else if (d < q[1] * q[1] && C.mid < 160) l = 'mid';
-      const i = C[l]++, dx = o[a + 2] * k, dz = o[a + 3] * k;
-      for (const m of l === 'near' ? [S.near, S.glass] : [S[l]]) { if (i >= m.instanceMatrix.count) continue; const M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, j = i * 16; M[j] = dz; M[j + 1] = 0; M[j + 2] = -dx; M[j + 4] = M[j + 6] = 0; M[j + 5] = k; M[j + 8] = dx; M[j + 9] = 0; M[j + 10] = dz; M[j + 12] = o[a]; M[j + 13] = 0; M[j + 14] = o[a + 1]; M[j + 15] = 1; P[i * 4] = ty; P[i * 4 + 1] = o[a + 5]; P[i * 4 + 2] = liv; }
-    }
+    let budget = q[2] || 0; const reach = (q[3] || 900) ** 2;
+    const put = (x, y, z, dx, dz, k, ty, liv, id, L) => { // L: a car that has been thrown about, free to roll
+      const px = x - c.x, pz = z - c.z, d = px * px + pz * pz + c.y * c.y * 0.6; if (d > reach) return; if (d > 2500 && px * fx + pz * fz < 0) return; if (d < 19600 && y < 1.5) H.push([d, x, z, dx, dz, ty, id, liv]);
+      const S = sets[ty], C = cnt[ty]; let l = 'far'; if (d < q[0] * q[0] && budget > 0 && C.near < 14) { l = 'near'; budget--; } else if (d < q[1] * q[1] && C.mid < 160) l = 'mid'; const i = C[l]++, r = L ? L.roll : 0, cr = Math.cos(r), sr = Math.sin(r), h = L ? 0.75 : 0;
+      for (const m of l === 'near' ? [S.near, S.glass] : [S[l]]) { if (i >= m.instanceMatrix.count) continue; const M = m.instanceMatrix.array, P = m.geometry.attributes.iP.array, j = i * 16, ux = -dz * sr, uy = cr, uz = dx * sr; M[j] = dz * cr * k; M[j + 1] = sr * k; M[j + 2] = -dx * cr * k; M[j + 3] = 0; M[j + 4] = ux * k; M[j + 5] = uy * k; M[j + 6] = uz * k; M[j + 7] = 0; M[j + 8] = dx * k; M[j + 9] = 0; M[j + 10] = dz * k; M[j + 11] = 0; M[j + 12] = x - ux * h; M[j + 13] = y + h - uy * h; M[j + 14] = z - uz * h; M[j + 15] = 1; P[i * 4] = ty; P[i * 4 + 1] = id; P[i * 4 + 2] = liv; }
+    };
+    for (const e of this.loose) put(e.x, e.y, e.z, e.dx, e.dz, 1, e.ty, e.liv, e.id, e);
+    for (let a = 0; a < o.length; a += 7) { const v = o[a + 4], id = o[a + 5]; if (this.hide.has(id)) continue; put(o[a], this.lift?.(o[a], o[a + 1]) || 0, o[a + 1], o[a + 2], o[a + 3], Math.min(1, (v % 1) * 1.01), Math.floor(v) % 10, Math.floor(v / 10), id); }
     sets.forEach((S, t) => { for (const l of ['near', 'glass', 'mid', 'far']) { const m = S[l], n = Math.min(m.instanceMatrix.count, cnt[t][l === 'glass' ? 'near' : l]); m.count = n; m.visible = n > 0; if (n) for (const [b, s] of [[m.instanceMatrix, 16], [m.geometry.attributes.iP, 4]]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * s); b.needsUpdate = true; } } });
-    H.sort((a, b) => a[0] - b[0]); RU.uCarN.value = Math.min(H.length, MAXCARS); for (let i = 0; i < RU.uCarN.value; i++) { const a = H[i][1], v = o[a + 4]; RU.uCarA.value[i].set(o[a], o[a + 1], o[a + 2], o[a + 3]); RU.uCarB.value[i].set(Math.floor(v) % 10, o[a + 5], Math.floor(v / 10), 0); }
+    H.sort((a, b) => a[0] - b[0]); RU.uCarN.value = Math.min(H.length, MAXCARS); for (let i = 0; i < RU.uCarN.value; i++) { const [, x, z, dx, dz, ty, id, liv] = H[i]; RU.uCarA.value[i].set(x, z, dx, dz); RU.uCarB.value[i].set(ty, id, liv, 0); }
   }
   birdMesh(n) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.28, 0.06, 0, -0.1, -0.06, 0, -0.1, 0.03, 0, 0.12, 0.62, 0, -0.08, 0.03, 0, -0.08, -0.03, 0, 0.12, -0.03, 0, -0.08, -0.62, 0, -0.08, 0, 0, -0.08, 0.09, 0, -0.3, -0.09, 0, -0.3], 3));
@@ -130,7 +132,7 @@ cM=0.;cK=1.;}else if(I<3.5){c=vec3(.022);cR=.9;cM=0.;}
       w.dt += dt;
       if (w.cur && w.age > 0) this.glide(w, dt);
       w.age = (w.age || 0) + dt;
-      if (!w.busy) { w.busy = true; w.k.postMessage({ dt: w.dt, t, x: p.x, y: p.y, z: p.z, r: this.q.range }); w.dt = 0; }
+      if (!w.busy) { w.busy = true; w.k.postMessage({ dt: w.dt, t, x: p.x, y: p.y, z: p.z, r: this.q.range, ob: w.kind === 'cars' ? this.ob : null }); w.dt = 0; }
     }
   }
   glide(w, dt) { // keep birds moving smoothly between worker answers

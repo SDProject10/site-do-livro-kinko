@@ -10,7 +10,8 @@ export const U = {
   uNight: { value: 0 }, uFar: { value: null }, uFarM: { value: new THREE.Matrix4() },
   uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() },
   uCloud: { value: 0.5 }, uCloudC: { value: new THREE.Color() }, uCloudD: { value: new THREE.Color() },
-  uRooms: { value: 1 }, uHero: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uNR: { value: 0 }, ...RU,
+  uRooms: { value: 1 }, uHero: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uNR: { value: 0 },
+  uWave: { value: new THREE.Vector4(0, 0, -100, 0) }, uRetro: { value: 0 }, ...RU, // The Concept's rewrite: centre x and z, how far it has spread, and whether it is still moving
 };
 
 export const NOISE = /* glsl */`
@@ -28,8 +29,12 @@ vec3 ok3(vec3 c){return vec3(ok1(c.r,.04),ok1(c.g,.04),ok1(c.b,.04));}
 `;
 const DECL = SAFE + /* glsl */`
 uniform float uTime,uFogDen,uNight,uRooms;uniform mat4 uInvView,uFarM;uniform vec3 uSunDir,uFogCol,uFogSun,uHero;
-uniform highp sampler2D uFar;
+uniform highp sampler2D uFar;uniform vec4 uWave;
 ${NOISE}
+float retro(vec3 w){return smoothstep(0.,14.,uWave.z-distance(w.xz,uWave.xy));}
+vec3 rPal(float h){h=fract(h)*5.;return h<1.?vec3(.84,.75,.58):h<2.?vec3(.13,.47,.45):h<3.?vec3(.78,.29,.2):h<4.?vec3(.86,.61,.24):vec3(.44,.68,.72);}
+vec3 rWall(vec3 c){return rPal(dot(c,vec3(13.7,7.3,5.1))*1.7);}
+vec3 rNeon(float h){h=fract(h*7.13)*3.;return h<1.?vec3(.1,1.,.9):h<2.?vec3(1.,.28,.4):vec3(1.,.66,.2);}
 float farShadow(vec3 w){
   vec4 q=uFarM*vec4(w,1.);vec3 c=q.xyz/q.w;
   if(c.x<.002||c.x>.998||c.y<.002||c.y>.998||c.z>1.)return 1.;
@@ -72,7 +77,7 @@ export function patch(m, p = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (p.normal || ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (p.emissive || ''));
     const ray = p.rt && RT.on; if (ray) f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n{float rk=${p.rt};if(rk>.02){vec3 rn=normalize(mat3(uInvView)*normal);radiance=mix(radiance,ok3(rmirror(wPos,normalize(wPos-wCam),rn,wNrm)),clamp(rk,0.,1.));}}`);
-    if (lit) f = f.replace('#include <fog_fragment>', 'gl_FragColor.rgb=ok3(haze(ok3(gl_FragColor.rgb),wPos,wCam));');
+    if (lit) f = f.replace('#include <fog_fragment>', 'gl_FragColor.rgb=ok3(haze(ok3(gl_FragColor.rgb),wPos,wCam));if(uWave.w>.5)gl_FragColor.rgb+=vec3(2.4,3.4,3.2)*exp(-abs(uWave.z-distance(wPos.xz,uWave.xy)-5.)*.16);');
     sh.fragmentShader = DECL + (ray ? RTDEF() + GLSL : '') + (p.fsHead || '') + '\n' + f;
   };
   return m;
@@ -100,7 +105,7 @@ export const cyl = (a, b, h, x = 0, y = 0, z = 0, s = 10) => new THREE.CylinderG
 
 /* ---------- sky ---------- */
 const SKYF = /* glsl */`
-uniform float uTime,uNight,uCloud;uniform vec3 uSunDir,uZen,uHor,uSunC,uCloudC,uCloudD,uFogCol,uFogSun;varying vec3 vD;
+uniform float uTime,uNight,uCloud,uRetro;uniform vec3 uSunDir,uZen,uHor,uSunC,uCloudC,uCloudD,uFogCol,uFogSun;varying vec3 vD;
 ${NOISE}
 vec3 sky(vec3 d){
   float y=max(d.y,0.),s=max(dot(d,uSunDir),0.);
@@ -110,6 +115,13 @@ vec3 sky(vec3 d){
   float disc=smoothstep(.99945,.9997,dot(d,uSunDir));
   c+=uSunC*disc*mix(26.,3.,uNight);
   if(uNight>.4&&d.y>0.){vec3 q=d*220.;vec3 i=floor(q);vec3 r=h33(i);float st=step(.9965,r.x)*smoothstep(.5,.0,length(fract(q)-.5));c+=st*(uNight-.4)*2.2*mix(vec3(1,.85,.7),vec3(.7,.85,1.),r.y)*smoothstep(0.,.3,d.y);}
+  if(uRetro>.5&&d.y>0.){ // the sky the old magazines promised: a ringed world and its moon
+    vec3 pc=normalize(vec3(-.62,.4,-.68)),pu=normalize(cross(vec3(0,1,0),pc)),pv=cross(pc,pu);
+    if(dot(d,pc)>0.){vec2 q=vec2(dot(d,pu),dot(d,pv))/.17;float r=length(q);vec2 e=vec2(q.x*.94+q.y*.34,q.y*.94-q.x*.34);float rr=length(vec2(e.x,e.y/.27)),lit=smoothstep(-.7,.8,dot(q,vec2(.6,.6)));
+      float ring=smoothstep(1.3,1.36,rr)*smoothstep(2.25,2.15,rr)*(.45+.55*step(.3,abs(fract(rr*4.3)-.5)));vec3 rc=vec3(1.05,.86,.6),pl=mix(vec3(.95,.5,.32),vec3(1.05,.8,.55),smoothstep(-.4,.4,sin(e.y*13.+fbm(e*3.)*2.5)))*(.3+.9*lit);
+      if(e.y>0.)c=mix(c,rc,ring*.62);c=mix(c,pl,smoothstep(1.,.98,r)*.9);if(e.y<=0.)c=mix(c,rc,ring*.75);
+      vec2 m=(q-vec2(2.7,1.15))/.2;c=mix(c,vec3(.75,.95,.92)*(.35+.8*smoothstep(-.6,.7,m.x+m.y)),smoothstep(1.,.95,length(m))*.85);}
+  }
   if(d.y>.015){
     vec2 p=d.xz/(d.y+.12)*1.15+uTime*.0035;
     float n=fbm(p*1.3+fbm(p*2.6)*.55);
@@ -146,6 +158,7 @@ export const TIMES = {
   noon: { name: 'Clear day', sun: [0.42, 0.78, 0.36], sunC: 0xfff0dc, sunI: 4.4, zen: 0x1f61b5, hor: 0xb5d6ea, fog: 0xa9c4d6, fogS: 0xe8ecec, den: 0.00062, night: 0, cloud: 0.5, cc: 0xffffff, cd: 0xa9b8c9, env: 2.6 },
   dusk: { name: 'Dusk', sun: [0.75, 0.11, -0.5], sunC: 0xff7a4a, sunI: 3.1, zen: 0x2b4a78, hor: 0xf0976c, fog: 0x8f7a7e, fogS: 0xff9a68, den: 0.00105, night: 0.72, cloud: 0.56, cc: 0xff9f7c, cd: 0x54486f, env: 1.5 },
   night: { name: 'Night', sun: [0.4, 0.62, -0.5], sunC: 0x9db8ff, sunI: 0.85, zen: 0x070d22, hor: 0x24345a, fog: 0x1e2b48, fogS: 0x3b4c77, den: 0.00095, night: 1, cloud: 0.45, cc: 0x4a5a80, cd: 0x141c33, env: 1.9 },
+  retro: { name: 'Tomorrow', world: 'new', sun: [0.55, 0.3, 0.62], sunC: 0xffc890, sunI: 4.4, zen: 0x146a80, hor: 0xffcf9c, fog: 0xd6ab90, fogS: 0xffd8a2, den: 0.0008, night: 0.42, cloud: 0.42, cc: 0xfff0d6, cd: 0xb98290, env: 1.6 },
 };
 
 export class Atmosphere {

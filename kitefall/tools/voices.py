@@ -13,12 +13,12 @@ WHO = {
   'Inês': ('if_sara', 1.08, 'highpass=f=90'),
   'Vó Lina': ('pf_dora', 0.92, 'asetrate=24000*0.95,aresample=24000,tremolo=f=6:d=0.12'),
   'Bento': ('am_puck', 1.12, 'asetrate=24000*1.17,aresample=24000,atempo=0.93'),
-  'The Blank': ('bm_lewis', 0.86, 'BLANK'),
+  'The Concept': ('bm_lewis', 0.86, 'BLANK'),
   'mag1': ('am_onyx', 1.12, 'lowpass=f=6500'), 'mag2': ('am_fenrir', 1.15, 'lowpass=f=6500'), 'mag3': ('am_eric', 1.15, 'lowpass=f=6500'), 'big': ('am_onyx', 0.98, 'asetrate=24000*0.84,aresample=24000,atempo=1.08,bass=g=4'),
 }
 # short shouts, picked at random by the game: speaker -> event -> lines
 BARKS = {
-  'Kite': {'p1': ['Clear!', 'Lights out!'], 'p2': ['Coming through!', 'Blink and miss it!'], 'p3': ['Heads up!', 'Down we go!'], 'p4': ['Get over here, all of you.', 'Group hug!'], 'surge': ['The storm is mine!'], 'dodge': ['Too slow.', 'Nearly!', 'Not today.'], 'hurt': ['Ow. Rude.', 'That stung.'], 'low': ['I need a second.'], 'finish': ['Good night.', 'And stay down.'], 'clear': ['All quiet up here.', 'Tidy. I like tidy.', 'Anyone else? No? Good.'], 'swing': ['Woo hoo!', 'Best view in the city.']},
+  'Kite': {'p1': ['Clear!', 'Lights out!'], 'p2': ['Coming through!', 'Blink and miss it!'], 'p3': ['Heads up!', 'Down we go!'], 'p4': ['Get over here, all of you.', 'Group hug!'], 'surge': ['The storm is mine!'], 'dodge': ['Too slow.', 'Nearly!', 'Not today.'], 'hurt': ['Ow. Rude.', 'That stung.'], 'low': ['I need a second.'], 'finish': ['Good night.', 'And stay down.'], 'clear': ['All quiet up here.', 'Tidy. I like tidy.', 'Anyone else? No? Good.'], 'swing': ['Woo hoo!', 'Best view in the city.'], 'car': ['Sorry! I will pay for that!', 'It was double parked.', 'You are insured, right?'], 'throw': ['Special delivery!', 'Catch!']},
   'mag1': {'see': ['There! The one with the scarf!', 'Kite is here, spread out!'], 'hit': ['Take that!', 'Got you!'], 'hurt': ['Argh!', 'My ribs!'], 'block': ['Is that all?', 'Saw it coming.']},
   'mag2': {'see': ['Heads up, on the roof!', 'You picked the wrong roof.'], 'hit': ['Stay down!', 'Ha!'], 'hurt': ['Ugh!', 'Hey!'], 'block': ['Nice try.', 'Too easy.']},
   'mag3': {'see': ['Oh no. Not again.', 'Somebody shoot that thing!'], 'hit': ['Eat this!', 'Yes!'], 'hurt': ['Ow, ow, ow!', 'Not the face!'], 'block': ['Nope!', 'Missed me!']},
@@ -27,12 +27,12 @@ BARKS = {
   'Inês': {'power': ['Here, here, and here.', 'Which one of me is it?']},
   'Vó Lina': {'power': ['Hold still, dear. One stitch.', 'There. Good as yesterday.']},
   'Bento': {'power': ['Skip!', 'You just lost three seconds!']},
-  'The Blank': {'cut': ['Struck out.', 'Unnecessary.', 'Delete.'], 'blink': ['You are late.', 'I was always here.'], 'hurt': ['That will be edited.'], 'call': ['Copy.', 'Again.']},
+  'The Concept': {'cut': ['Struck out.', 'Unnecessary.', 'Delete.'], 'blink': ['You are late.', 'I was always here.'], 'hurt': ['That will be edited.'], 'call': ['Copy.', 'Again.']},
 }
 SAY = [('press {link} again', 'link again'), ('press {surge}', 'press the storm key'), ('{link}', 'your link'), ('{powers}', 'the four storm keys'), ('{surge}', 'the storm key'), ('Tomé', 'Tomeh'), ('Inês', 'Eeness'), ('Vó Lina', 'Voh Leena'), ('Odile', 'Ohdeel')]
 key = lambda t: hashlib.md5(t.encode()).hexdigest()[:10]
 def script():
-  out = {}; names = '|'.join(['Odile', 'Tomé', 'Inês', 'Vó Lina', 'Bento', 'The Blank']); lit = r"'((?:[^'\\]|\\.)*)'"; un = lambda s: re.sub(r'\\u([0-9a-f]{4})', lambda m: chr(int(m[1], 16)), s).replace("\\'", "'")
+  out = {}; names = '|'.join(['Odile', 'Tomé', 'Inês', 'Vó Lina', 'Bento', 'The Concept']); lit = r"'((?:[^'\\]|\\.)*)'"; un = lambda s: re.sub(r'\\u([0-9a-f]{4})', lambda m: chr(int(m[1], 16)), s).replace("\\'", "'")
   for f in ['story.js', 'anormal.js', 'main.js', 'combat.js']:
     s = open(os.path.join(JS, f), encoding='utf8').read(); seen = set()
     for m in re.finditer(r"\['(" + names + r")', " + lit + r"\]", s): out[un(m[2])] = m[1]; seen.add(m[2])

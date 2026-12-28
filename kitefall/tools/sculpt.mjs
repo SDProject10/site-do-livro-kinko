@@ -220,7 +220,7 @@ Object.assign(CAST, {
     const co = U(0.05, off(A.torso, 0.024), off(A.armS, 0.02), cap(0, 1.1, 0, 0, 0.66, 0, 0.13, 0.215, 0.92), ell(0.055, 1.33, 0.075, 0.055, 0.05, 0.045)); add(disp(cut(cut(co, (x, y) => 0.7 - y, 0.01), x => x - 0.67, 0.008), foldArm(0.005, 5), foldTorso(0.006, 8, 1.08), (x, y, z) => 0.004 * ss(1.0, 0.7, y) * nz(Math.atan2(x, z) * 4, y * 2, 3) + (z > 0 ? 0.004 * ss(0.03, 0.02, x) : 0)), 0, CANVAS, { h: 0.0105, w: 0.045 });
     add(band(U(0.03, off(A.torso, 0.024)), 0.009, (x, y) => y - 1.09, 0.018), 9, LEATHER, { h: 0.0085 }); add((x, y, z) => smax(abs(hypot(x, z + 0.012) - 0.082) - 0.013, abs(y - 1.5 + z * 0.3) - 0.032, 0.012), 0, CANVAS, { h: 0.0085, w: 'chest' });
     add(cut(off(U(0.02, A.leg, A.glute), 0.004), (x, y) => y - 0.95), 2, CLOTH, { h: 0.0105 }); const b = boots(A, { top: 0.38, w: 1.04 }); add(b.up, 9, LEATHER, { h: 0.0085, half: 1 }); add(b.sole, 9, RUBBER, { h: 0.0085, half: 1, w: 'ftL' }); return L; },
-  // the Blank: a bare white figure with no face; the scratches are painted by the shader
+  // The Concept: a bare white figure with no face; the scratches are painted by the shader
   blank() { const A = anatomy({ m: 0.9, w: 0.95 }), L = [], add = (f, c, t, o = {}) => L.push({ f, c, t, ...o });
     const head = U(0.03, ell(0, 1.716, -0.012, 0.0765, 0.09, 0.095), ell(0, 1.735, 0.03, 0.06, 0.05, 0.055), ell(0, 1.655, 0.02, 0.06, 0.082, 0.066), ell(0, 1.612, 0.042, 0.032, 0.032, 0.034)), foot = U(0.03, ell(0.108, 0.036, 0.05, 0.041, 0.034, 0.112), cap(0.105, 0.2, -0.018, 0.105, 0.05, -0.018, 0.034, 0.036));
     add(cut(U(0.045, A.trunk, A.neck, A.armS, ell(0, 1.325, 0.024, 0.136, 0.15, 0.092), ell(0, 1.12, 0.0, 0.118, 0.17, 0.088)), (x, y) => max(y - 1.56, x - 0.69), 0.002), 0, CLOTH, { h: 0.0092 });

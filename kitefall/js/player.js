@@ -28,6 +28,7 @@ export class Player {
     this.trick = 0; this.trickKind = 0; this.trickScore = 0;
     this.events = []; this.near = []; this.pool = []; this.perchPool = [];
     this.safe = V(); this.hardLand = 0; this.locked = 0; this.boost = 1;
+    this.extra = []; this.ride = null; // moving things to stand on
     this.dir = V(0, 0, 1); this.move = V(); this.hasInput = false;
     this.fallV = 0; this.airT = 0; this.dive = false;
   }
@@ -355,14 +356,14 @@ export class Player {
     const p = this.p, v = this.v, res = this.res || (this.res = {});
     res.ground = res.wall = false; res.box = null; res.vx = v.x; res.vz = v.z;
     const dist = v.length() * dt, n = Math.max(1, Math.ceil(dist / 0.38)), h = dt / n;
-    const near = this.city.near(p.x, p.z, dist + 2, this.near);
+    const near = this.city.near(p.x, p.z, dist + 2, this.near); this.ride = null; for (const b of this.extra) if (b.x1 > p.x - dist - 2 && b.x0 < p.x + dist + 2 && b.z1 > p.z - dist - 2 && b.z0 < p.z + dist + 2) near.push(b);
     for (let i = 0; i < n; i++) {
       p.addScaledVector(v, h);
       for (const b of near) {
         const ox = Math.min(p.x + RAD - b.x0, b.x1 - p.x + RAD); if (ox <= 0) continue;
         const oz = Math.min(p.z + RAD - b.z0, b.z1 - p.z + RAD); if (oz <= 0) continue;
         const up = b.y1 - (p.y - HALF), dn = p.y + HALF - b.y0; if (up <= 0 || dn <= 0) continue;
-        if (up < Math.min(ox, oz) + 0.12 && v.y <= 0.5 || up < 0.35 && v.y <= 0.5) { p.y = b.y1 + HALF; if (v.y < 0) v.y = 0; res.ground = true; }
+        if (up < Math.min(ox, oz) + 0.12 && v.y <= 0.5 || up < 0.35 && v.y <= 0.5) { p.y = b.y1 + HALF; if (v.y < 0) v.y = 0; res.ground = true; if (b.car) this.ride = b.car; }
         else if (dn < Math.min(ox, oz)) { p.y = b.y0 - HALF; if (v.y > 0) v.y = 0; }
         else {
           if (ox < oz) { const s = p.x > (b.x0 + b.x1) / 2 ? 1 : -1; p.x += s * ox; this.n.set(s, 0, 0); if (v.x * s < 0) v.x = 0; }

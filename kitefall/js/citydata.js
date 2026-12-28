@@ -136,7 +136,7 @@ export function buildCity(seed = 77) {
     for (let a = cx(x - r); a <= cx(x + r); a++) for (let c = cz(z - r); c <= cz(z + r); c++)
       for (const b of cells[a + c * gx]) if (b.m !== stamp) {
         b.m = stamp;
-        if (b.x1 > x - r && b.x0 < x + r && b.z1 > z - r && b.z0 < z + r) out.push(b);
+        if (!b.off && b.x1 > x - r && b.x0 < x + r && b.z1 > z - r && b.z0 < z + r) out.push(b);
       }
     return out;
   };
@@ -151,7 +151,7 @@ export function buildCity(seed = 77) {
     const visit = (a, c) => {
       if (a < 0 || c < 0 || a >= gx || c >= gz) return;
       for (const b of cells[a + c * gx]) {
-        if (b.m === stamp) continue;
+        if (b.m === stamp || b.off) continue;
         b.m = stamp;
         let t0 = 0, t1 = best, n = -1, s = 0, ok = true;
         for (let k = 0; k < 3; k++) {

@@ -1,4 +1,4 @@
-// The Anormal Family, who fight beside Kite, and the Blank: something from outside time that wants history to start over.
+// The Anormal Family, who fight beside Kite, and The Concept: something from outside time that wants history to start over.
 import * as THREE from '../vendor/three.module.min.js';
 import { Enemy } from './combat.js';
 import { Figure, POSE, col, SKIN_TONES } from './rig.js';
@@ -54,7 +54,7 @@ export class Ally {
   dispose() { this.f.dispose(); }
 }
 
-/* ---------- the Blank ---------- */
+/* ---------- The Concept ---------- */
 const HP = 3000;
 export class Blank extends Enemy {
   constructor(g, x, z, sky) {
@@ -65,11 +65,11 @@ export class Blank extends Enemy {
   reelTo() { this.wrap(); }
   hurt(d, from) {
     if (!this.alive || this.st === 'rise' || this.st === 'turn') return; d = Math.min(d, 150) * (this.st === 'stun' ? 1.4 : 1); this.hp -= d; this.f.u.flash.value = 0.16; this.g.fx.burst(this.chest, 6, 6, { c: 0x111111, k: 1, solid: 1, life: 0.5, size: 0.12, grav: 8 });
-    if (this.st === 'rewind' && (this.brk -= d) <= 0) { this.set('stun'); this.g.snd.play('thunder'); this.g.pop('History holds'); this.g.bark('The Blank', 'hurt'); this.g.shake(0.8); }
+    if (this.st === 'rewind' && (this.brk -= d) <= 0) { this.set('stun'); this.g.snd.play('thunder'); this.g.pop('History holds'); this.g.bark('The Concept', 'hurt'); this.g.shake(0.8); }
     const floor = HP * (3 - this.phase) / 3; if (this.phase < 3 && this.hp <= floor) { this.hp = floor; this.phase++; this.clearCuts(); this.set('turn'); this.g.snd.play('surge'); }
     else if (this.hp <= 0) { this.hp = 0; this.clearCuts(); this.set('end'); this.alive = false; this.outT = 0; this.g.slow = 1.6; this.g.snd.play('thunder'); this.g.list.forEach(e => { if (e !== this && e.alive) e.hurt(999, this.p, { heavy: true }); }); }
   }
-  blink(to) { this.g.bark('The Blank', 'blink', null, 0.6); const g = this.g, m = () => { for (let i = 0; i < 26; i++) { const a = R(0, 6.28), y = R(0, 2.6); g.fx.add(this.p.x + Math.sin(a) * 0.5, this.p.y + y, this.p.z + Math.cos(a) * 0.5, R(-1, 1), R(-3, 3), R(-1, 1), { c: i % 3 ? PAPER : 0x080808, k: i % 3 ? 2 : 1, solid: i % 3 ? 0 : 1, life: 0.5, size: 0.2 }); } }; m(); to.y = g.city.topAt(to.x, to.z, g.pl.p.y + 1); this.p.copy(to); m(); g.snd.play('whiff'); }
+  blink(to) { this.g.bark('The Concept', 'blink', null, 0.6); const g = this.g, m = () => { for (let i = 0; i < 26; i++) { const a = R(0, 6.28), y = R(0, 2.6); g.fx.add(this.p.x + Math.sin(a) * 0.5, this.p.y + y, this.p.z + Math.cos(a) * 0.5, R(-1, 1), R(-3, 3), R(-1, 1), { c: i % 3 ? PAPER : 0x080808, k: i % 3 ? 2 : 1, solid: i % 3 ? 0 : 1, life: 0.5, size: 0.2 }); } }; m(); to.y = g.city.topAt(to.x, to.z, g.pl.p.y + 1); this.p.copy(to); m(); g.snd.play('whiff'); }
   // a line drawn through the world; a moment later everything on it is struck out
   cut(x, z, a, L, wait) { const g = this.g, y = g.city.topAt(x, z, this.p.y + 1) + 0.06, m = new THREE.Mesh(this.cutG, new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.position.set(x, y, z); m.rotation.y = a; m.scale.set(0.1, 1, L); m.renderOrder = 5; g.scene.add(m); this.cuts.push({ m, x, y, z, a, L, t: -wait }); }
   clearCuts() { for (const c of this.cuts) { c.m.removeFromParent(); c.m.material.dispose(); } this.cuts = []; }
@@ -83,7 +83,7 @@ export class Blank extends Enemy {
   choose(d) {
     const o = d > 11 ? ['blink', 'lines', 'lines'] : ['wind', 'wind', 'lines', 'blink']; if (this.phase > 1 && this.hp < HP * (4 - this.phase) / 3 - 120) o.push('rewind'); if (this.phase > 1 && this.g.list.filter(e => e.alive).length < 2) o.push('call');
     let m; do m = o[(Math.random() * o.length) | 0]; while (m === this.last && o.some(q => q !== m)); this.last = m; this.did = 0;
-    if (m === 'blink') { const p = this.g.pl, a = p.yaw + Math.PI + R(-0.5, 0.5); this.blink(V(p.p.x + Math.sin(a) * 2.1, 0, p.p.z + Math.cos(a) * 2.1)); m = 'wind'; } if (m === 'wind') { this.n = 0; this.move = 'hook'; this.g.warn(this, 0.5); } if (m === 'lines') this.g.bark('The Blank', 'cut', null, 0.7); if (m === 'call') this.g.bark('The Blank', 'call'); if (m === 'rewind') { this.brk = 130 + this.phase * 30; this.g.warn(this, 0.6); this.g.say('It is winding the day back. Hit it, now!', 'Inês'); } this.set(m);
+    if (m === 'blink') { const p = this.g.pl, a = p.yaw + Math.PI + R(-0.5, 0.5); this.blink(V(p.p.x + Math.sin(a) * 2.1, 0, p.p.z + Math.cos(a) * 2.1)); m = 'wind'; } if (m === 'wind') { this.n = 0; this.move = 'hook'; this.g.warn(this, 0.5); } if (m === 'lines') this.g.bark('The Concept', 'cut', null, 0.7); if (m === 'call') this.g.bark('The Concept', 'call'); if (m === 'rewind') { this.brk = 130 + this.phase * 30; this.g.warn(this, 0.6); this.g.say('It is winding the day back. Hit it, now!', 'Inês'); } this.set(m);
   }
   update(dt) {
     const g = this.g, h = g.pl.p, c = g.city, s = this.k.scale; this.t += dt; this.tt += dt; this.cd -= dt; this.f.u.flash.value = Math.max(0, this.f.u.flash.value - dt * 5); this.f.u.storm.value = 0; this.runCuts(dt);
@@ -101,8 +101,11 @@ export class Blank extends Enemy {
         P = POSE.star; k = 7; lift = Math.min(1, this.t) * 0.6; if (Math.random() < 0.8) { const a = this.t * -9 + R(0, 1), r = 4 - this.t; g.fx.add(this.p.x + Math.sin(a) * r, this.p.y + R(0, 3), this.p.z + Math.cos(a) * r, -Math.sin(a) * 3, 0, -Math.cos(a) * 3, { c: PAPER, k: 2.4, life: 0.6, size: 0.14 }); }
         if (this.t > 3) { const top = HP * (4 - this.phase) / 3; this.hp = Math.min(top, this.hp + 260); const q = this.trail[0]; g.cancel(); if (q && g.pl.state !== 'launch') { g.fx.burst(h, 30, 6, { c: PAPER, k: 2, life: 0.5, size: 0.14 }); g.pl.p.copy(q); g.pl.v.set(0, 0, 0); g.pl.set('air'); g.fx.burst(q, 30, 6, { c: PAPER, k: 2, life: 0.5, size: 0.14 }); } g.combo = 0; g.snd.play('slow'); g.shake(0.8); g.pop('That did not happen'); this.cd = 1.4; this.set('hunt'); } break; }
       case 'stun': P = clip('stagger', 0.3 + Math.sin(this.tt * 3) * 0.12); if (this.t > 3.2) { this.cd = 0.6; this.set('hunt'); } break;
-      case 'turn': P = POSE.star; k = 6; lift = Math.sin(Math.min(1, this.t / 2.2) * Math.PI) * 2.2; if (this.t > 0.9 && !this.did) { this.did = 1; const p2 = this.phase === 2; this.sky(p2 ? 'night' : 'dusk'); g.shake(1.2); g.fx.ring(this.p, 26, PAPER, 1); this.drafts(p2 ? 2 : 3); if (p2) g.say('There. It was always night here. You will not remember it being otherwise.', 'The Blank'); else g.say('I will start again. There will be no city, and no one to miss it.', 'The Blank'); } if (this.t > 2.2) { this.did = 0; this.cd = 0.8; this.set('hunt'); } break;
-      case 'end': P = this.t < 0.5 ? clip('stagger', this.t) : POSE.crouch; k = 7; this.outT += dt; this.f.u.scar.value = 1 + this.t * 1.2; if (this.t < 3.6) for (let i = 0; i < 3; i++) g.fx.add(this.p.x + R(-0.5, 0.5), this.p.y + R(0, 2.2), this.p.z + R(-0.5, 0.5), R(-1, 1), R(1, 5), R(-1, 1), { c: PAPER, k: 2.2, life: 1.1, size: 0.14, grav: -1.5 }); if (this.t > 3) this.f.root.visible = false; break;
+      case 'turn': P = POSE.star; k = 6; lift = Math.sin(Math.min(1, this.t / 2.2) * Math.PI) * 2.2; if (this.t > 0.9 && !this.did) { this.did = 1; const p2 = this.phase === 2; this.sky(p2 ? 'night' : 'dusk'); g.shake(1.2); g.fx.ring(this.p, 26, PAPER, 1); this.drafts(p2 ? 2 : 3); if (p2) g.say('There. It was always night here. You will not remember it being otherwise.', 'The Concept'); else g.say('I will start again. There will be no city, and no one to miss it.', 'The Concept'); } if (this.t > 2.2) { this.did = 0; this.cd = 0.8; this.set('hunt'); } break;
+      case 'win': { // it gets back up; there was never anyone there to hurt
+        const u = Math.min(1, this.t / 3), up = u * u * (3 - 2 * u); P = this.t < 0.8 ? POSE.crouch : POSE.star; k = 3; face(3); lift = up * 5.5 + Math.sin(this.tt * 1.1) * 0.3 * up; this.f.u.scar.value = Math.max(0, 1.6 - this.t * 0.5); this.f.u.storm.value = up * (this.glow || 0.25);
+        for (let i = 0; i < 2; i++) { const a = R(0, 6.28), r = R(2, 6); g.fx.add(this.p.x + Math.sin(a) * r, this.p.y + lift + R(-2, 3), this.p.z + Math.cos(a) * r, -Math.sin(a) * r, 0, -Math.cos(a) * r, { c: i ? PAPER : 0x7ff5ea, k: 2.6, life: 0.9, size: 0.12 }); } this.high = this.p.y + lift + 1; break; }
+      case 'end': P = this.t < 0.5 ? clip('stagger', this.t) : POSE.crouch; k = 7; this.outT += dt; this.f.u.scar.value = 1 + this.t * 1.2; if (this.t > 2.2) this.set('win'); for (let i = 0; i < 3; i++) g.fx.add(this.p.x + R(-0.5, 0.5), this.p.y + R(0, 2.2), this.p.z + R(-0.5, 0.5), R(-1, 1), R(1, 5), R(-1, 1), { c: PAPER, k: 2.2, life: 1.1, size: 0.14, grav: -1.5 }); break;
     }
     const Y = c.yard; if (this.arena) { this.p.x = Math.max(Y.x - 27, Math.min(Y.x + 27, this.p.x)); this.p.z = Math.max(Y.z - 19, Math.min(Y.z + 19, this.p.z)); } this.p.y = c.topAt(this.p.x, this.p.z, this.p.y + 1);
     const r = this.f.root; r.position.set(this.p.x, this.p.y + 0.98 * s + lift, this.p.z); r.rotation.set(0, this.yaw, 0); this.f.pose(P, dt, k);
