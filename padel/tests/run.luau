@@ -7,6 +7,7 @@ local groups: { { any } } = {
 	{ "shots", "Shots", require("./shots_test") },
 	{ "rules", "Rules", require("./rules_test") },
 	{ "match", "Matches, bots, lag and rackets", require("./match_test") },
+	{ "online", "Online play", require("./online_test") },
 	{ "drills", "Training drills", require("./drill_test") },
 	{ "profile", "Progress, words, moves and venues", require("./profile_test") },
 	{ "camera", "Camera", require("./camera_test") },

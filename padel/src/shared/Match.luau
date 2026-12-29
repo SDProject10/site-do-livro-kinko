@@ -255,7 +255,7 @@ local function connect(m: Match, s: Seat, h: any, late: number)
 	local speed = vector.magnitude(h.shot.vel)
 	k.best = math.max(k.best, speed)
 	Match.fly(m, s.id, h.shot.name, h.shot.pos, h.shot.vel, h.shot.spin, late)
-	emit(m, "hit", { by = s.id, name = h.shot.name, pos = h.shot.pos, speed = speed, timing = h.shot.timing, stretch = h.shot.stretch, side = h.shot.side, shots = m.shots, clean = h.shot.ok, late = late })
+	emit(m, "hit", { by = s.id, name = h.shot.name, pos = h.shot.pos, speed = speed, timing = h.shot.timing, stretch = h.shot.stretch, side = h.shot.side, shots = m.shots, clean = h.shot.ok, late = late, launch = m.launches })
 	Brain.launched(m, s, h.shot.name, Match)
 end
 
@@ -283,10 +283,11 @@ function Match.swing(m: Match, id: number, wish: any, launch: number?, tick: num
 		local wrong = Referee.strikeServe(ball.pos, flight.bounces, s.pos, side, right, P.waist)
 		if not wrong and Swing.distance(ball.pos, s.pos) > P.reach then wrong = "serveFar" end
 		s.hit = { tick = contact, serve = true, wrong = wrong, shot = if wrong then nil else Match.serveShot(s, side, right, order, ball) }
-		emit(m, "swing", { by = id, name = if order.touch then "serveSlice" else "serveFlat", time = (contact - m.tick) * STEP, pos = ball.pos, side = 1 })
+		emit(m, "swing", { by = id, name = if order.touch then "serveSlice" else "serveFlat", time = (contact - m.tick) * STEP, pos = ball.pos, side = 1, launch = m.launch.id, tick = contact, shot = s.hit.shot })
 		return s.hit
 	end
 	if m.stage ~= "live" or not m.ref or m.ref.hitter == side then return nil end
+	if m.ref.serving and not m.drill and s.human and s.assisted and Score.receiver(m.score) ~= id then return nil end -- not your serve to return: help, not a lost point
 	local ball, flight, ref, over = Match.replay(m.launch, at)
 	if over then return nil end
 	local plan = Swing.plan(ball, s.pos, side, flight, ref.serving, s.feel.reach, s.feel.window * (if s.human and s.assisted then 1.25 else 1))
@@ -297,7 +298,7 @@ function Match.swing(m: Match, id: number, wish: any, launch: number?, tick: num
 	end
 	local h: any = { tick = at + math.max(1, math.round(plan.time / STEP)), serve = false, glass = plan.back or plan.sideWall, shot = Match.shot(s, side, order, plan, ref.serving) }
 	s.hit = h
-	emit(m, "swing", { by = id, name = h.shot.name, time = (h.tick - m.tick) * STEP, pos = h.shot.pos, side = h.shot.side })
+	emit(m, "swing", { by = id, name = h.shot.name, time = (h.tick - m.tick) * STEP, pos = h.shot.pos, side = h.shot.side, launch = m.launch.id, tick = h.tick, shot = h.shot })
 	if h.tick <= m.tick then -- the message came late: go back to the contact, then catch up
 		if m.verdict and m.verdict.tick <= h.tick then return nil end
 		m.verdict = nil
