@@ -78,7 +78,7 @@ const racket = new THREE.Group(), arms = [];
   const hole = new THREE.CircleGeometry(.0055, 8), holes = new THREE.InstancedMesh(hole, new THREE.MeshBasicMaterial({ color: '#0b0e12' }), 100), M = new THREE.Matrix4(); let n = 0;
   for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) if (x * x + y * y < 13) for (const s of [1, -1]) if (n < 100) holes.setMatrixAt(n++, M.makeRotationY(s > 0 ? 0 : Math.PI).setPosition(x * .024, y * .024, .0175 * s));
   holes.count = n; racket.add(holes);
-  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.018, .11, .028), orange); b.position.set(s * .036, -.17, 0); b.rotation.z = s * .5; racket.add(b); }
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.018, .11, .028), orange); b.position.set(s * .036, -.17, 0); b.rotation.z = -s * .5; racket.add(b); }
   const grip = new THREE.Mesh(new THREE.CapsuleGeometry(.017, .12, 4, 12), std('#f2f2f2')); grip.position.y = -.27; racket.add(grip); scene.add(racket);
   const skin = std('#c98f6b', { roughness: .7 }), sleeve = std('#ffffff');
   for (let i = 0; i < 2; i++) { const a = { up: new THREE.Mesh(new THREE.CylinderGeometry(.057, .066, 1, 18), sleeve), low: new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, 1, 14), skin), elbow: new THREE.Mesh(new THREE.SphereGeometry(.0445, 14, 10), skin), hand: new THREE.Mesh(new THREE.SphereGeometry(.042, 14, 10), skin) }; scene.add(...Object.values(a)); arms.push(a); }
