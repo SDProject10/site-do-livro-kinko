@@ -2,7 +2,7 @@
 local T = require("./kit")
 local Cam = require("../src/shared/CameraMath")
 local Drills = require("../src/shared/Drills")
-local Partner = require("../src/shared/Partner")
+local Shots = require("../src/shared/Shots")
 local Sim = require("../src/shared/BallSim")
 local v = vector.create
 return function()
@@ -12,7 +12,9 @@ return function()
 		for _, name in { "Full", "Soft" } do
 			local d: Drills.Drill = Drills.list[1]; for _, x in Drills.list do if x.id == id then d = x end end
 			local mode = Cam.modes[name]
-			local b = Partner.launch(v(d.from[1], d.from[2], d.from[3]), v(d.target[1], 0, d.target[2]), d.speed, d.top, d.clear)
+			local from = v(d.from[1], d.from[2], d.from[3])
+			local go = Shots.solve(from, v(d.target[1], 0, d.target[2]), d.speed, d.top, 0, d.clear)
+			local b = Sim.new(from, go.vel, go.spin)
 			local eye = v(d.target[1] - 1.5, 1.6, 7.3)
 			local yaw, vel, fastest, flips, jerk, seen, n, last = 0, 0, 0, 0, 0, 0, 0, 0
 			Sim.predict(b, 4, function(p, t, hits)
@@ -25,7 +27,7 @@ return function()
 				if math.abs(Cam.wrap(real - yaw)) < math.rad(50) then seen += 1 end
 				return b.pos.y < 0
 			end)
-			T.check(string.format("%-12s %s tracking: smooth, no flips, ball in view", d.label, name), flips == 0 and fastest <= mode.maxSpeed * 1.35 and jerk < 1.5 and seen / n > (if name == "Full" then 0.93 else 0.7), string.format("%d%% in view, fastest %d deg/s", seen / n * 100, math.deg(fastest)))
+			T.check(string.format("%-12s %s tracking: smooth, no flips, ball in view", d.id, name), flips == 0 and fastest <= mode.maxSpeed * 1.35 and jerk < 1.5 and seen / n > (if name == "Full" then 0.93 else 0.7), string.format("%d%% in view, fastest %d deg/s", seen / n * 100, math.deg(fastest)))
 		end
 	end
 	local g = Cam.goal(v(0, 1.6, 7), v(3, 1, 9), Cam.modes.Off, 0); T.near("tracking off never moves the view", g, 0, 1e-9)

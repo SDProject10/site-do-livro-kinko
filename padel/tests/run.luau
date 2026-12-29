@@ -1,12 +1,15 @@
 --!strict
--- All Milestone 1 tests. Run from the project folder with:  lune run tests/run
+-- All tests. Run from the project folder with:  lune run tests/run      (or one group: lune run tests/run -- rules)
+local process = require("@lune/process")
 local T = require("./kit")
 local groups: { { any } } = {
-	{ "Ball physics", require("./ball_test") },
-	{ "Shots", require("./shots_test") },
-	{ "Swing, practice balls and partner", require("./play_test") },
-	{ "Serve and rally calls", require("./serve_test") },
-	{ "Camera", require("./camera_test") },
+	{ "ball", "Ball physics", require("./ball_test") },
+	{ "shots", "Shots", require("./shots_test") },
+	{ "rules", "Rules", require("./rules_test") },
+	{ "match", "Matches, bots, lag and rackets", require("./match_test") },
+	{ "drills", "Training drills", require("./drill_test") },
+	{ "camera", "Camera", require("./camera_test") },
 }
-for _, g in groups do T.group(g[1]); g[2]() end
+local only = process.args[#process.args]
+for _, g in groups do if #process.args == 0 or only == g[1] then T.group(g[2]); g[3]() end end
 T.done()
