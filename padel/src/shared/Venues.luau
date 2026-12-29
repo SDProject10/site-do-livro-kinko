@@ -230,7 +230,7 @@ local function arena(): Venue
 	add("box", 0, 14.4, 0, 48, 0.3, 54, 0, 0x0a1128, "matte")
 	for i = 0, 5 do add("box", -23.7, 9.6, -15 + i * 6, 0.1, 4.6, 1.5, 0, if i % 2 == 0 then 0xe4572e else 0xf2b544, "fabric"); add("box", 23.7, 9.6, -15 + i * 6, 0.1, 4.6, 1.5, 0, if i % 2 == 0 then 0x1c8cc7 else 0xf6efe2, "fabric") end
 	bench(add, 7.3, 2.6, 90, 0x1c8cc7); bench(add, 7.3, -2.6, 90, 0xe4572e)
-	return { id = "arena", shapes = list, turf = rgb(0x1766b0), floor = rgb(0x22345c), frame = rgb(0x0e1526), sky = rgb(0x0a1128), horizon = rgb(0x16224a), sunAt = { 0.15, 1, 0.2 }, sun = rgb(0xffffff), sunPower = 2.3, fill = 1, haze = 0.0015,
+	return { id = "arena", shapes = list, turf = rgb(0x1766b0), floor = rgb(0x22345c), frame = rgb(0x3d5088), sky = rgb(0x0a1128), horizon = rgb(0x16224a), sunAt = { 0.15, 1, 0.2 }, sun = rgb(0xffffff), sunPower = 2.3, fill = 1, haze = 0.0015,
 		clock = 0, lamps = { { -6.2, 9, -7 }, { -6.2, 9, 7 }, { 6.2, 9, -7 }, { 6.2, 9, 7 } }, indoor = true, crowd = crowd, sea = false }
 end
 

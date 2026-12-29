@@ -341,7 +341,8 @@ function Match.tickBall(m: Match)
 		for _, s in m.seats do
 			local side = Match.sideOf(m, s.pair)
 			local own = s.id == m.hitter and m.tick < 70
-			if not own and not s.hit and p.y < 1.75 and Swing.distance(p, s.pos) < 0.16 + Config.Ball.radius then
+			local helped = s.human and s.assisted -- in assisted mode a ball may pass through you; advanced mode keeps the rule
+			if not own and not helped and not s.hit and p.y < 1.75 and Swing.distance(p, s.pos) < 0.16 + Config.Ball.radius then
 				rule(m, Referee.body(m.ref, side))
 				break
 			end

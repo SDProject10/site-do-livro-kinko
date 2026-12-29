@@ -1804,7 +1804,8 @@ export const Match = (() => {
       for (let $t53 = m_17.seats, $k53 = listy($t53) ? null : keysOf($t53), $n53 = ($k53 || $t53).length, $i53 = 0; $i53 < $n53; $i53++) { const __11 = $k53 ? $k53[$i53] : $i53 + 1, s_12 = $k53 ? $t53[$k53[$i53]] : $t53[$i53];
         let side_9 = Match_2.sideOf(m_17, s_12.pair);
         let own = (same(s_12.id, m_17.hitter) && (m_17.tick < 70));
-        if ((((!truthy(own) && !truthy(s_12.hit)) && (p.y < 1.75)) && (Swing.distance(p, s_12.pos) < add(0.16, Config.Ball.radius)))) {
+        let helped = (truthy(L.t = s_12.human) ? s_12.assisted : L.t);
+        if (((((!truthy(own) && !truthy(helped)) && !truthy(s_12.hit)) && (p.y < 1.75)) && (Swing.distance(p, s_12.pos) < add(0.16, Config.Ball.radius)))) {
           rule(m_17, Referee.body(m_17.ref, side_9));
           break;
         }
@@ -2845,7 +2846,7 @@ export const Venues = (() => {
     }
     bench(add__9, 7.3, 2.6, 90, 1871047);
     bench(add__9, 7.3, (-2.6), 90, 14964526);
-    return { "id": "arena", "shapes": list_5, "turf": rgb(1533616), "floor": rgb(2241628), "frame": rgb(922918), "sky": rgb(659752), "horizon": rgb(1450570), "sunAt": [0.15, 1, 0.2], "sun": rgb(16777215), "sunPower": 2.3, "fill": 1, "haze": 0.0015, "clock": 0, "lamps": [[(-6.2), 9, (-7)], [(-6.2), 9, 7], [6.2, 9, (-7)], [6.2, 9, 7]], "indoor": true, "crowd": crowd, "sea": false };
+    return { "id": "arena", "shapes": list_5, "turf": rgb(1533616), "floor": rgb(2241628), "frame": rgb(4018312), "sky": rgb(659752), "horizon": rgb(1450570), "sunAt": [0.15, 1, 0.2], "sun": rgb(16777215), "sunPower": 2.3, "fill": 1, "haze": 0.0015, "clock": 0, "lamps": [[(-6.2), 9, (-7)], [(-6.2), 9, 7], [6.2, 9, (-7)], [6.2, 9, 7]], "indoor": true, "crowd": crowd, "sea": false };
   }
   Venues_2.order = ["club", "sunset", "rooftop", "arena"];
   let made = [];
