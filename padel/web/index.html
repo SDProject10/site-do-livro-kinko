@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Padel practice court</title>
+<meta name="claude:search" content="A playable first-person padel practice court. Move with a thumbstick, hold and release to hit the ball, and learn to read rebounds off the back glass, side glass and corners. Blue court inside a glass and mesh cage, with rally, volley, lob, return and serve practice. A 3D sports game, like tennis or squash in a glass box.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<style>
+:root{--ink:#0c2238;--paper:#fff;--ball:#d8ff3e;--clay:#e4572e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:light;background:#9fd0ea;color:var(--paper);font:600 16px/1.35 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#hud>*{position:absolute}
+.news{top:calc(12px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:min(56vw,460px);text-shadow:0 1px 3px #0c2238cc,0 0 12px #0c223888;font-size:18px}
+.shot{left:50%;top:70%;transform:translateX(-50%);text-align:center;font-size:19px;text-shadow:0 1px 3px #0c2238cc;opacity:0;transition:opacity .2s}
+.shot.on{opacity:1}.shot i{display:block;position:relative;width:160px;height:5px;margin:8px auto;background:#ffffff70}
+.shot i::before{content:"";position:absolute;left:38%;width:24%;height:100%;background:var(--ball)}.shot b{position:absolute;top:-5px;width:3px;height:15px;background:#fff;margin-left:-1px}
+.arrow{width:0;height:0;border:16px solid transparent;display:none}
+.arrow.l{display:block;left:calc(14px + env(safe-area-inset-left));border-right:24px solid var(--ball);border-left:0}.arrow.r{display:block;right:calc(14px + env(safe-area-inset-right));border-left:24px solid var(--ball);border-right:0}
+.dot{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffffffcc}
+.stick{width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #ffffff90;background:#0c223830;display:none}.stick b{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#ffffffcc}
+.shade{inset:0;opacity:0;background:linear-gradient(90deg,#000,transparent 30% 70%,#000)}
+button,select{font:inherit;color:inherit;min-height:44px;border:0;border-radius:8px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.keys{top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));display:flex;gap:8px;pointer-events:auto}
+.keys button,.hold button{background:#0c2238c8;padding:0 14px}
+.hold{right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:none;gap:8px;pointer-events:auto}.touch .hold{display:flex}
+.hold button{touch-action:none;min-height:52px}.hold .on{background:var(--ball);color:var(--ink)}
+.sheet{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px;background:#0c223866}
+.sheet[hidden]{display:none}
+.card{width:min(100%,560px);background:var(--ink);border-radius:14px;padding:24px 26px}
+h1{margin:0 0 6px;font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:700}
+.card p{margin:0 0 14px;font-weight:500;color:#d3e2ee}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0 0 18px}dt{color:var(--ball)}dd{margin:0;font-weight:500}
+.go{background:var(--ball);color:var(--ink);width:100%;min-height:52px;font-size:19px;font-weight:700}
+label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;margin-bottom:8px}
+select{width:100%;background:#1d3b58;padding:0 12px;font-size:16px}
+.touch .t{display:grid}.touch .k{display:none}.t{display:none}.k{display:grid}
+@media(max-width:560px){.news{top:calc(66px + env(safe-area-inset-top));width:92vw}}
+@media(max-height:460px){.card{padding:14px 20px}h1{font-size:28px}.card p{margin-bottom:8px}dl{gap:2px 14px;margin-bottom:10px;font-size:15px}label{margin-bottom:4px}}
+</style></head><body>
+<canvas id="view"></canvas>
+<div id="hud"><div class="shade"></div><div class="news" role="status"></div><div class="shot"><span></span><i><b></b></i></div><div class="arrow"></div><div class="dot" hidden></div><div class="stick"><b></b></div>
+<div class="keys"><button id="ball">New ball</button><button id="serve">Serve</button><button id="menu">Options</button></div>
+<div class="hold"><button id="back">Look back</button><button id="slice">Slice</button></div></div>
+<div class="sheet" id="start"><div class="card"><h1>Padel practice court</h1><p>Browser preview of the Roblox game, using the same ball physics. The look, arms and sounds are simple stand-ins.</p>
+<dl class="t"><dt>Move</dt><dd>Left thumb</dd><dt>Hit</dt><dd>Hold the right side, slide to aim, let go as the ball reaches you</dd><dt>Lob</dt><dd>Quick flick up</dd></dl>
+<dl class="k"><dt>Move</dt><dd>WASD or arrow keys</dd><dt>Hit</dt><dd>Hold left click, move to aim, let go as the ball reaches you</dd><dt>Lob</dt><dd>Right click</dd><dt>Other keys</dt><dd>Shift slice, Q look back, F new ball, R next practice, B serve, M options</dd></dl>
+<p>Stand on the green ring. Hold longer for more power.</p><button class="go" id="go">Play</button></div></div>
+<div class="sheet" id="panel" hidden><div class="card"><div id="rows"></div><button class="go" id="done">Done</button></div></div>
+<script type="module" src="game.js"></script></body></html>

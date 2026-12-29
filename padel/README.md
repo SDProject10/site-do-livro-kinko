@@ -28,6 +28,14 @@ It is a practice court for one player. There are no matches, scores or online pl
 Hold longer for more power. Let go just before the ball reaches you. In Assisted mode, stand on the green ring.
 Serve: hold to drop the ball, let go at the top of its bounce.
 
+## Browser preview (works on iPad)
+
+`web/` is a copy of the practice court for a web browser, so the ball and timing can be tried without a computer.
+It is not the Roblox game: the drawing, arms and sounds are its own. Its physics are checked against the Luau files:
+
+- `lune run tests/web_dump > ref.json`, then `node tests/web_check.mjs ref.json`
+- `node tests/web_play.mjs <folder for pictures>` (needs Playwright)
+
 ## Change the code with Rojo (optional)
 
 1. Install Rojo 7 (https://rojo.space) and its Studio plugin.
