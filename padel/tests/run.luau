@@ -8,6 +8,7 @@ local groups: { { any } } = {
 	{ "rules", "Rules", require("./rules_test") },
 	{ "match", "Matches, bots, lag and rackets", require("./match_test") },
 	{ "drills", "Training drills", require("./drill_test") },
+	{ "profile", "Progress, words, moves and venues", require("./profile_test") },
 	{ "camera", "Camera", require("./camera_test") },
 }
 local only = process.args[#process.args]

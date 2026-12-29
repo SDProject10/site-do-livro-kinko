@@ -1,0 +1,2875 @@
+// Made by tools/luau2js.mjs from src/shared/*.luau. Do not edit here: change the Luau files and run the tool again.
+import { L, V, add, sub, mul, div, neg, mod, fdiv, pow, len, get, put, truthy, str, keysOf, listy, same } from './luau.js';
+
+export const Config = (() => {
+  let Config_2 = [];
+  Config_2.METERS_TO_STUDS = 3;
+  Config_2.Court = { "halfWidth": 5, "halfLength": 10, "netCentre": 0.88, "netEnd": 0.92, "serviceLine": 6.95, "lineWidth": 0.05, "centreLineExtra": 0.2, "glassHeight": 3, "backHeight": 4, "sideSteps": [{ "length": 2, "glass": 3, "top": 4 }, { "length": 2, "glass": 2, "top": 3 }], "sideMeshHeight": 3, "wallThickness": 0.012, "gateFrom": 0.1, "gateWidth": 1.05, "gateHeight": 2, "outArea": 12 };
+  Config_2.Ball = { "radius": 0.033, "mass": 0.0577, "inertia": 0.55, "drag": 0.55, "air": 1.2, "gravity": 9.81, "spinDecay": 0.12, "visualScale": 1.5 };
+  Config_2.Surfaces = { "turf": { "bounce": 0.77, "slow": 0.007, "least": 0.5, "grip": 0.55 }, "floor": { "bounce": 0.74, "slow": 0.007, "least": 0.5, "grip": 0.6 }, "glass": { "bounce": 0.78, "slow": 0.007, "least": 0.52, "grip": 0.22 }, "mesh": { "bounce": 0.52, "slow": 0.006, "least": 0.3, "grip": 0.6 } };
+  Config_2.Mesh = { "cell": 0.05, "tilt": 0.3, "spread": 0.16 };
+  Config_2.Sim = { "step": div(1, 240), "assistedPace": 0.82, "advancedPace": 1 };
+  Config_2.Player = { "speed": 5, "reach": 1.35, "reachHigh": 2.95, "overhead": 1.75, "overheadSide": 0.35, "idealSide": 0.75, "waist": 1, "swingLead": 0.16, "swingWindow": 0.2, "planAhead": 0.42, "chargeTime": 0.6 };
+  return Config_2;
+})();
+
+export const Court = (() => {
+  let C = Config.Court;
+  let Court_2 = [];
+  Court_2.netHeight = function (x) {
+    return add(C.netCentre, mul((sub(C.netEnd, C.netCentre)), Math.min(1, div(Math.abs(x), C.halfWidth))));
+  };
+  Court_2.inside = function (x_2, z) {
+    return ((Math.abs(x_2) <= C.halfWidth) && (Math.abs(z) <= C.halfLength));
+  };
+  function build() {
+    let list = [];
+    let W = C.halfWidth, L_ = C.halfLength, T = C.wallThickness;
+    function back(name_, surface, e, y0, y1) {
+      let z0 = mul(e, L_), z1 = mul(e, (add(L_, T)));
+      list.push({ "name": name_, "surface": surface, "min": V(sub(neg(W), T), y0, Math.min(z0, z1)), "max": V(add(W, T), y1, Math.max(z0, z1)) });
+    }
+    function side(name__2, surface_2, s, e_2, from, to, y0_2, y1_2) {
+      let x0 = mul(s, W), x1 = mul(s, (add(W, T))), z0_2 = mul(e_2, from), z1_2 = mul(e_2, to);
+      list.push({ "name": name__2, "surface": surface_2, "min": V(Math.min(x0, x1), y0_2, Math.min(z0_2, z1_2)), "max": V(Math.max(x0, x1), y1_2, Math.max(z0_2, z1_2)) });
+    }
+    let g0 = C.gateFrom, g1 = add(C.gateFrom, C.gateWidth);
+    for (let $t1 = [(-1), 1], $k1 = listy($t1) ? null : keysOf($t1), $n1 = ($k1 || $t1).length, $i1 = 0; $i1 < $n1; $i1++) { const _ = $k1 ? $k1[$i1] : $i1 + 1, e_3 = $k1 ? $t1[$k1[$i1]] : $t1[$i1];
+      back("BackGlass", "glass", e_3, 0, C.glassHeight);
+      back("BackMesh", "mesh", e_3, C.glassHeight, C.backHeight);
+      for (let $t2 = [(-1), 1], $k2 = listy($t2) ? null : keysOf($t2), $n2 = ($k2 || $t2).length, $i2 = 0; $i2 < $n2; $i2++) { const __2 = $k2 ? $k2[$i2] : $i2 + 1, s_2 = $k2 ? $t2[$k2[$i2]] : $t2[$i2];
+        let z_2 = L_;
+        for (let $t3 = C.sideSteps, $k3 = listy($t3) ? null : keysOf($t3), $n3 = ($k3 || $t3).length, $i3 = 0; $i3 < $n3; $i3++) { const __3 = $k3 ? $k3[$i3] : $i3 + 1, step = $k3 ? $t3[$k3[$i3]] : $t3[$i3];
+          side("SideGlass", "glass", s_2, e_3, sub(z_2, step.length), z_2, 0, step.glass);
+          side("SideMeshHigh", "mesh", s_2, e_3, sub(z_2, step.length), z_2, step.glass, step.top);
+          z_2 = sub(z_2, step.length);
+        }
+        side("SideMesh", "mesh", s_2, e_3, g1, z_2, 0, C.sideMeshHeight);
+        side("GateTop", "mesh", s_2, e_3, g0, g1, C.gateHeight, C.sideMeshHeight);
+        side("NetPost", "mesh", s_2, e_3, 0, g0, 0, C.sideMeshHeight);
+      }
+    }
+    return list;
+  }
+  Court_2.panels = build();
+  Court_2.lines = (function () {
+    let h = div(C.lineWidth, 2), out = [];
+    for (let $t4 = [(-1), 1], $k4 = listy($t4) ? null : keysOf($t4), $n4 = ($k4 || $t4).length, $i4 = 0; $i4 < $n4; $i4++) { const __4 = $k4 ? $k4[$i4] : $i4 + 1, e_4 = $k4 ? $t4[$k4[$i4]] : $t4[$i4];
+      out.push([neg(C.halfWidth), sub(mul(e_4, C.serviceLine), h), C.halfWidth, add(mul(e_4, C.serviceLine), h)]);
+      let a = 0, b = mul(e_4, (add(C.serviceLine, C.centreLineExtra)));
+      out.push([neg(h), Math.min(a, b), h, Math.max(a, b)]);
+    }
+    return out;
+  })();
+  return Court_2;
+})();
+
+export const BallSim = (() => {
+  let B = Config.Ball, C = Config.Court;
+  let R = B.radius, G = B.gravity;
+  let AREA = div(mul(mul(mul(mul(0.5, B.air), Math.PI), R), R), B.mass);
+  let SKIN = 0.0001;
+  let NET_HALF = 0.006;
+  let UP = V(0, 1, 0);
+  let BallSim_2 = [];
+  BallSim_2.STEP = Config.Sim.step;
+  BallSim_2.new = function (pos, vel, spin) {
+    return { "pos": pos, "vel": (truthy(L.t = vel) ? L.t : L.zero), "spin": (truthy(L.t = spin) ? L.t : L.zero) };
+  };
+  BallSim_2.clone = function (b) {
+    return { "pos": b.pos, "vel": b.vel, "spin": b.spin };
+  };
+  function accel(v, w) {
+    let speed = L.vector_magnitude(v);
+    if ((speed < 0.001)) {
+      return V(0, neg(G), 0);
+    }
+    let a = add(mul(v, (mul(mul(neg(AREA), B.drag), speed))), V(0, neg(G), 0));
+    let side = L.vector_cross(w, v);
+    let m = L.vector_magnitude(side);
+    if ((m > 0.001)) {
+      let s = div(mul(R, (div(m, speed))), speed);
+      a = add(a, mul(side, (div(mul(mul(mul(AREA, speed), speed), (div(s, (add(mul(2, s), 1))))), m))));
+    }
+    return a;
+  }
+  function advance(b_2, dt) {
+    let a_2 = accel(b_2.vel, b_2.spin);
+    let mid = add(b_2.vel, mul(a_2, (mul(dt, 0.5))));
+    b_2.vel = add(b_2.vel, mul(accel(mid, b_2.spin), dt));
+    b_2.spin = mul(b_2.spin, sub(1, mul(B.spinDecay, dt)));
+    return mul(mid, dt);
+  }
+  BallSim_2.fly = function (b_3, dt_2) {
+    b_3.pos = add(b_3.pos, advance(b_3, dt_2));
+  };
+  function sweep(p, d, lo, hi) {
+    let enter = neg(Infinity), exit = Infinity, normal = UP;
+    let P = [p.x, p.y, p.z], D = [d.x, d.y, d.z], A = [lo.x, lo.y, lo.z], Z = [hi.x, hi.y, hi.z];
+    for (let i = 1, $e5 = 3; i <= $e5; i += 1) {
+      if ((Math.abs(get(D, i)) < 1e-9)) {
+        if (((get(P, i) <= get(A, i)) || (get(P, i) >= get(Z, i)))) {
+          return [undefined, UP];
+        }
+      } else {
+        let t0 = div((sub(get(A, i), get(P, i))), get(D, i)), t1 = div((sub(get(Z, i), get(P, i))), get(D, i));
+        let sign = (-1);
+        if ((t0 > t1)) {
+          { const $r = [t1, t0, 1]; t0 = $r[0]; t1 = $r[1]; sign = $r[2]; }
+        }
+        if ((t0 > enter)) {
+          enter = t0;
+          normal = V(((i === 1) ? sign : 0), ((i === 2) ? sign : 0), ((i === 3) ? sign : 0));
+        }
+        exit = Math.min(exit, t1);
+      }
+    }
+    if ((((enter > exit) || (enter > 1)) || (exit <= 0))) {
+      return [undefined, UP];
+    }
+    if ((enter >= 0)) {
+      return [enter, normal];
+    }
+    let best = Infinity;
+    for (let i_2 = 1, $e6 = 3; i_2 <= $e6; i_2 += 1) {
+      let a_3 = sub(get(P, i_2), get(A, i_2)), z = sub(get(Z, i_2), get(P, i_2));
+      if ((a_3 < best)) {
+        best = a_3;
+        normal = V(((i_2 === 1) ? (-1) : 0), ((i_2 === 2) ? (-1) : 0), ((i_2 === 3) ? (-1) : 0));
+      }
+      if ((z < best)) {
+        best = z;
+        normal = V(((i_2 === 1) ? 1 : 0), ((i_2 === 2) ? 1 : 0), ((i_2 === 3) ? 1 : 0));
+      }
+    }
+    if ((L.vector_dot(d, normal) >= 0)) {
+      return [undefined, UP];
+    }
+    return [0, normal];
+  }
+  BallSim_2.sweep = sweep;
+  function hash(a_4, b_4, c) {
+    let h = L.bit32_bxor(mod((mul(a_4, 73856093)), 4294967296), mod((mul(b_4, 19349663)), 4294967296), mod((mul(c, 83492791)), 4294967296));
+    h = L.bit32_bxor(h, L.bit32_rshift(h, 13));
+    h = mod((mul(h, 1274126)), 4294967296);
+    h = L.bit32_bxor(h, L.bit32_rshift(h, 16));
+    return sub(div((mod(h, 65536)), 32768), 1);
+  }
+  function bounce(b_5, n, surface) {
+    let spec = get(Config.Surfaces, surface);
+    let vn = L.vector_dot(b_5.vel, n);
+    if ((vn >= 0)) {
+      return;
+    }
+    let rebound = Math.max(spec.least, sub(spec.bounce, mul(spec.slow, neg(vn)))), face = n;
+    if ((surface === "mesh")) {
+      let M = Config.Mesh;
+      let x = fdiv(b_5.pos.x, M.cell), y = fdiv(b_5.pos.y, M.cell), z_2 = fdiv(b_5.pos.z, M.cell);
+      let t1_2 = ((Math.abs(n.y) > 0.5) ? V(1, 0, 0) : UP);
+      let t2 = L.vector_cross(n, t1_2);
+      face = L.vector_normalize(add(add(n, mul(t1_2, (mul(hash(x, y, z_2), M.tilt)))), mul(t2, (mul(hash(y, z_2, add(x, 7)), M.tilt)))));
+      rebound = add(rebound, mul(hash(z_2, add(x, 3), y), M.spread));
+    } else if ((((surface === "glass") && (Math.abs(b_5.pos.x) > sub(sub(C.halfWidth, R), 0.03))) && (Math.abs(b_5.pos.z) > sub(sub(C.halfLength, R), 0.03)))) {
+      rebound = mul(rebound, 0.8);
+    }
+    if (((vn > (-0.25)) && (surface !== "glass"))) {
+      rebound = 0;
+    }
+    let into = L.vector_dot(b_5.vel, face);
+    if ((into >= 0)) {
+      face = n;
+      into = vn;
+    }
+    let slip = sub(sub(b_5.vel, mul(face, into)), mul(L.vector_cross(b_5.spin, face), R));
+    let need = mul(slip, (div(B.inertia, (add(1, B.inertia)))));
+    let size = L.vector_magnitude(need), most = mul(mul(spec.grip, (add(1, rebound))), neg(into));
+    if (((size > most) && (size > 0))) {
+      need = mul(need, div(most, size));
+    }
+    b_5.vel = sub(b_5.vel, add(mul(face, (mul(into, (add(1, rebound))))), need));
+    b_5.spin = add(b_5.spin, div(L.vector_cross(face, need), (mul(B.inertia, R))));
+    let out = L.vector_dot(b_5.vel, n);
+    if ((out < 0)) {
+      b_5.vel = sub(b_5.vel, mul(n, out));
+    }
+  }
+  BallSim_2.bounce = bounce;
+  let PAD = V(R, R, R);
+  let LO = [], HI = [];
+  for (let $t7 = Court.panels, $k7 = listy($t7) ? null : keysOf($t7), $n7 = ($k7 || $t7).length, $i7 = 0; $i7 < $n7; $i7++) { const i_3 = $k7 ? $k7[$i7] : $i7 + 1, p_2 = $k7 ? $t7[$k7[$i7]] : $t7[$i7];
+    put(LO, i_3, sub(p_2.min, PAD));
+    put(HI, i_3, add(p_2.max, PAD));
+  }
+  BallSim_2.step = function (b_6, dt_3, contacts) {
+    let move = advance(b_6, dt_3), left = 1;
+    for (let _ = 1, $e8 = 8; _ <= $e8; _ += 1) {
+      let t = 1, normal_2 = UP, surface_2 = "", name_ = "";
+      let p_3 = b_6.pos, q = add(b_6.pos, move);
+      if (((q.y < R) && (move.y < 0))) {
+        t = L.math_clamp(div((sub(R, p_3.y)), move.y), 0, 1);
+        surface_2 = (truthy(Court.inside(p_3.x, p_3.z)) ? "turf" : "floor");
+        name_ = "Ground";
+      }
+      if ((((Math.min(p_3.z, q.z) < 0.05) && (Math.max(p_3.z, q.z) > (-0.05))) && (Math.min(p_3.y, q.y) < 1.1))) {
+        let h_2 = Court.netHeight(p_3.x);
+        let [s_2, n_2] = sweep(p_3, move, V(neg(C.halfWidth), (-1), sub(neg(NET_HALF), R)), V(C.halfWidth, add(h_2, R), add(NET_HALF, R)));
+        if (truthy((truthy(L.t = s_2) ? (s_2 < t) : L.t))) {
+          { const $r = [s_2, n_2, "net", "Net"]; t = $r[0]; normal_2 = $r[1]; surface_2 = $r[2]; name_ = $r[3]; }
+        }
+      }
+      if (((Math.max(Math.abs(p_3.x), Math.abs(q.x)) > sub(C.halfWidth, 0.1)) || (Math.max(Math.abs(p_3.z), Math.abs(q.z)) > sub(C.halfLength, 0.1)))) {
+        for (let $t9 = Court.panels, $k9 = listy($t9) ? null : keysOf($t9), $n9 = ($k9 || $t9).length, $i9 = 0; $i9 < $n9; $i9++) { const i_4 = $k9 ? $k9[$i9] : $i9 + 1, panel = $k9 ? $t9[$k9[$i9]] : $t9[$i9];
+          let [s_3, n_3] = sweep(p_3, move, get(LO, i_4), get(HI, i_4));
+          if (truthy((truthy(L.t = s_3) ? (s_3 < t) : L.t))) {
+            { const $r = [s_3, n_3, panel.surface, panel.name]; t = $r[0]; normal_2 = $r[1]; surface_2 = $r[2]; name_ = $r[3]; }
+          }
+        }
+      }
+      if ((surface_2 === "")) {
+        b_6.pos = q;
+        return;
+      }
+      if ((name_ === "Ground")) {
+        normal_2 = UP;
+      }
+      b_6.pos = add(add(p_3, mul(move, t)), mul(normal_2, SKIN));
+      let speed_2 = neg(L.vector_dot(b_6.vel, normal_2));
+      if ((surface_2 === "net")) {
+        let h_3 = Court.netHeight(b_6.pos.x);
+        if (((normal_2.y > 0.5) || (((normal_2.z !== 0) && (b_6.pos.y > sub(h_3, 0.015)))))) {
+          b_6.pos = V(b_6.pos.x, add(add(h_3, R), SKIN), b_6.pos.z);
+          b_6.vel = V(mul(b_6.vel.x, 0.7), add(mul(Math.abs(b_6.vel.y), 0.35), 0.9), mul(b_6.vel.z, 0.6));
+          surface_2 = "tape";
+        } else {
+          let out_2 = sub(b_6.vel, mul(normal_2, L.vector_dot(b_6.vel, normal_2)));
+          b_6.vel = add(mul(out_2, 0.25), mul(normal_2, (mul(speed_2, 0.1))));
+        }
+        b_6.spin = mul(b_6.spin, 0.3);
+      } else {
+        bounce(b_6, normal_2, surface_2);
+      }
+      if (truthy((truthy(L.t = contacts) ? (speed_2 > 0.25) : L.t))) {
+        contacts.push({ "surface": surface_2, "name": name_, "pos": b_6.pos, "normal": normal_2, "speed": speed_2 });
+      }
+      left = mul(left, sub(1, t));
+      if ((left <= 0.000001)) {
+        return;
+      }
+      move = mul(b_6.vel, (mul(dt_3, left)));
+    }
+  };
+  BallSim_2.predict = function (b_7, seconds, visit, dt_4) {
+    let copy = BallSim_2.clone(b_7), step = (truthy(L.t = dt_4) ? L.t : BallSim_2.STEP), t_2 = 0;
+    while ((t_2 < seconds)) {
+      let hits = [];
+      BallSim_2.step(copy, step, hits);
+      t_2 = add(t_2, step);
+      if (truthy(visit(copy, t_2, hits))) {
+        break;
+      }
+    }
+    return copy;
+  };
+  return BallSim_2;
+})();
+
+export const Referee = (() => {
+  let C = Config.Court;
+  let TOUCH = add(div(C.lineWidth, 2), Config.Ball.radius);
+  let Referee_2 = [];
+  Referee_2.serve = function (side, fromRight, outside) {
+    return { "serving": true, "server": side, "box": mul(((truthy(fromRight) ? (-1) : 1)), side), "hitter": side, "bounces": 0, "tape": false, "outside": outside, "over": false };
+  };
+  Referee_2.rally = function (hitter, outside_2) {
+    return { "serving": false, "server": hitter, "box": 0, "hitter": hitter, "bounces": 0, "tape": false, "outside": outside_2, "over": false };
+  };
+  Referee_2.copy = function (s) {
+    return { "serving": s.serving, "server": s.server, "box": s.box, "hitter": s.hitter, "bounces": s.bounces, "tape": s.tape, "outside": s.outside, "over": s.over };
+  };
+  function point(s_2, winner, reason) {
+    s_2.over = true;
+    return { "kind": "point", "winner": winner, "reason": reason };
+  }
+  function fault(s_3, reason_2) {
+    s_3.over = true;
+    return { "kind": "fault", "winner": 0, "reason": reason_2 };
+  }
+  function let_(s_4) {
+    s_4.over = true;
+    return { "kind": "let", "winner": 0, "reason": "let" };
+  }
+  Referee_2.strikeServe = function (ball, bounced, player, side_2, fromRight_2, waist) {
+    if ((bounced === 0)) {
+      return "serveNoBounce";
+    }
+    if ((bounced > 1)) {
+      return "serveTwice";
+    }
+    if ((sub(ball.y, Config.Ball.radius) > waist)) {
+      return "serveHigh";
+    }
+    if ((add(mul(player.z, side_2), 0.2) < C.serviceLine)) {
+      return "serveFoot";
+    }
+    if ((mul(ball.z, side_2) < C.serviceLine)) {
+      return "serveCross";
+    }
+    let half = mul(((truthy(fromRight_2) ? 1 : (-1))), side_2);
+    if (((mul(ball.x, half) < 0) || (mul(player.x, half) < 0))) {
+      return "serveCentre";
+    }
+    return undefined;
+  };
+  Referee_2.racket = function (s_5, side_3, ball_2, receiver, outsideCage) {
+    if (truthy(s_5.over)) {
+      return undefined;
+    }
+    if (same(side_3, s_5.hitter)) {
+      return point(s_5, neg(side_3), "doubleHit");
+    }
+    if (truthy(s_5.serving)) {
+      if (truthy((truthy(L.t = s_5.tape) ? (s_5.bounces > 0) : L.t))) {
+        return let_(s_5);
+      }
+      if ((s_5.bounces === 0)) {
+        return point(s_5, s_5.server, "returnVolley");
+      }
+      if (!truthy(receiver)) {
+        return point(s_5, s_5.server, "wrongReceiver");
+      }
+    }
+    if (((mul(ball_2.z, side_3) < 0) && (s_5.bounces === 0))) {
+      return point(s_5, neg(side_3), "reachOver");
+    }
+    if (truthy((truthy(L.t = outsideCage) ? !truthy(s_5.outside) : L.t))) {
+      return point(s_5, neg(side_3), "outsideNotAllowed");
+    }
+    { const $r = [false, side_3, 0, false]; s_5.serving = $r[0]; s_5.hitter = $r[1]; s_5.bounces = $r[2]; s_5.tape = $r[3]; }
+    return undefined;
+  };
+  Referee_2.ball = function (s_6, c) {
+    if (truthy(s_6.over)) {
+      return undefined;
+    }
+    let side_4 = ((c.pos.z > 0) ? 1 : (-1));
+    let mine = same(side_4, s_6.hitter);
+    let ground = ((c.surface === "turf") || (c.surface === "floor"));
+    if ((c.surface === "tape")) {
+      if (truthy((truthy(L.t = s_6.serving) ? (s_6.bounces === 0) : L.t))) {
+        s_6.tape = true;
+      }
+      return undefined;
+    }
+    if (truthy(s_6.serving)) {
+      if ((s_6.bounces > 0)) {
+        if ((c.surface === "mesh")) {
+          return fault(s_6, "serveMesh");
+        }
+        if (truthy(s_6.tape)) {
+          return let_(s_6);
+        }
+        if (truthy(ground)) {
+          return point(s_6, s_6.server, "ace");
+        }
+        return undefined;
+      }
+      if ((c.surface === "net")) {
+        return fault(s_6, "serveNet");
+      }
+      if (!truthy(ground)) {
+        return fault(s_6, "serveWall");
+      }
+      let inBox = (((!truthy(mine) && (c.surface === "turf")) && (Math.abs(c.pos.z) <= add(C.serviceLine, TOUCH))) && (mul(c.pos.x, s_6.box) >= neg(TOUCH)));
+      if (!truthy(inBox)) {
+        return fault(s_6, (truthy(mine) ? "serveShort" : "serveOut"));
+      }
+      s_6.bounces = 1;
+      return undefined;
+    }
+    if ((s_6.bounces === 0)) {
+      if (truthy(ground)) {
+        if (truthy(mine)) {
+          return point(s_6, neg(s_6.hitter), ((c.surface === "floor") ? "out" : "ownGround"));
+        }
+        if ((c.surface === "floor")) {
+          return point(s_6, neg(s_6.hitter), "out");
+        }
+        s_6.bounces = 1;
+        return undefined;
+      }
+      if ((c.surface === "net")) {
+        return undefined;
+      }
+      if (!truthy(mine)) {
+        return point(s_6, neg(s_6.hitter), "wallFirst");
+      }
+      if ((c.surface === "mesh")) {
+        return point(s_6, neg(s_6.hitter), "ownMesh");
+      }
+      return undefined;
+    }
+    if ((c.surface === "net")) {
+      return undefined;
+    }
+    if (truthy(mine)) {
+      return point(s_6, s_6.hitter, "cameBack");
+    }
+    if (truthy(ground)) {
+      return point(s_6, s_6.hitter, ((c.surface === "floor") ? "outOfReach" : "secondBounce"));
+    }
+    return undefined;
+  };
+  Referee_2.left = function (s_7) {
+    if (truthy((truthy(L.t = (truthy(L.t = s_7.over) ? L.t : s_7.outside)) ? L.t : (s_7.bounces === 0)))) {
+      return undefined;
+    }
+    return point(s_7, s_7.hitter, "outOfCourt");
+  };
+  Referee_2.body = function (s_8, side_5) {
+    if (truthy(s_8.over)) {
+      return undefined;
+    }
+    if (truthy((truthy(L.t = s_8.serving) ? s_8.tape : L.t))) {
+      return let_(s_8);
+    }
+    return point(s_8, neg(side_5), "body");
+  };
+  Referee_2.netTouch = function (s_9, side_6) {
+    if (truthy(s_9.over)) {
+      return undefined;
+    }
+    return point(s_9, neg(side_6), "netTouch");
+  };
+  Referee_2.droppedRacket = function (s_10, side_7) {
+    if (truthy(s_10.over)) {
+      return undefined;
+    }
+    return point(s_10, neg(side_7), "racketDropped");
+  };
+  Referee_2.interrupted = function (s_11) {
+    if (truthy(s_11.over)) {
+      return undefined;
+    }
+    return let_(s_11);
+  };
+  return Referee_2;
+})();
+
+export const Score = (() => {
+  let Score_2 = [];
+  Score_2.formats = { "full": { "games": 6, "lead": 2, "tieAt": 6, "sets": 2, "tieTo": 7, "lastSet": 0 }, "fullSuper": { "games": 6, "lead": 2, "tieAt": 6, "sets": 2, "tieTo": 7, "lastSet": 10 }, "set": { "games": 6, "lead": 2, "tieAt": 6, "sets": 1, "tieTo": 7, "lastSet": 0 }, "short": { "games": 3, "lead": 1, "tieAt": 99, "sets": 1, "tieTo": 7, "lastSet": 0 }, "tiebreak": { "games": 1, "lead": 1, "tieAt": 0, "sets": 1, "tieTo": 7, "lastSet": 0 } };
+  Score_2.order = ["tiebreak", "short", "set", "fullSuper", "full"];
+  Score_2.deuces = ["star", "golden", "advantage"];
+  function pairOf(seat) {
+    return ((seat <= 2) ? 1 : 2);
+  }
+  Score_2.new = function (format, deuce, first) {
+    let order = ((first === 1) ? [2, 4, 1, 3] : [4, 2, 3, 1]);
+    let f = get(Score_2.formats, format);
+    return { "format": format, "deuce": deuce, "points": [0, 0], "games": [0, 0], "sets": [0, 0], "history": [], "order": order, "turn": 1, "advantages": 0, "tie": (f.tieAt === 0), "tieTo": f.tieTo, "flipped": false, "right": undefined, "winner": 0 };
+  };
+  Score_2.server = function (s) {
+    let at = s.turn;
+    if (truthy(s.tie)) {
+      at = add(at, fdiv((add(add(s.points[0], s.points[1]), 1)), 2));
+    }
+    return get(s.order, add(mod((sub(at, 1)), 4), 1));
+  };
+  Score_2.deciding = function (s_2) {
+    if (truthy((truthy(L.t = (truthy(L.t = s_2.tie) ? L.t : (s_2.points[0] < 3))) ? L.t : !same(s_2.points[0], s_2.points[1])))) {
+      return false;
+    }
+    return ((s_2.deuce === "golden") || (((s_2.deuce === "star") && (s_2.advantages >= 2))));
+  };
+  Score_2.fromRight = function (s_3) {
+    if (truthy((truthy(L.t = Score_2.deciding(s_3)) ? (s_3.right !== undefined) : L.t))) {
+      return (s_3.right === true);
+    }
+    return (mod((add(s_3.points[0], s_3.points[1])), 2) === 0);
+  };
+  Score_2.receiver = function (s_4) {
+    let base = ((pairOf(Score_2.server(s_4)) === 1) ? 2 : 0);
+    return add(base, ((truthy(Score_2.fromRight(s_4)) ? 2 : 1)));
+  };
+  Score_2.choose = function (s_5, right) {
+    s_5.right = right;
+  };
+  function newGame(s_6) {
+    { const $r = [0, 0]; s_6.points[0] = $r[0]; s_6.points[1] = $r[1]; }
+    { const $r = [0, undefined]; s_6.advantages = $r[0]; s_6.right = $r[1]; }
+    s_6.turn = add(mod(s_6.turn, 4), 1);
+  }
+  function winGame(s_7, pair, out) {
+    let f_2 = get(Score_2.formats, s_7.format);
+    let wasTie = s_7.tie;
+    put(s_7.games, pair, add(get(s_7.games, pair), 1));
+    out.push({ "kind": "game", "pair": pair });
+    newGame(s_7);
+    s_7.tie = false;
+    let mine = get(s_7.games, pair), theirs = get(s_7.games, sub(3, pair));
+    let odd = (mod((add(mine, theirs)), 2) === 1);
+    if (truthy((truthy(L.t = wasTie) ? L.t : (((mine >= f_2.games) && (sub(mine, theirs) >= f_2.lead)))))) {
+      s_7.history.push([s_7.games[0], s_7.games[1]]);
+      put(s_7.sets, pair, add(get(s_7.sets, pair), 1));
+      out.push({ "kind": "set", "pair": pair });
+      if ((get(s_7.sets, pair) >= f_2.sets)) {
+        s_7.winner = pair;
+        out.push({ "kind": "match", "pair": pair });
+        return;
+      }
+      { const $r = [0, 0]; s_7.games[0] = $r[0]; s_7.games[1] = $r[1]; }
+      if ((((f_2.lastSet > 0) && (s_7.sets[0] === sub(f_2.sets, 1))) && (s_7.sets[1] === sub(f_2.sets, 1)))) {
+        { const $r = [true, f_2.lastSet]; s_7.tie = $r[0]; s_7.tieTo = $r[1]; }
+      }
+    } else if ((same(mine, f_2.tieAt) && same(theirs, f_2.tieAt))) {
+      { const $r = [true, f_2.tieTo]; s_7.tie = $r[0]; s_7.tieTo = $r[1]; }
+    }
+    if (truthy(odd)) {
+      s_7.flipped = !truthy(s_7.flipped);
+      out.push({ "kind": "ends", "pair": 0 });
+    }
+  }
+  Score_2.point = function (s_8, pair_2) {
+    let out_2 = [];
+    if ((s_8.winner !== 0)) {
+      return out_2;
+    }
+    let deciding = Score_2.deciding(s_8);
+    put(s_8.points, pair_2, add(get(s_8.points, pair_2), 1));
+    let mine_2 = get(s_8.points, pair_2), theirs_2 = get(s_8.points, sub(3, pair_2));
+    out_2.push({ "kind": "point", "pair": pair_2 });
+    if (truthy(s_8.tie)) {
+      if (((mine_2 >= s_8.tieTo) && (sub(mine_2, theirs_2) >= 2))) {
+        winGame(s_8, pair_2, out_2);
+      } else if ((mod((add(mine_2, theirs_2)), 6) === 0)) {
+        s_8.flipped = !truthy(s_8.flipped);
+        out_2.push({ "kind": "ends", "pair": 0 });
+      }
+      return out_2;
+    }
+    if (truthy((truthy(L.t = deciding) ? L.t : (((mine_2 >= 4) && (sub(mine_2, theirs_2) >= 2)))))) {
+      winGame(s_8, pair_2, out_2);
+    } else if (((mine_2 >= 4) && same(mine_2, theirs_2))) {
+      s_8.advantages = add(s_8.advantages, 1);
+      { const $r = [3, 3]; s_8.points[0] = $r[0]; s_8.points[1] = $r[1]; }
+    }
+    return out_2;
+  };
+  Score_2.call = function (s_9) {
+    if (truthy(s_9.tie)) {
+      return [str(s_9.points[0]), str(s_9.points[1])];
+    }
+    let names = ["0", "15", "30", "40"];
+    let a = s_9.points[0], b = s_9.points[1];
+    if ((a > 3)) {
+      return ["AD", "40"];
+    }
+    if ((b > 3)) {
+      return ["40", "AD"];
+    }
+    return [get(names, add(a, 1)), get(names, add(b, 1))];
+  };
+  Score_2.matchPoint = function (s_10) {
+    for (let pair_3 = 1, $e10 = 2; pair_3 <= $e10; pair_3 += 1) {
+      let t = Score_2.copy(s_10);
+      for (let $t11 = Score_2.point(t, pair_3), $k11 = listy($t11) ? null : keysOf($t11), $n11 = ($k11 || $t11).length, $i11 = 0; $i11 < $n11; $i11++) { const _ = $k11 ? $k11[$i11] : $i11 + 1, e = $k11 ? $t11[$k11[$i11]] : $t11[$i11];
+        if ((e.kind === "match")) {
+          return pair_3;
+        }
+      }
+    }
+    return 0;
+  };
+  Score_2.copy = function (s_11) {
+    let history = [];
+    for (let $t12 = s_11.history, $k12 = listy($t12) ? null : keysOf($t12), $n12 = ($k12 || $t12).length, $i12 = 0; $i12 < $n12; $i12++) { const __2 = $k12 ? $k12[$i12] : $i12 + 1, h = $k12 ? $t12[$k12[$i12]] : $t12[$i12];
+      history.push([h[0], h[1]]);
+    }
+    return { "format": s_11.format, "deuce": s_11.deuce, "points": [s_11.points[0], s_11.points[1]], "games": [s_11.games[0], s_11.games[1]], "sets": [s_11.sets[0], s_11.sets[1]], "history": history, "order": s_11.order, "turn": s_11.turn, "advantages": s_11.advantages, "tie": s_11.tie, "tieTo": s_11.tieTo, "flipped": s_11.flipped, "right": s_11.right, "winner": s_11.winner };
+  };
+  return Score_2;
+})();
+
+export const Walk = (() => {
+  let C = Config.Court;
+  let BODY = 0.25;
+  let Walk_2 = [];
+  Walk_2.OUT = 3.6;
+  Walk_2.isOut = function (p) {
+    return (Math.abs(p.x) > C.halfWidth);
+  };
+  function inGate(z) {
+    let a = Math.abs(z);
+    return ((a > add(C.gateFrom, 0.12)) && (a < sub(add(C.gateFrom, C.gateWidth), 0.12)));
+  }
+  Walk_2.step = function (p_2, dx, dz, side, keepOff) {
+    let x = add(p_2.x, dx), z_2 = add(p_2.z, dz);
+    let out = Walk_2.isOut(p_2);
+    let e = ((p_2.x < 0) ? (-1) : 1);
+    let gate = (truthy(L.t = inGate(p_2.z)) ? inGate(z_2) : L.t);
+    if (!truthy(out)) {
+      if (((Math.abs(x) > sub(C.halfWidth, BODY)) && !truthy(gate))) {
+        x = L.math_clamp(x, add(neg(C.halfWidth), BODY), sub(C.halfWidth, BODY));
+      }
+      if ((Math.abs(p_2.x) > sub(C.halfWidth, BODY))) {
+        z_2 = mul(L.math_clamp(Math.abs(z_2), add(C.gateFrom, 0.13), sub(add(C.gateFrom, C.gateWidth), 0.13)), (((p_2.z < 0) ? (-1) : 1)));
+      }
+      z_2 = L.math_clamp(z_2, add(neg(C.halfLength), BODY), sub(C.halfLength, BODY));
+    } else {
+      if (((Math.abs(x) < add(C.halfWidth, BODY)) && !truthy(gate))) {
+        x = mul(e, (add(C.halfWidth, BODY)));
+      }
+      x = L.math_clamp(x, sub(neg(C.halfWidth), Walk_2.OUT), add(C.halfWidth, Walk_2.OUT));
+      z_2 = L.math_clamp(z_2, neg(C.halfLength), C.halfLength);
+    }
+    if ((mul(z_2, side) < keepOff)) {
+      z_2 = mul(keepOff, side);
+    }
+    return V(x, 0, z_2);
+  };
+  Walk_2.route = function (p_3, goal, side_2) {
+    if (same(Walk_2.isOut(p_3), Walk_2.isOut(goal))) {
+      return goal;
+    }
+    let e_2 = (truthy(Walk_2.isOut(p_3)) ? (((p_3.x < 0) ? (-1) : 1)) : (((goal.x < 0) ? (-1) : 1)));
+    let z_3 = mul(side_2, (add(C.gateFrom, div(C.gateWidth, 2))));
+    if ((Math.abs(sub(p_3.z, z_3)) > 0.3)) {
+      return V(mul(e_2, (add(C.halfWidth, ((truthy(Walk_2.isOut(p_3)) ? 0.6 : (-0.6)))))), 0, z_3);
+    }
+    return V(goal.x, 0, z_3);
+  };
+  return Walk_2;
+})();
+
+export const Brain = (() => {
+  let STEP = BallSim.STEP;
+  let C = Config.Court, P = Config.Player;
+  let Brain_2 = [];
+  Brain_2.levels = [{ "react": 0.42, "speed": 3.7, "timing": 1.8, "aim": 0.55, "spot": 0.3, "smart": 0.3, "power": 0.8 }, { "react": 0.3, "speed": 4.4, "timing": 1.25, "aim": 0.34, "spot": 0.18, "smart": 0.6, "power": 0.88 }, { "react": 0.22, "speed": 5, "timing": 0.85, "aim": 0.2, "spot": 0.1, "smart": 0.85, "power": 0.94 }, { "react": 0.15, "speed": 5.6, "timing": 0.55, "aim": 0.12, "spot": 0.05, "smart": 1, "power": 0.98 }];
+  Brain_2.styles = { "patient": { "lob": 0.12, "smash": 0.12, "volley": 0, "glass": 0.45, "pace": (-0.15) }, "net": { "lob": 0, "smash": 0.3, "volley": 0.55, "glass": 0, "pace": 0 }, "smasher": { "lob": (-0.15), "smash": 0.85, "volley": 0.2, "glass": 0.1, "pace": 0.2 }, "lobber": { "lob": 0.34, "smash": 0.18, "volley": 0, "glass": 0.3, "pace": (-0.1) } };
+  Brain_2.styleOrder = ["patient", "net", "smasher", "lobber"];
+  function noise(m, Match_2) {
+    return mul((sub(add(add(Match_2.random(m), Match_2.random(m)), Match_2.random(m)), 1.5)), 1.35);
+  }
+  Brain_2.path = function (m_2) {
+    if (truthy(m_2.path)) {
+      return m_2.path;
+    }
+    let l = m_2.launch;
+    let b = BallSim.new(l.pos, l.vel, l.spin);
+    let ref = (truthy(l.ref) ? Referee.copy(l.ref) : undefined);
+    let points = [];
+    let bounces = 0, since = 9, back = false, wall = false, result = undefined;
+    for (let t = 1, $e13 = 1080; t <= $e13; t += 1) {
+      let hits = [];
+      BallSim.step(b, STEP, hits);
+      since = add(since, STEP);
+      for (let $t14 = hits, $k14 = listy($t14) ? null : keysOf($t14), $n14 = ($k14 || $t14).length, $i14 = 0; $i14 < $n14; $i14++) { const _ = $k14 ? $k14[$i14] : $i14 + 1, c = $k14 ? $t14[$k14[$i14]] : $t14[$i14];
+        if ((c.name === "Ground")) {
+          bounces = add(bounces, 1);
+          since = 0;
+          { const $r = [false, false]; back = $r[0]; wall = $r[1]; }
+        } else if (((c.surface === "glass") || (c.surface === "mesh"))) {
+          if ((Math.abs(c.normal.z) > 0.5)) {
+            back = true;
+          } else {
+            wall = true;
+          }
+        }
+        if (truthy((truthy(L.t = ref) ? !truthy(result) : L.t))) {
+          result = Referee.ball(ref, c);
+        }
+      }
+      if (truthy(result)) {
+        break;
+      }
+      if ((mod(t, 4) === 0)) {
+        points.push({ "tick": t, "pos": b.pos, "vz": b.vel.z, "vy": b.vel.y, "bounces": bounces, "since": since, "back": back, "wall": wall });
+      }
+    }
+    m_2.path = { "points": points, "result": result };
+    return m_2.path;
+  };
+  function speedOf(s) {
+    return mul(((truthy(s.human) ? P.speed : get(Brain_2.levels, s.level).speed)), s.feel.reach);
+  }
+  Brain_2.option = function (m_3, s_2, side, serving) {
+    let best = undefined, bestCost = Infinity;
+    let style = get(Brain_2.styles, s_2.style), react = (truthy(s_2.human) ? 0.2 : get(Brain_2.levels, s_2.level).react);
+    let atNet = (mul(s_2.pos.z, side) < 4.6), speed = speedOf(s_2);
+    let path = Brain_2.path(m_3);
+    for (let $t15 = path.points, $k15 = listy($t15) ? null : keysOf($t15), $n15 = ($k15 || $t15).length, $i15 = 0; $i15 < $n15; $i15++) { const __2 = $k15 ? $k15[$i15] : $i15 + 1, p = $k15 ? $t15[$k15[$i15]] : $t15[$i15];
+      let y = p.pos.y, z = mul(p.pos.z, side);
+      let t_2 = mul((sub(p.tick, m_3.tick)), STEP);
+      if ((((((t_2 > 0.05) && (z > 0.12)) && (y > 0.28)) && (y < sub(P.reachHigh, 0.12))) && (((p.bounces === 1) || (((p.bounces === 0) && !truthy(serving))))))) {
+        let over = (y > P.overhead);
+        let out = (Math.abs(p.pos.x) > add(C.halfWidth, 0.2));
+        if (((!truthy(((truthy(L.t = over) ? (p.vy > 0.5) : L.t))) && !truthy(((truthy(L.t = out) ? ((!truthy(m_3.outside) || (s_2.level < 3))) : L.t)))) && (z < add(C.halfLength, 0.1)))) {
+          for (let $t16 = [1, (-1)], $k16 = listy($t16) ? null : keysOf($t16), $n16 = ($k16 || $t16).length, $i16 = 0; $i16 < $n16; $i16++) { const __3 = $k16 ? $k16[$i16] : $i16 + 1, hand = $k16 ? $t16[$k16[$i16]] : $t16[$i16];
+            if ((!truthy(over) || (hand === 1))) {
+              let gap = mul(mul(mul(((truthy(over) ? P.overheadSide : P.idealSide)), hand), s_2.hand), side);
+              let x = sub(p.pos.x, gap), sz = add(z, 0.2);
+              if (!truthy(out)) {
+                x = L.math_clamp(x, (-4.7), 4.7);
+                sz = L.math_clamp(sz, 0.5, 9.65);
+              }
+              let spot = V(x, 0, mul(sz, side));
+              let miss = L.vector_magnitude(V(sub(x, (sub(p.pos.x, gap))), 0, (sub(sub(sz, z), 0.2))));
+              if ((miss < 0.45)) {
+                let way = L.vector_magnitude(sub(spot, s_2.pos));
+                if (truthy(out)) {
+                  way = add(add(Math.abs(sub(s_2.pos.z, mul(side, 0.6))), Math.abs(sub(spot.z, mul(side, 0.6)))), Math.abs(sub(spot.x, s_2.pos.x)));
+                }
+                let slack = sub(sub(div(t_2, m_3.pace), react), div(way, speed));
+                let cost = add(add(add(add(mul(way, 0.12), mul(t_2, 0.12)), miss), (((hand < 0) ? 0.12 : 0))), (((slack < 0) ? mul(neg(slack), 9) : ((slack < 0.15) ? mul((sub(0.15, slack)), 2) : 0))));
+                cost = add(cost, (truthy(over) ? add(mul(Math.abs(sub(y, 2.4)), 0.5), 0.5) : mul(Math.abs(sub(y, 1)), 0.6)));
+                if ((p.bounces === 0)) {
+                  cost = add(cost, sub(((truthy(atNet) ? (-0.75) : 0.95)), mul(style.volley, ((truthy(atNet) ? 1 : 0.6)))));
+                  if (truthy((truthy(L.t = over) ? (z < 6.8) : L.t))) {
+                    cost = sub(cost, 0.25);
+                  }
+                } else {
+                  if ((p.since < 0.2)) {
+                    cost = add(cost, 0.5);
+                  }
+                  if (truthy((truthy(L.t = p.back) ? L.t : p.wall))) {
+                    cost = sub(cost, add(0.2, style.glass));
+                  } else if ((z > 6.5)) {
+                    cost = add(cost, 0.25);
+                  }
+                }
+                if (truthy(out)) {
+                  cost = add(cost, 1.2);
+                }
+                if ((cost < bestCost)) {
+                  bestCost = cost;
+                  best = { "tick": p.tick, "spot": spot, "pos": p.pos, "cost": cost, "slack": slack, "bounced": (p.bounces > 0), "over": over, "back": p.back, "wall": p.wall, "out": out };
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return best;
+  };
+  function mates(m_4, pair) {
+    let list = [];
+    for (let $t17 = m_4.seats, $k17 = listy($t17) ? null : keysOf($t17), $n17 = ($k17 || $t17).length, $i17 = 0; $i17 < $n17; $i17++) { const __4 = $k17 ? $k17[$i17] : $i17 + 1, s_3 = $k17 ? $t17[$k17[$i17]] : $t17[$i17];
+      if (same(s_3.pair, pair)) {
+        list.push(s_3);
+      }
+    }
+    return list;
+  }
+  Brain_2.mates = mates;
+  let DEEP = { "lob": true, "serveFlat": true, "serveSlice": true, "chiquita": true, "contrapared": false };
+  let OVER = { "bandeja": true, "vibora": true, "rulo": true, "smash": true, "kick": true, "x3": true, "x4": true, "volley": true, "block": true, "drop": true, "counterDrop": true, "bajada": true };
+  Brain_2.launched = function (m_5, by, name_, Match_3) {
+    let hitters = (truthy(by) ? by.pair : 0);
+    let hitSide = (truthy(by) ? Match_3.sideOf(m_5, by.pair) : m_5.ref.hitter);
+    let stay = false;
+    for (let $t18 = ((hitters === 1) ? [2, 1] : [1, 2]), $k18 = listy($t18) ? null : keysOf($t18), $n18 = ($k18 || $t18).length, $i18 = 0; $i18 < $n18; $i18++) { const __5 = $k18 ? $k18[$i18] : $i18 + 1, pair_2 = $k18 ? $t18[$k18[$i18]] : $t18[$i18];
+      let side_2 = Match_3.sideOf(m_5, pair_2);
+      let team = mates(m_5, pair_2);
+      if ((len(team) > 0)) {
+        if (same(side_2, hitSide)) {
+          if (truthy(by)) {
+            let theirs = 0, n = 0;
+            for (let $t19 = m_5.seats, $k19 = listy($t19) ? null : keysOf($t19), $n19 = ($k19 || $t19).length, $i19 = 0; $i19 < $n19; $i19++) { const __6 = $k19 ? $k19[$i19] : $i19 + 1, s_4 = $k19 ? $t19[$k19[$i19]] : $t19[$i19];
+              if (!same(s_4.pair, pair_2)) {
+                theirs = add(theirs, Math.abs(s_4.pos.z));
+                n = add(n, 1);
+              }
+            }
+            let free = ((n === 0) || (div(theirs, n) > 5.4));
+            let up = (!truthy(stay) && ((((get(DEEP, name_) === true) || (get(OVER, name_) === true)) || free)));
+            for (let $t20 = team, $k20 = listy($t20) ? null : keysOf($t20), $n20 = ($k20 || $t20).length, $i20 = 0; $i20 < $n20; $i20++) { const __7 = $k20 ? $k20[$i20] : $i20 + 1, s_5 = $k20 ? $t20[$k20[$i20]] : $t20[$i20];
+              s_5.push = up;
+              s_5.brain.plan = undefined;
+            }
+          }
+        } else {
+          let serving_2 = m_5.ref.serving;
+          let result_2 = Brain_2.path(m_5).result;
+          let leave = ((result_2 !== undefined) && same(result_2.winner, side_2));
+          let pick = undefined, take = undefined;
+          for (let $t21 = team, $k21 = listy($t21) ? null : keysOf($t21), $n21 = ($k21 || $t21).length, $i21 = 0; $i21 < $n21; $i21++) { const __8 = $k21 ? $k21[$i21] : $i21 + 1, s_6 = $k21 ? $t21[$k21[$i21]] : $t21[$i21];
+            let allowed = (truthy(L.t = (!truthy(serving_2) || m_5.drill)) ? L.t : same(Score.receiver(m_5.score), s_6.id));
+            let o = (truthy(allowed) ? Brain_2.option(m_5, s_6, side_2, serving_2) : undefined);
+            s_6.brain.plan = undefined;
+            if (truthy(o)) {
+              let cost_2 = add(o.cost, ((truthy(s_6.human) ? (-0.35) : 0)));
+              if ((((mul(o.pos.x, side_2) < 0)) === s_6.left)) {
+                cost_2 = sub(cost_2, 0.12);
+              }
+              if ((!truthy(take) || (cost_2 < take.score))) {
+                o.score = cost_2;
+                { const $r = [s_6, o]; pick = $r[0]; take = $r[1]; }
+              }
+            }
+          }
+          if (truthy((truthy(L.t = (truthy(L.t = (truthy(L.t = leave) ? pick : L.t)) ? !truthy(pick.human) : L.t)) ? (Match_3.random(m_5) < get(Brain_2.levels, pick.level).smart) : L.t))) {
+            { const $r = [undefined, undefined]; pick = $r[0]; take = $r[1]; }
+          }
+          if (truthy((truthy(L.t = pick) ? !truthy(pick.human) : L.t))) {
+            let l_2 = get(Brain_2.levels, pick.level);
+            pick.brain.plan = take;
+            pick.brain.wait = l_2.react;
+            pick.brain.lead = Math.floor(div((add(P.swingLead, mul(mul(noise(m_5, Match_3), l_2.timing), P.swingWindow))), STEP));
+            pick.brain.off = V(mul(noise(m_5, Match_3), l_2.spot), 0, mul(mul(noise(m_5, Match_3), l_2.spot), 0.6));
+          }
+          if (truthy(take)) {
+            let up_2 = (mul(take.spot.z, side_2) < 4.8);
+            for (let $t22 = team, $k22 = listy($t22) ? null : keysOf($t22), $n22 = ($k22 || $t22).length, $i22 = 0; $i22 < $n22; $i22++) { const __9 = $k22 ? $k22[$i22] : $i22 + 1, s_7 = $k22 ? $t22[$k22[$i22]] : $t22[$i22];
+              s_7.push = up_2;
+            }
+            if (((name_ === "lob") && !truthy(take.bounced))) {
+              for (let $t23 = m_5.seats, $k23 = listy($t23) ? null : keysOf($t23), $n23 = ($k23 || $t23).length, $i23 = 0; $i23 < $n23; $i23++) { const __10 = $k23 ? $k23[$i23] : $i23 + 1, x_2 = $k23 ? $t23[$k23[$i23]] : $t23[$i23];
+                if (!same(x_2.pair, pair_2)) {
+                  x_2.push = false;
+                }
+              }
+              stay = true;
+            }
+          }
+          for (let $t24 = team, $k24 = listy($t24) ? null : keysOf($t24), $n24 = ($k24 || $t24).length, $i24 = 0; $i24 < $n24; $i24++) { const __11 = $k24 ? $k24[$i24] : $i24 + 1, s_8 = $k24 ? $t24[$k24[$i24]] : $t24[$i24];
+            if (!same(s_8, pick)) {
+              s_8.brain.wait = (truthy(s_8.human) ? 0 : get(Brain_2.levels, s_8.level).react);
+            }
+          }
+        }
+      }
+    }
+  };
+  Brain_2.decide = function (m_6, s_9, o_2, Match_4) {
+    let side_3 = Match_4.sideOf(m_6, s_9.pair), style_2 = get(Brain_2.styles, s_9.style), l_3 = get(Brain_2.levels, s_9.level);
+    function r() {
+      return Match_4.random(m_6);
+    }
+    let far = 0, n_2 = 0, sum = 0;
+    for (let $t25 = m_6.seats, $k25 = listy($t25) ? null : keysOf($t25), $n25 = ($k25 || $t25).length, $i25 = 0; $i25 < $n25; $i25++) { const __12 = $k25 ? $k25[$i25] : $i25 + 1, x_3 = $k25 ? $t25[$k25[$i25]] : $t25[$i25];
+      if (!same(x_3.pair, s_9.pair)) {
+        far = add(far, Math.abs(x_3.pos.z));
+        sum = add(sum, mul(x_3.pos.x, side_3));
+        n_2 = add(n_2, 1);
+      }
+    }
+    let depth = ((n_2 > 0) ? div(far, n_2) : 7.5), middle = ((n_2 > 0) ? div(sum, n_2) : 0);
+    let theyHoldNet = (depth < 4.8);
+    let z_2 = mul(o_2.spot.z, side_3), y_2 = o_2.pos.y;
+    let order = { "charge": add(0.45, style_2.pace), "aimX": 0, "aimZ": 0.75, "lob": false, "touch": false };
+    let corner = mul((((middle > 0.4) ? (-1) : ((middle < (-0.4)) ? 1 : ((r() < 0.5) ? (-1) : 1)))), (add(0.55, mul(0.3, r()))));
+    let late = (o_2.slack < 0.05);
+    if (truthy((truthy(L.t = o_2.over) ? !truthy(s_9.coach) : L.t))) {
+      order.aimX = corner;
+      let easy = mul((((z_2 < 2.6) ? 0.5 : ((z_2 < 3.6) ? 0.22 : 0.02))), l_3.smart);
+      let appetite = add(mul(style_2.smash, (((z_2 < 3.4) ? 0.9 : ((z_2 < 4.6) ? 0.4 : 0.1)))), easy);
+      if ((!truthy(late) && (r() < appetite))) {
+        order.charge = 1;
+        if ((r() < 0.5)) {
+          order.aimX = mul(0.15, (((r() < 0.5) ? (-1) : 1)));
+        } else {
+          order.aimX = mul(0.95, (((corner < 0) ? (-1) : 1)));
+        }
+      } else if ((r() < mul(0.3, l_3.smart))) {
+        order.charge = 0.68;
+        order.aimZ = 0.7;
+      } else if ((r() < mul(0.12, l_3.smart))) {
+        order.touch = true;
+        order.aimX = mul(0.9, (((corner < 0) ? (-1) : 1)));
+      } else {
+        order.charge = 0.25;
+        order.aimZ = 0.85;
+      }
+    } else if (truthy(s_9.coach)) {
+      for (let $t26 = m_6.seats, $k26 = listy($t26) ? null : keysOf($t26), $n26 = ($k26 || $t26).length, $i26 = 0; $i26 < $n26; $i26++) { const __13 = $k26 ? $k26[$i26] : $i26 + 1, x_4 = $k26 ? $t26[$k26[$i26]] : $t26[$i26];
+        if (!same(x_4.pair, s_9.pair)) {
+          order.aimX = add(mul(div(mul(x_4.pos.x, side_3), 4.3), 0.7), mul((sub(r(), 0.5)), 0.7));
+        }
+      }
+      order.charge = add(0.15, mul(0.15, r()));
+      order.aimZ = add(0.35, mul(0.4, r()));
+    } else if (!truthy(o_2.bounced)) {
+      order.aimX = corner;
+      if ((y_2 < 0.75)) {
+        order.charge = 0.2;
+        order.aimX = mul(order.aimX, 0.5);
+        order.aimZ = 0.6;
+      } else if ((((z_2 < 3.5) && (depth > 6)) && (r() < mul(0.12, l_3.smart)))) {
+        order.touch = true;
+        order.charge = 0.1;
+      } else {
+        order.charge = add(add(0.5, mul(0.5, L.math_clamp(sub(y_2, 0.9), 0, 1))), style_2.pace);
+        order.aimZ = 0.85;
+      }
+    } else if (((z_2 < 4.2) && (y_2 > 0.5))) {
+      order.touch = (r() < mul(0.4, l_3.smart));
+      order.charge = 0.3;
+      order.aimX = corner;
+    } else {
+      let lob = add(add(((truthy(theyHoldNet) ? 0.2 : 0.04)), style_2.lob), ((truthy(late) ? 0.25 : 0)));
+      if (truthy((truthy(L.t = (truthy(L.t = (truthy(L.t = o_2.back) ? (y_2 > 1.3) : L.t)) ? !truthy(late) : L.t)) ? (r() < add(0.55, style_2.pace)) : L.t))) {
+        order.charge = add(0.6, mul(0.3, r()));
+        order.aimX = (truthy(theyHoldNet) ? mul(corner, 0.6) : corner);
+      } else if ((r() < lob)) {
+        order.lob = true;
+        order.charge = add(0.3, mul(0.5, r()));
+        order.aimX = mul(corner, 0.8);
+        order.aimZ = 0.7;
+      } else if (truthy((truthy(L.t = (truthy(L.t = theyHoldNet) ? (y_2 < 1.15) : L.t)) ? (r() < mul(0.3, l_3.smart)) : L.t))) {
+        order.touch = true;
+        order.charge = 0.2;
+        order.aimX = mul(corner, 0.5);
+        order.aimZ = 0.5;
+      } else {
+        order.aimX = (truthy(theyHoldNet) ? mul(corner, 0.45) : corner);
+        order.aimZ = (truthy(theyHoldNet) ? 0.45 : 0.85);
+        order.charge = L.math_clamp(add(add(0.4, style_2.pace), mul(0.2, r())), 0.15, 0.9);
+      }
+    }
+    order.aimX = L.math_clamp(add(order.aimX, mul(noise(m_6, Match_4), l_3.aim)), (-1), 1);
+    order.aimZ = L.math_clamp(add(order.aimZ, mul(noise(m_6, Match_4), l_3.aim)), 0, 1);
+    order.charge = L.math_clamp(order.charge, 0, 1);
+    return order;
+  };
+  function serve(m_7, s_10, dt, Match_5) {
+    let b_2 = s_10.brain;
+    b_2.count = add(((truthy(L.t = b_2.count) ? L.t : 0)), dt);
+    if ((m_7.stage === "ready")) {
+      if ((b_2.count > 1.1)) {
+        b_2.count = 0;
+        Match_5.press(m_7, s_10.id);
+      }
+    } else if (((((m_7.stage === "drop") && !truthy(s_10.hit)) && (m_7.flight.bounces === 1)) && (m_7.ball.vel.y < 0.9))) {
+      let l_4 = get(Brain_2.levels, s_10.level), second = (m_7.attempt === 2);
+      let glass = (Match_5.random(m_7) < 0.65);
+      let side_4 = Match_5.sideOf(m_7, s_10.pair);
+      let box = mul(((truthy(Score.fromRight(m_7.score)) ? (-1) : 1)), side_4);
+      let wide = (truthy(glass) ? 0.75 : (-0.65));
+      Match_5.swing(m_7, s_10.id, { "charge": add(((truthy(second) ? 0.3 : 0.5)), mul(Match_5.random(m_7), 0.25)), "aimX": add(mul(mul(wide, box), side_4), mul(noise(m_7, Match_5), l_4.aim)), "aimZ": add(0.55, mul(mul(noise(m_7, Match_5), l_4.aim), 1.6)), "lob": false, "touch": (Match_5.random(m_7) < 0.65) });
+    }
+  }
+  Brain_2.think = function (m_8, s_11, dt_2, Match_6) {
+    let side_5 = Match_6.sideOf(m_8, s_11.pair), b_3 = s_11.brain;
+    if (((!truthy(m_8.drill) && same(Score.server(m_8.score), s_11.id)) && (((m_8.stage === "ready") || (m_8.stage === "drop"))))) {
+      s_11.run = 0;
+      return serve(m_8, s_11, dt_2, Match_6);
+    }
+    let goal = s_11.pos;
+    if ((m_8.stage === "live")) {
+      b_3.wait = sub(((truthy(L.t = b_3.wait) ? L.t : 0)), dt_2);
+      let plan = b_3.plan;
+      if (truthy((truthy(L.t = plan) ? !same(m_8.ref.hitter, side_5) : L.t))) {
+        goal = add(plan.spot, b_3.off);
+        if (((!truthy(s_11.hit) && (s_11.busy <= 0)) && (m_8.tick >= sub(plan.tick, b_3.lead)))) {
+          Match_6.swing(m_8, s_11.id, Brain_2.decide(m_8, s_11, plan, Match_6));
+          b_3.plan = undefined;
+        }
+      } else {
+        let up_3 = s_11.push;
+        for (let $t27 = m_8.seats, $k27 = listy($t27) ? null : keysOf($t27), $n27 = ($k27 || $t27).length, $i27 = 0; $i27 < $n27; $i27++) { const __14 = $k27 ? $k27[$i27] : $i27 + 1, x_5 = $k27 ? $t27[$k27[$i27]] : $t27[$i27];
+          if (truthy((truthy(L.t = (same(x_5.pair, s_11.pair) && x_5.human)) ? !same(x_5.id, s_11.id) : L.t))) {
+            up_3 = (mul(x_5.pos.z, side_5) < 5);
+          }
+        }
+        let home = Match_6.home(m_8, s_11, (truthy(up_3) ? add(2.5, (((s_11.style === "smasher") ? 0.4 : 0))) : 7.3));
+        let pull = (truthy(m_8.ball) ? mul(L.math_clamp(m_8.ball.pos.x, (-4), 4), 0.22) : 0);
+        goal = V(L.math_clamp(add(home.x, pull), (-4.4), 4.4), 0, home.z);
+      }
+      if (truthy(s_11.hit)) {
+        goal = s_11.pos;
+      } else if (truthy((truthy(L.t = m_8.ball) ? (m_8.tick > 20) : L.t))) {
+        let p_2 = m_8.ball.pos, v = m_8.ball.vel;
+        let rx = sub(s_11.pos.x, p_2.x), rz = sub(s_11.pos.z, p_2.z), sp = Math.sqrt(add(mul(v.x, v.x), mul(v.z, v.z)));
+        if (((p_2.y < 2.1) && (sp > 1))) {
+          let ahead = div((add(mul(rx, v.x), mul(rz, v.z))), sp), wide_2 = div((sub(mul(rx, v.z), mul(rz, v.x))), sp);
+          if ((((ahead > 0) && (ahead < mul(sp, 0.45))) && (Math.abs(wide_2) < 0.5))) {
+            let e = ((wide_2 < 0) ? (-1) : 1);
+            goal = add(s_11.pos, mul(V(mul(div(v.z, sp), e), 0, mul(div(neg(v.x), sp), e)), 0.8));
+          }
+        }
+      }
+      if (truthy(((b_3.wait > 0) && plan))) {
+        goal = s_11.pos;
+      }
+    } else if ((m_8.stage !== "dead")) {
+      return;
+    }
+    if (truthy((truthy(L.t = Walk.isOut(s_11.pos)) ? L.t : Walk.isOut(goal)))) {
+      goal = Walk.route(s_11.pos, goal, side_5);
+    }
+    let gap_2 = sub(goal, s_11.pos);
+    let far_2 = L.vector_magnitude(gap_2);
+    let want = ((far_2 < 0.03) ? 0 : Math.min(speedOf(s_11), mul(far_2, 9)));
+    s_11.run = add(s_11.run, L.math_clamp(sub(want, s_11.run), mul((-22), dt_2), mul(14, dt_2)));
+    if (((far_2 > 0.001) && (s_11.run > 0.02))) {
+      let go = mul(gap_2, (div(Math.min(mul(s_11.run, dt_2), far_2), far_2)));
+      s_11.pos = Walk.step(s_11.pos, go.x, go.z, side_5, 0.45);
+    }
+  };
+  return Brain_2;
+})();
+
+export const CameraMath = (() => {
+  let CameraMath_2 = [];
+  CameraMath_2.modes = { "Full": { "strength": 1, "maxSpeed": 7.5, "limit": Math.PI }, "Soft": { "strength": 0.75, "maxSpeed": 4, "limit": L.math_rad(125) }, "Off": { "strength": 0, "maxSpeed": 4, "limit": Math.PI } };
+  CameraMath_2.order = ["Full", "Soft", "Off"];
+  CameraMath_2.wrap = function (a) {
+    return sub(mod((add(a, Math.PI)), (mul(2, Math.PI))), Math.PI);
+  };
+  CameraMath_2.damp = function (now, goal, vel, time, maxSpeed, dt) {
+    let w = div(2, Math.max(time, 0.001));
+    let x = mul(w, dt);
+    let decay = div(1, (add(add(add(1, x), mul(mul(0.48, x), x)), mul(mul(mul(0.235, x), x), x))));
+    let gap = L.math_clamp(sub(now, goal), mul(neg(maxSpeed), time), mul(maxSpeed, time));
+    let aim = sub(now, gap);
+    let temp = mul((add(vel, mul(w, gap))), dt);
+    let out = add(aim, mul((add(gap, temp)), decay));
+    return [out, mul((sub(vel, mul(w, temp))), decay)];
+  };
+  CameraMath_2.angles = function (eye, at) {
+    let d = sub(at, eye);
+    let flat = Math.sqrt(add(mul(d.x, d.x), mul(d.z, d.z)));
+    return [Math.atan2(neg(d.x), neg(d.z)), Math.atan2(d.y, Math.max(flat, 0.35))];
+  };
+  CameraMath_2.goal = function (eye_2, ball, mode, was) {
+    let [yaw, pitch] = CameraMath_2.angles(eye_2, ball);
+    if ((((Math.abs(yaw) > L.math_rad(140)) && (mul(yaw, was) < 0)) && (Math.abs(was) > L.math_rad(40)))) {
+      yaw = add(yaw, ((was > 0) ? mul(2, Math.PI) : mul((-2), Math.PI)));
+    }
+    yaw = L.math_clamp(mul(yaw, mode.strength), sub(neg(mode.limit), 0.7), add(mode.limit, 0.7));
+    return [yaw, L.math_clamp(mul(mul(pitch, mode.strength), 0.8), L.math_rad((-50)), L.math_rad(60))];
+  };
+  return CameraMath_2;
+})();
+
+export const Drills = (() => {
+  function d(id, group, kind, skill, level, balls, o) {
+    return { "id": id, "group": group, "kind": kind, "skill": skill, "level": level, "balls": balls, "from": (truthy(L.t = o.from) ? L.t : [0, 1, (-7)]), "target": (truthy(L.t = o.target) ? L.t : [1.2, 6.3]), "jitter": (truthy(L.t = o.jitter) ? L.t : [0.8, 0.3]), "speed": (truthy(L.t = o.speed) ? L.t : 11), "top": (truthy(L.t = o.top) ? L.t : 0), "clear": (truthy(L.t = o.clear) ? L.t : 0.4), "mirror": (o.mirror !== false), "stand": (truthy(L.t = o.stand) ? L.t : [0.6, 7.2]), "want": (truthy(L.t = o.want) ? L.t : []), "zone": (truthy(L.t = o.zone) ? L.t : []), "walls": (truthy(L.t = o.walls) ? L.t : []), "serve": (o.serve === true) };
+  }
+  let Drills_2 = [];
+  let BACK = "BackGlass", SIDE = "SideGlass";
+  Drills_2.list = [d("back", "glass", "shot", "glass", 1, 10, { "from": [0, 1.2, (-7)], "target": [1.4, 7.6], "jitter": [1.2, 0.3], "speed": 13, "top": (-20), "walls": [BACK], "want": ["backExit", "bajada", "doubleExit"], "zone": [(-5), 5, 5, 10] }), d("side", "glass", "shot", "glass", 1, 10, { "from": [(-3.2), 1.1, (-6)], "target": [4, 6.9], "jitter": [0.15, 0.2], "speed": 13, "clear": 0.35, "walls": [SIDE], "want": ["sideExit", "doubleExit"], "zone": [(-5), 5, 5, 10] }), d("corner", "glass", "shot", "glass", 2, 10, { "from": [(-3.4), 1.2, (-6)], "target": [3.7, 7], "jitter": [0.15, 0.15], "speed": 15, "clear": 0.3, "walls": [SIDE, BACK], "want": ["doubleExit", "backExit", "bajada"], "zone": [(-5), 5, 4, 10] }), d("bajada", "glass", "shot", "glass", 3, 8, { "from": [0, 0.9, (-6.5)], "target": [1.2, 6.9], "jitter": [1.2, 0.2], "speed": 8.6, "top": 60, "clear": 3, "walls": [BACK], "want": ["bajada"], "zone": [(-5), 5, 5, 10], "stand": [0.6, 7] }), d("contrapared", "glass", "shot", "glass", 4, 8, { "from": [0, 0.9, (-6)], "target": [0.6, 9.1], "jitter": [1, 0.1], "speed": 6.6, "top": (-40), "clear": 2.2, "want": ["contrapared"], "stand": [0.2, 8.6] }), d("volley", "net", "shot", "net", 1, 10, { "target": [0.8, 7.4], "speed": 14, "clear": 0.32, "want": ["volley", "block"], "zone": [1.5, 5, 6, 10], "stand": [0, 2.6] }), d("dropvolley", "net", "shot", "net", 3, 8, { "target": [0.7, 6.8], "speed": 13, "clear": 0.32, "want": ["drop"], "zone": [(-5), 5, 0, 3.6], "stand": [0, 2.4] }), d("reflex", "net", "endless", "reflex", 1, 0, { "target": [0, 7], "jitter": [2, 0.8], "speed": 11, "clear": 0.34, "want": ["volley", "block"], "stand": [0, 2.6] }), d("bandeja", "air", "shot", "air", 1, 8, { "from": [0, 0.9, (-6.5)], "target": [0.8, 6.4], "jitter": [1, 0.3], "speed": 6.6, "clear": 2.4, "want": ["bandeja"], "zone": [(-5), 5, 6.5, 10], "stand": [0.4, 3.4] }), d("vibora", "air", "shot", "air", 3, 8, { "from": [0, 0.9, (-6.5)], "target": [0.8, 6.4], "jitter": [1, 0.3], "speed": 6.6, "clear": 2.4, "want": ["vibora"], "zone": [(-5), 5, 5.5, 10], "stand": [0.4, 3.8] }), d("smash", "air", "shot", "air", 2, 8, { "from": [0, 0.9, (-6.5)], "target": [0.6, 4.4], "jitter": [1, 0.2], "speed": 5.8, "clear": 2.4, "want": ["smash", "kick", "x3", "x4"], "stand": [0.2, 2.6] }), d("lob", "tactic", "shot", "lob", 1, 8, { "from": [0, 1, (-3)], "target": [1, 6.6], "jitter": [1.4, 0.4], "speed": 10, "clear": 0.3, "want": ["lob"], "zone": [(-5), 5, 6.5, 10] }), d("chiquita", "tactic", "shot", "lob", 2, 8, { "from": [0, 1, (-3)], "target": [1, 6.4], "jitter": [1.4, 0.4], "speed": 10, "clear": 0.3, "want": ["chiquita"], "zone": [(-5), 5, 1.5, 4.8] }), d("return", "tactic", "shot", "serve", 1, 8, { "from": [(-1.2), 0.8, (-7.4)], "target": [2.4, 5.2], "jitter": [1, 0.4], "speed": 14, "top": (-20), "clear": 0.12, "stand": [2.6, 8], "serve": true, "mirror": true, "zone": [(-5), 5, 5, 10] }), d("serve", "tactic", "serve", "serve", 1, 8, { "zone": [2.6, 5, 3.5, 7] }), d("read1", "head", "read", "read", 1, 8, { "from": [0, 1.2, (-7)], "target": [1.2, 7.5], "jitter": [1.8, 0.5], "speed": 13, "top": (-20), "walls": [BACK] }), d("read2", "head", "read", "read", 2, 8, { "from": [(-3.3), 1.2, (-6)], "target": [3.8, 6.9], "jitter": [0.35, 0.4], "speed": 14, "clear": 0.32, "walls": [SIDE] }), d("decide", "head", "decide", "mind", 1, 8, []), d("place", "head", "place", "mind", 1, 6, []), d("rally", "net", "rally", "rally", 1, 0, { "target": [0.8, 6.4], "jitter": [1, 0.4], "speed": 10, "clear": 0.5, "stand": [0.8, 7] })];
+  Drills_2.find = function (id_2) {
+    for (let $t28 = Drills_2.list, $k28 = listy($t28) ? null : keysOf($t28), $n28 = ($k28 || $t28).length, $i28 = 0; $i28 < $n28; $i28++) { const _ = $k28 ? $k28[$i28] : $i28 + 1, x = $k28 ? $t28[$k28[$i28]] : $t28[$i28];
+      if (same(x.id, id_2)) {
+        return x;
+      }
+    }
+    return Drills_2.list[0];
+  };
+  Drills_2.scenes = [{ "id": "s1", "me": [2.2, 8.2], "mate": [(-2.4), 7.6], "a": [(-2.3), 2.4], "b": [2.3, 2.4], "ball": [1.6, 1, 8], "options": ["a_lob", "a_hard", "a_drop"], "best": "a_lob", "ok": "" }, { "id": "s2", "me": [2.2, 8.4], "mate": [(-2.4), 7.6], "a": [(-2.3), 4.6], "b": [2.3, 4.8], "ball": [1.7, 0.5, 8.1], "options": ["a_chiquita", "a_hard", "a_smash"], "best": "a_chiquita", "ok": "" }, { "id": "s3", "me": [2.2, 3.6], "mate": [(-2.4), 3.2], "a": [(-2.3), 8], "b": [2.3, 8], "ball": [2, 2.5, 4], "options": ["a_bandeja", "a_smash", "a_glass"], "best": "a_bandeja", "ok": "" }, { "id": "s4", "me": [1.8, 1.9], "mate": [(-2.4), 2.4], "a": [(-2.3), 7.6], "b": [2.3, 8], "ball": [1.7, 2.6, 1.7], "options": ["a_smash", "a_bandeja", "a_lob"], "best": "a_smash", "ok": "" }, { "id": "s5", "me": [2.2, 6.6], "mate": [(-2.4), 6.4], "a": [(-2.3), 3], "b": [2.3, 3], "ball": [2, 1.7, 5.8], "options": ["a_glass", "a_volley", "a_smash"], "best": "a_glass", "ok": "" }, { "id": "s6", "me": [2.2, 2.4], "mate": [(-2.4), 2.4], "a": [(-2.3), 7.8], "b": [2.3, 8], "ball": [1.6, 0.5, 2], "options": ["a_deepsoft", "a_hard", "a_drop"], "best": "a_deepsoft", "ok": "" }, { "id": "s7", "me": [2.2, 2.4], "mate": [(-2.4), 2.4], "a": [(-2.3), 9], "b": [2.3, 8.8], "ball": [1.6, 1.2, 2.1], "options": ["a_corner", "a_drop", "a_middleback"], "best": "a_corner", "ok": "a_drop" }, { "id": "s8", "me": [2.4, 9], "mate": [(-2.4), 7.6], "a": [(-2.3), 2], "b": [2.3, 2], "ball": [2.4, 0.5, 9.5], "options": ["a_contrapared", "a_hard", "a_wait"], "best": "a_contrapared", "ok": "" }, { "id": "s9", "me": [2.2, 8], "mate": [(-2.4), 7.6], "a": [(-2.3), 7.4], "b": [2.3, 7.6], "ball": [1.7, 0.9, 7.6], "options": ["a_deepup", "a_drop", "a_hard"], "best": "a_deepup", "ok": "a_lob" }, { "id": "s10", "me": [2.2, 7.6], "mate": [(-2.4), 7.6], "a": [(-2.3), 2.2], "b": [2.3, 2.2], "ball": [1.9, 1.7, 7.9], "options": ["a_bajada", "a_drop", "a_wait"], "best": "a_bajada", "ok": "" }, { "id": "s11", "me": [2.2, 5], "mate": [(-2.4), 2.6], "a": [(-2.3), 7.8], "b": [2.3, 7.8], "ball": [2.1, 2.7, 5.6], "options": ["a_bandeja", "a_smash", "a_volley"], "best": "a_bandeja", "ok": "" }, { "id": "s12", "me": [2.2, 7.6], "mate": [(-2.4), 7.6], "a": [(-0.6), 2.2], "b": [3.4, 2.4], "ball": [1.8, 0.9, 7.6], "options": ["a_middle", "a_atbody", "a_drop"], "best": "a_middle", "ok": "a_lob" }];
+  Drills_2.spots = [{ "id": "p1", "mate": [(-2.2), 2.6], "a": [(-2.3), 7.8], "b": [2.3, 8], "ball": [2, 0.8, (-8)], "start": [2.4, 6], "best": [2.2, 2.6] }, { "id": "p2", "mate": [(-2.2), 7.6], "a": [(-2.3), 2.4], "b": [2.3, 2.4], "ball": [2, 1.1, (-2.2)], "start": [2.4, 4], "best": [2.3, 7.5] }, { "id": "p3", "mate": [(-3), 2.6], "a": [(-3.4), 8], "b": [1.6, 7.8], "ball": [(-3.6), 0.8, (-8.2)], "start": [3.4, 2.6], "best": [1.2, 2.6] }, { "id": "p4", "mate": [(-2.4), 7.4], "a": [(-2.3), 2.6], "b": [2.3, 3], "ball": [2.2, 2.6, (-3)], "start": [2.4, 3], "best": [2.3, 7.7] }, { "id": "p5", "mate": [(-2.2), 2.6], "a": [(-2.4), 7.6], "b": [2.3, 8], "ball": [1.6, 0.9, (-7.5)], "start": [1.6, 7.5], "best": [2.2, 2.7] }, { "id": "p6", "mate": [(-0.6), 7.6], "a": [(-2.3), 2.4], "b": [2.3, 2.6], "ball": [(-2.2), 1.1, (-2.3)], "start": [3.8, 7.6], "best": [2.8, 7.5] }];
+  Drills_2.sessions = [{ "id": "quick", "minutes": 5, "list": ["read1", "decide", "volley"] }, { "id": "full", "minutes": 10, "list": ["read1", "back", "decide", "bandeja", "lob", "reflex"] }, { "id": "deep", "minutes": 15, "list": ["read2", "side", "corner", "place", "decide", "chiquita", "bandeja", "serve", "reflex"] }];
+  Drills_2.skills = ["read", "glass", "net", "air", "lob", "serve", "mind", "reflex"];
+  return Drills_2;
+})();
+
+export const Shots = (() => {
+  let R = Config.Ball.radius, G = Config.Ball.gravity;
+  let Shots_2 = [];
+  function kind(soft, hard, top, side, clear, depth, risk) {
+    return { "soft": soft, "hard": hard, "top": top, "side": side, "clear": clear, "depth": depth, "risk": risk };
+  }
+  Shots_2.kinds = { "serveFlat": kind(13, 19, 0, 0, 0.12, 5.6, 0.5), "serveSlice": kind(11, 16, (-70), 90, 0.12, 5.8, 0.4), "forehand": kind(11, 19, 90, 0, 0.25, 7.6, 0.4), "backhand": kind(10.5, 17.5, 40, 0, 0.25, 7.4, 0.4), "slice": kind(9.5, 15, (-110), 0, 0.2, 7.6, 0.35), ["return"]: kind(10.5, 17, 30, 0, 0.3, 7.4, 0.4), "volley": kind(11, 18, (-60), 0, 0.15, 7.8, 0.3), "block": kind(8.5, 11, (-30), 0, 0.2, 6.4, 0.15), "half": kind(8.5, 13, 10, 0, 0.25, 6.6, 0.6), "lob": kind(6.2, 7.6, (-20), 0, 2.6, 8.4, 0.35), "chiquita": kind(7.6, 9.5, 35, 0, 0.1, 3.4, 0.4), "drop": kind(4.6, 6, (-90), 0, 0.18, 1.9, 0.65), "counterDrop": kind(4.2, 5.6, (-40), 40, 0.15, 1.5, 0.6), "backExit": kind(10, 17, 50, 0, 0.3, 7.6, 0.3), "sideExit": kind(9.5, 16, 40, 0, 0.3, 7.4, 0.35), "doubleExit": kind(8.5, 14, 20, 0, 0.35, 7.2, 0.4), "bajada": kind(15, 23, 40, 0, 0.1, 7.2, 0.6), "contrapared": kind(9, 13, 0, 0, 0.4, 6.8, 0.75), "bandeja": kind(12, 17, (-90), 40, 0.3, 8.2, 0.25), "vibora": kind(16, 22, (-50), 170, 0.12, 7.6, 0.5), "rulo": kind(12, 17, 70, (-170), 0.25, 7.2, 0.5), "smash": kind(22, 33, 20, 0, 0.05, 6.6, 0.6), "kick": kind(22, 34, 200, 0, 0.05, 6, 0.75), "x3": kind(22, 36, 220, 60, 0.05, 5, 0.85), "x4": kind(24, 38, 150, 0, 0.05, 3, 0.9), "recovery": kind(6, 10, 0, 0, 1.2, 6, 0.6) };
+  Shots_2.choose = function (m) {
+    if (truthy(m.outside)) {
+      return "recovery";
+    }
+    if (truthy((truthy(L.t = (truthy(L.t = (truthy(L.t = (truthy(L.t = m.bounced) ? (m.behind > 0.15) : L.t)) ? (m.depth > 7.8) : L.t)) ? (m.forward < 2.2) : L.t)) ? (m.height < 1.6) : L.t))) {
+      return "contrapared";
+    }
+    if (truthy(m.wantLob)) {
+      return "lob";
+    }
+    let wide = (Math.abs(m.aimX) > 0.6);
+    if (((m.height > Config.Player.overhead) && !truthy(m.back))) {
+      if (truthy(m.wantTouch)) {
+        return (truthy(wide) ? "rulo" : "bandeja");
+      }
+      if (((m.charge > 0.8) && (m.netDistance < 4.2))) {
+        return (truthy(wide) ? "x3" : ((m.netDistance < 2.8) ? "x4" : "kick"));
+      }
+      if (((m.charge > 0.8) && (m.netDistance < 5))) {
+        return "kick";
+      }
+      if ((m.charge > 0.5)) {
+        return ((m.netDistance < 3.6) ? "smash" : "vibora");
+      }
+      return "bandeja";
+    }
+    if (!truthy(m.bounced)) {
+      if (truthy((truthy(L.t = m.wantTouch) ? (m.netDistance < 5) : L.t))) {
+        return ((m.charge < 0.5) ? "drop" : "volley");
+      }
+      return (((m.charge < 0.15) || (m.speed > 20)) ? "block" : "volley");
+    }
+    if (truthy((truthy(L.t = (truthy(L.t = m.isReturn) ? !truthy(m.back) : L.t)) ? !truthy(m.sideWall) : L.t))) {
+      return (truthy(m.wantTouch) ? "chiquita" : "return");
+    }
+    if (truthy((truthy(L.t = m.back) ? L.t : m.sideWall))) {
+      if (truthy((truthy(L.t = m.wantTouch) ? (m.charge < 0.5) : L.t))) {
+        return "chiquita";
+      }
+      if (truthy((truthy(L.t = (truthy(L.t = m.back) ? (m.height > 1.25) : L.t)) ? (m.charge > 0.45) : L.t))) {
+        return "bajada";
+      }
+      return (truthy((truthy(L.t = m.back) ? m.sideWall : L.t)) ? "doubleExit" : (truthy(m.back) ? "backExit" : "sideExit"));
+    }
+    if (truthy(m.wantTouch)) {
+      if (truthy((truthy(L.t = m.short) ? (m.netDistance < 4) : L.t))) {
+        return "counterDrop";
+      }
+      if ((m.charge < 0.5)) {
+        return ((m.netDistance < 4) ? "drop" : "chiquita");
+      }
+      return "slice";
+    }
+    if (((m.sinceBounce < 0.13) && (m.height < 0.55))) {
+      return "half";
+    }
+    return ((m.side >= 0) ? "forehand" : "backhand");
+  };
+  function flight(from, vel, spin) {
+    let b = BallSim.new(from, vel, spin), t = 0, clear_2 = Infinity;
+    while ((t < 5)) {
+      let was = b.pos;
+      BallSim.fly(b, div(1, 120));
+      t = add(t, div(1, 120));
+      if ((((was.z > 0)) !== ((b.pos.z > 0)))) {
+        let k = div(was.z, (sub(was.z, b.pos.z)));
+        let p = add(was, mul((sub(b.pos, was)), k));
+        clear_2 = sub(sub(p.y, R), Court.netHeight(p.x));
+      }
+      if (((b.pos.y <= R) && (b.vel.y < 0))) {
+        let k_2 = div((sub(was.y, R)), Math.max(0.000001, sub(was.y, b.pos.y)));
+        return [add(was, mul((sub(b.pos, was)), k_2)), clear_2, t];
+      }
+    }
+    return [b.pos, clear_2, t];
+  }
+  Shots_2.flight = flight;
+  Shots_2.solve = function (from_2, target, speed, top_2, side_2, clear_3) {
+    let flat = V(sub(target.x, from_2.x), 0, sub(target.z, from_2.z));
+    let dist = L.vector_magnitude(flat);
+    let dir = div(flat, Math.max(dist, 0.001));
+    let up = V(0, 1, 0);
+    let best = undefined;
+    let h = speed;
+    for (let _ = 1, $e29 = 16; _ <= $e29; _ += 1) {
+      let aim = dir, t_2 = div(dist, h);
+      let vy = div((add(sub(R, from_2.y), mul(mul(mul(0.5, G), t_2), t_2))), t_2);
+      let spin_2 = add(mul(L.vector_cross(up, dir), top_2), mul(up, side_2));
+      let land = from_2, gap = 0, time = 0;
+      let err = Infinity;
+      for (let __2 = 1, $e30 = 9; __2 <= $e30; __2 += 1) {
+        { const $r = flight(from_2, add(mul(aim, h), mul(up, vy)), spin_2); land = $r[0]; gap = $r[1]; time = $r[2]; }
+        let off = sub(land, from_2);
+        let along = L.vector_dot(off, dir);
+        let wide_2 = sub(off, mul(dir, along));
+        err = add(Math.abs(sub(along, dist)), Math.sqrt(add(mul(wide_2.x, wide_2.x), mul(wide_2.z, wide_2.z))));
+        if ((err < 0.02)) {
+          break;
+        }
+        let more = flight(from_2, add(mul(aim, h), mul(up, (add(vy, 0.05)))), spin_2)[0];
+        let slope = div((sub(L.vector_dot(sub(more, from_2), dir), along)), 0.05);
+        if ((slope < 0.02)) {
+          break;
+        }
+        vy = add(vy, L.math_clamp(div((sub(dist, along)), slope), (-3), 3));
+        aim = L.vector_normalize(sub(aim, mul(V(wide_2.x, 0, wide_2.z), (div(1, Math.max(1, along))))));
+      }
+      let crosses = (((from_2.z > 0)) !== ((target.z > 0)));
+      let ok = ((err < 0.15) && ((!truthy(crosses) || (gap >= clear_3))));
+      let found = { "vel": add(mul(aim, h), mul(up, vy)), "spin": spin_2, "clear": gap, "time": time, "ok": ok };
+      if (truthy(ok)) {
+        return found;
+      }
+      if (((err < 0.15) && ((!truthy(best) || (gap > best.clear))))) {
+        best = found;
+      }
+      h = mul(h, (((err >= 0.15) && (L.vector_dot(sub(land, from_2), dir) < dist)) ? 1.07 : 0.92));
+    }
+    return (truthy(L.t = best) ? L.t : { "vel": add(mul(dir, h), mul(up, 5)), "spin": L.zero, "clear": 0, "time": 0, "ok": false });
+  };
+  function outcome(from_3, vel_2, spin_3) {
+    let b_2 = BallSim.new(from_3, vel_2, spin_3), bounces = 0, side_3 = ((from_3.z > 0) ? 1 : (-1));
+    let first = from_3;
+    for (let __3 = 1, $e31 = 420; __3 <= $e31; __3 += 1) {
+      let hits = [];
+      BallSim.step(b_2, div(1, 120), hits);
+      for (let $t32 = hits, $k32 = listy($t32) ? null : keysOf($t32), $n32 = ($k32 || $t32).length, $i32 = 0; $i32 < $n32; $i32++) { const __4 = $k32 ? $k32[$i32] : $i32 + 1, c = $k32 ? $t32[$k32[$i32]] : $t32[$i32];
+        if ((c.name === "Ground")) {
+          bounces = add(bounces, 1);
+          if ((bounces === 1)) {
+            if (((mul(c.pos.z, side_3) > 0) || (c.surface === "floor"))) {
+              return ["bad", c.pos, first];
+            }
+            first = c.pos;
+          } else {
+            return ["in", c.pos, first];
+          }
+        } else if (((bounces === 0) && (c.surface !== "tape"))) {
+          return ["bad", c.pos, first];
+        }
+      }
+      if ((bounces > 0)) {
+        if ((mul(b_2.pos.z, side_3) > 0.1)) {
+          return ["back", b_2.pos, first];
+        }
+        if ((Math.abs(b_2.pos.z) > add(Config.Court.halfLength, 0.1))) {
+          return ["x4", b_2.pos, first];
+        }
+        if ((Math.abs(b_2.pos.x) > add(Config.Court.halfWidth, 0.1))) {
+          return ["x3", b_2.pos, first];
+        }
+      }
+    }
+    return ["in", b_2.pos, first];
+  }
+  Shots_2.outcome = outcome;
+  let FINISH = { "x4": { "x": [0, 0.75], "depth": [2, 3], "top": [150, 300] }, "x3": { "x": [0.86, 0.97], "depth": [3, 4.5, 6], "top": [220] }, "kick": { "x": [0, 0.3], "depth": [6, 4], "top": [200, 300] } };
+  let GOAL = { "x4": "x4", "x3": "x3", "kick": "back" };
+  Shots_2.finish = function (name_, from_4, aimX, speed_2) {
+    let f = get(FINISH, name_);
+    let side_4 = ((from_4.z > 0) ? 1 : (-1)), across = ((aimX < 0) ? (-1) : 1);
+    for (let $t33 = f.top, $k33 = listy($t33) ? null : keysOf($t33), $n33 = ($k33 || $t33).length, $i33 = 0; $i33 < $n33; $i33++) { const __5 = $k33 ? $k33[$i33] : $i33 + 1, top_3 = $k33 ? $t33[$k33[$i33]] : $t33[$i33];
+      for (let $t34 = f.depth, $k34 = listy($t34) ? null : keysOf($t34), $n34 = ($k34 || $t34).length, $i34 = 0; $i34 < $n34; $i34++) { const __6 = $k34 ? $k34[$i34] : $i34 + 1, depth_2 = $k34 ? $t34[$k34[$i34]] : $t34[$i34];
+        for (let $t35 = f.x, $k35 = listy($t35) ? null : keysOf($t35), $n35 = ($k35 || $t35).length, $i35 = 0; $i35 < $n35; $i35++) { const __7 = $k35 ? $k35[$i35] : $i35 + 1, x = $k35 ? $t35[$k35[$i35]] : $t35[$i35];
+          let s = Shots_2.solve(from_4, V(mul(mul(mul(across, x), 4.6), side_4), 0, mul(neg(depth_2), side_4)), speed_2, top_3, 0, 0.03);
+          if (truthy(s.ok)) {
+            let what = outcome(from_4, s.vel, s.spin)[0];
+            if (same(what, get(GOAL, name_))) {
+              return s;
+            }
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+  Shots_2.contrapared = function (from_5, target_2, speed_3) {
+    let side_5 = ((from_5.z > 0) ? 1 : (-1));
+    for (let $t36 = [6.2, 7.4, 5, 8.4], $k36 = listy($t36) ? null : keysOf($t36), $n36 = ($k36 || $t36).length, $i36 = 0; $i36 < $n36; $i36++) { const __8 = $k36 ? $k36[$i36] : $i36 + 1, lift = $k36 ? $t36[$k36[$i36]] : $t36[$i36];
+      let h_2 = speed_3, drift = 0;
+      for (let __9 = 1, $e37 = 12; __9 <= $e37; __9 += 1) {
+        let vel_3 = V(drift, lift, mul(h_2, side_5));
+        let b_3 = BallSim.new(from_5, vel_3, L.zero), crossed = (-1), hit = "", land_2 = from_5;
+        for (let __10 = 1, $e38 = 400; __10 <= $e38; __10 += 1) {
+          let hits_2 = [];
+          BallSim.step(b_3, div(1, 120), hits_2);
+          if (((crossed < 0) && (mul(b_3.pos.z, side_5) < 0))) {
+            crossed = sub(sub(b_3.pos.y, R), Court.netHeight(b_3.pos.x));
+          }
+          for (let $t39 = hits_2, $k39 = listy($t39) ? null : keysOf($t39), $n39 = ($k39 || $t39).length, $i39 = 0; $i39 < $n39; $i39++) { const __11 = $k39 ? $k39[$i39] : $i39 + 1, c_2 = $k39 ? $t39[$k39[$i39]] : $t39[$i39];
+            hit = (str(hit) + str((str(c_2.surface) + str(" "))));
+            land_2 = c_2.pos;
+          }
+          if (truthy((truthy(L.t = (truthy(L.t = (truthy(L.t = L.string_find(hit, "turf")) ? L.t : L.string_find(hit, "mesh"))) ? L.t : L.string_find(hit, "floor"))) ? L.t : L.string_find(hit, "net")))) {
+            break;
+          }
+        }
+        let gap_2 = sub(mul(land_2.z, side_5), mul(target_2.z, side_5));
+        if (((((hit === "glass turf ") && (Math.abs(gap_2) < 1.2)) && (Math.abs(sub(land_2.x, target_2.x)) < 1.2)) && (crossed > 0.1))) {
+          return { "vel": vel_3, "spin": L.zero, "clear": crossed, "time": 1, "ok": true };
+        }
+        h_2 = L.math_clamp(add(h_2, L.math_clamp(mul(gap_2, 0.7), (-2), 2)), 3, 24);
+        drift = add(drift, L.math_clamp(mul((sub(target_2.x, land_2.x)), 0.45), (-2.5), 2.5));
+      }
+    }
+    return undefined;
+  };
+  Shots_2.build = function (name__2, from_6, side_6, aimX_2, aimZ, charge, hand, power, spinning) {
+    let k_3 = get(Shots_2.kinds, name__2);
+    let speed_4 = mul((add(k_3.soft, mul((sub(k_3.hard, k_3.soft)), charge))), power);
+    if ((((name__2 === "x3") || (name__2 === "x4")) || (name__2 === "kick"))) {
+      let s_2 = Shots_2.finish(name__2, from_6, aimX_2, speed_4);
+      if (truthy(s_2)) {
+        return s_2;
+      }
+      k_3 = Shots_2.kinds.smash;
+    }
+    let spread = ((k_3.depth < 4) ? 1 : ((k_3.depth > 7.7) ? 2.4 : 4));
+    let depth_3 = L.math_clamp(add(k_3.depth, mul((sub(aimZ, 0.5)), spread)), 1.4, 9.2);
+    let target_3 = V(mul(mul(aimX_2, 4.3), side_6), 0, mul(neg(depth_3), side_6));
+    if ((name__2 === "contrapared")) {
+      let s_3 = Shots_2.contrapared(from_6, target_3, speed_4);
+      if (truthy(s_3)) {
+        return s_3;
+      }
+      return { "vel": V(0, 5.5, mul(9, side_6)), "spin": L.zero, "clear": 0, "time": 0, "ok": false };
+    }
+    let top_4 = mul(k_3.top, spinning), turn = mul(mul(k_3.side, spinning), hand);
+    if ((name__2 === "recovery")) {
+      let h_3 = 9;
+      for (let __12 = 1, $e40 = 9; __12 <= $e40; __12 += 1) {
+        let s_4 = Shots_2.solve(from_6, V(mul(mul(aimX_2, 3), side_6), 0, mul(neg(depth_3), side_6)), h_3, 0, 0, 0.3);
+        if (truthy(s_4.ok)) {
+          let what_2 = outcome(from_6, s_4.vel, s_4.spin)[0];
+          if ((what_2 !== "bad")) {
+            return s_4;
+          }
+        }
+        h_3 = mul(h_3, 0.88);
+      }
+    }
+    return Shots_2.solve(from_6, target_3, speed_4, top_4, turn, k_3.clear);
+  };
+  Shots_2.miss = function (vel_4, kind_2, timing, stretch, charge_2, hand_2, assist) {
+    let cost = mul(mul((add(0.5, kind_2.risk)), (add(0.7, mul(0.6, charge_2)))), assist);
+    let yaw = mul(mul(mul(mul(L.math_rad(9), timing), Math.abs(timing)), cost), hand_2);
+    let pitch = mul(mul(L.math_rad(5), (add(mul(pow(Math.abs(timing), 2), neg(Math.sign(timing))), mul(mul(stretch, stretch), 0.8)))), cost);
+    let pace = sub(sub(1, mul(mul(0.25, stretch), stretch)), mul(mul(0.15, timing), timing));
+    let c_3 = Math.cos(yaw), s_5 = Math.sin(yaw);
+    let v = V(add(mul(vel_4.x, c_3), mul(vel_4.z, s_5)), vel_4.y, add(mul(neg(vel_4.x), s_5), mul(vel_4.z, c_3)));
+    let flat_2 = Math.sqrt(add(mul(v.x, v.x), mul(v.z, v.z)));
+    let angle = add(Math.atan2(v.y, flat_2), pitch);
+    let size = mul(L.vector_magnitude(v), pace);
+    let k_4 = div(mul(size, Math.cos(angle)), Math.max(flat_2, 0.001));
+    return V(mul(v.x, k_4), mul(size, Math.sin(angle)), mul(v.z, k_4));
+  };
+  return Shots_2;
+})();
+
+export const Swing = (() => {
+  let P = Config.Player, C = Config.Court;
+  let Swing_2 = [];
+  Swing_2.fresh = function () {
+    return { "bounces": 0, "since": 9, "back": false, "side": false, "short": false };
+  };
+  Swing_2.copy = function (f) {
+    return { "bounces": f.bounces, "since": f.since, "back": f.back, "side": f.side, "short": f.short };
+  };
+  Swing_2.note = function (f_2, c) {
+    if ((c.name === "Ground")) {
+      f_2.bounces = add(f_2.bounces, 1);
+      f_2.since = 0;
+      { const $r = [false, false]; f_2.back = $r[0]; f_2.side = $r[1]; }
+      if ((f_2.bounces === 1)) {
+        f_2.short = (Math.abs(c.pos.z) < 3);
+      }
+    } else if (((c.surface === "glass") || (c.surface === "mesh"))) {
+      if ((Math.abs(c.normal.z) > 0.5)) {
+        f_2.back = true;
+      } else {
+        f_2.side = true;
+      }
+    }
+  };
+  Swing_2.sideOf = function (ballX, playerX, facing, hand) {
+    return mul(mul((sub(ballX, playerX)), facing), hand);
+  };
+  Swing_2.distance = function (pos, player) {
+    let x = sub(pos.x, player.x), z = sub(pos.z, player.z);
+    return Math.sqrt(add(mul(x, x), mul(z, z)));
+  };
+  Swing_2.comfort = function (pos_2, player_2, facing_2) {
+    let d = Swing_2.distance(pos_2, player_2), ahead = mul((sub(player_2.z, pos_2.z)), facing_2);
+    if ((pos_2.y > P.overhead)) {
+      return add(add(mul(Math.abs(sub(d, P.overheadSide)), 0.8), mul(Math.abs(sub(pos_2.y, 2.45)), 0.35)), mul(Math.max(0, neg(ahead)), 0.5));
+    }
+    return add(add(Math.abs(sub(d, P.idealSide)), mul(Math.abs(sub(pos_2.y, 0.95)), 0.35)), mul(Math.max(0, sub(0.15, ahead)), 0.6));
+  };
+  Swing_2.plan = function (ball, player_3, facing_3, flight, waitForBounce, reach, window) {
+    let best = undefined, bestCost = Infinity;
+    let f_3 = Swing_2.copy(flight);
+    function consider(b, t) {
+      if (truthy(((f_3.bounces > 1) || ((truthy(L.t = waitForBounce) ? (f_3.bounces === 0) : L.t))))) {
+        return;
+      }
+      let over = (mul(b.pos.z, facing_3) < 0.05);
+      if (truthy((truthy(L.t = over) ? !((((f_3.bounces === 1) && (mul(b.pos.z, facing_3) > (-0.7))))) : L.t))) {
+        return;
+      }
+      let d_2 = Swing_2.distance(b.pos, player_3);
+      if (((d_2 > mul(P.reach, reach)) || (b.pos.y > P.reachHigh))) {
+        return;
+      }
+      let cost = add(add(Swing_2.comfort(b.pos, player_3, facing_3), mul(t, 0.15)), ((((f_3.bounces === 0) && (mul(player_3.z, facing_3) > 6)) ? 0.6 : 0)));
+      if ((cost < bestCost)) {
+        bestCost = cost;
+        let ideal = ((b.pos.y > P.overhead) ? P.overheadSide : P.idealSide);
+        best = { "time": t, "ball": BallSim.clone(b), "timing": 0, "stretch": L.math_clamp(div((sub(Math.abs(sub(d_2, ideal)), 0.3)), 0.35), 0, 1), "side": 0, "bounced": (f_3.bounces > 0), "sinceBounce": f_3.since, "back": f_3.back, "sideWall": f_3.side, "short": f_3.short, "behind": mul((sub(b.pos.z, player_3.z)), facing_3) };
+      }
+    }
+    consider(ball, 0);
+    BallSim.predict(ball, P.planAhead, function (b_2, t_2, hits) {
+      f_3.since = add(f_3.since, BallSim.STEP);
+      for (let $t41 = hits, $k41 = listy($t41) ? null : keysOf($t41), $n41 = ($k41 || $t41).length, $i41 = 0; $i41 < $n41; $i41++) { const _ = $k41 ? $k41[$i41] : $i41 + 1, h = $k41 ? $t41[$k41[$i41]] : $t41[$i41];
+        Swing_2.note(f_3, h);
+      }
+      consider(b_2, t_2);
+      return (f_3.bounces > 1);
+    });
+    if (truthy(best)) {
+      best.timing = L.math_clamp(div((sub(best.time, P.swingLead)), (mul(P.swingWindow, window))), (-1), 1);
+    }
+    return best;
+  };
+  Swing_2.meet = function (ball_2, player_4, facing_4, flight_2, hand_2, mode) {
+    let at = undefined, when = 0, bestCost_2 = Infinity;
+    let f_4 = Swing_2.copy(flight_2);
+    BallSim.predict(ball_2, 4.5, function (b_3, t_3, hits_2) {
+      for (let $t42 = hits_2, $k42 = listy($t42) ? null : keysOf($t42), $n42 = ($k42 || $t42).length, $i42 = 0; $i42 < $n42; $i42++) { const __2 = $k42 ? $k42[$i42] : $i42 + 1, h_2 = $k42 ? $t42[$k42[$i42]] : $t42[$i42];
+        Swing_2.note(f_4, h_2);
+      }
+      f_4.since = add(f_4.since, div(1, 120));
+      let y = b_3.pos.y, z_2 = mul(b_3.pos.z, facing_4), high = (b_3.pos.y > P.overhead);
+      let fine = ((((z_2 > 0.5) && (z_2 < add(C.halfLength, 0.3))) && (y > 0.35)) && (Math.abs(b_3.pos.x) < C.halfWidth));
+      if ((mode === "volley")) {
+        fine = (truthy(L.t = (truthy(L.t = (truthy(L.t = fine) ? (f_4.bounces === 0) : L.t)) ? (z_2 < 4) : L.t)) ? !truthy(high) : L.t);
+      } else if ((mode === "air")) {
+        fine = (truthy(L.t = (truthy(L.t = (truthy(L.t = (truthy(L.t = (truthy(L.t = fine) ? (f_4.bounces === 0) : L.t)) ? (z_2 < 5.6) : L.t)) ? (y > 2.1) : L.t)) ? (y < 2.7) : L.t)) ? (b_3.vel.y < 0) : L.t);
+      } else if ((mode === "glass")) {
+        fine = (truthy(L.t = (truthy(L.t = (truthy(L.t = fine) ? (f_4.bounces === 1) : L.t)) ? ((truthy(L.t = f_4.back) ? L.t : f_4.side)) : L.t)) ? (y < 1.5) : L.t);
+      } else if ((mode === "high")) {
+        fine = (truthy(L.t = (truthy(L.t = (truthy(L.t = (truthy(L.t = fine) ? (f_4.bounces === 1) : L.t)) ? f_4.back : L.t)) ? (y > 1.3) : L.t)) ? !truthy(high) : L.t);
+      } else if ((mode === "behind")) {
+        fine = (truthy(L.t = (truthy(L.t = (truthy(L.t = (truthy(L.t = fine) ? (f_4.bounces === 1) : L.t)) ? (z_2 > 8.1) : L.t)) ? (mul(neg(b_3.vel.z), facing_4) < 2) : L.t)) ? (y < 1.5) : L.t);
+      } else {
+        fine = (truthy(L.t = (truthy(L.t = fine) ? (f_4.bounces === 1) : L.t)) ? (y < 1.5) : L.t);
+      }
+      if (truthy(fine)) {
+        let gap = (truthy(high) ? P.overheadSide : P.idealSide);
+        let spot = V(sub(b_3.pos.x, mul(mul(gap, facing_4), hand_2)), 0, add(b_3.pos.z, mul((((mode === "behind") ? (-0.4) : 0.25)), facing_4)));
+        if ((mul(spot.z, facing_4) < sub(C.halfLength, 0.3))) {
+          let late = Math.max(0, sub(div(Swing_2.distance(spot, player_4), P.speed), t_3));
+          let cost_2 = add(add(((truthy(high) ? add(Math.abs(sub(y, 2.45)), 0.25) : ((mode === "high") ? Math.abs(sub(y, 1.5)) : Math.abs(sub(y, 0.9))))), mul(late, 6)), mul(t_3, 0.05));
+          if ((cost_2 < bestCost_2)) {
+            { const $r = [cost_2, spot, t_3]; bestCost_2 = $r[0]; at = $r[1]; when = $r[2]; }
+          }
+        }
+      }
+      return (f_4.bounces > 1);
+    }, div(1, 120));
+    return [at, when];
+  };
+  return Swing_2;
+})();
+
+export const Match = (() => {
+  let STEP = BallSim.STEP;
+  let C = Config.Court, P = Config.Player;
+  let Match_2 = [];
+  function emit(m, kind, data) {
+    let e = (truthy(L.t = data) ? L.t : []);
+    e.kind = kind;
+    m.events.push(e);
+  }
+  Match_2.random = function (m_2) {
+    m_2.seed = mod((mul(m_2.seed, 48271)), 2147483647);
+    return div(m_2.seed, 2147483647);
+  };
+  Match_2.seat = function (id, options) {
+    let o = (truthy(L.t = options) ? L.t : []);
+    return { "id": id, "pair": ((id <= 2) ? 1 : 2), "left": (mod(id, 2) === 1), "pos": V(0, 0, 0), "goal": undefined, "run": 0, "hand": (truthy(L.t = o.hand) ? L.t : 1), "human": (o.human === true), "assisted": (o.assisted !== false), "name": (truthy(L.t = o.name) ? L.t : ""), "style": (truthy(L.t = o.style) ? L.t : "patient"), "level": (truthy(L.t = o.level) ? L.t : 2), "feel": (truthy(L.t = o.feel) ? L.t : { "power": 1, "error": 1, "spin": 1, "window": 1, "reach": 1 }), "look": o.look, "hit": undefined, "busy": 0, "brain": [], "push": false, "stats": { "hits": 0, "winners": 0, "errors": 0, "aces": 0, "faults": 0, "best": 0, "glass": 0, "kinds": [] } };
+  };
+  Match_2.new = function (o_2) {
+    let m_3 = { "seats": o_2.seats, "score": Score.new((truthy(L.t = o_2.format) ? L.t : "tiebreak"), (truthy(L.t = o_2.deuce) ? L.t : "star"), (truthy(L.t = o_2.first) ? L.t : 1)), "drill": (o_2.drill === true), "outside": (o_2.outside !== false), "strict": (o_2.strict === true), "pace": (truthy(L.t = o_2.pace) ? L.t : 1), "grace": Math.floor(div(((truthy(L.t = o_2.grace) ? L.t : 0)), STEP)), "seed": (truthy(L.t = o_2.seed) ? L.t : 1234567), "events": [], "stage": "idle", "wait": 0, "attempt": 1, "ref": undefined, "ball": undefined, "last": undefined, "flight": Swing.fresh(), "launch": undefined, "launches": 0, "tick": 0, "acc": 0, "verdict": undefined, "shots": 0, "longest": 0, "points": 0, "path": undefined, "hitter": undefined };
+    return m_3;
+  };
+  Match_2.sideOf = function (m_4, pair) {
+    let one = (truthy(m_4.score.flipped) ? (-1) : 1);
+    return ((pair === 1) ? one : neg(one));
+  };
+  Match_2.find = function (m_5, id_2) {
+    for (let $t43 = m_5.seats, $k43 = listy($t43) ? null : keysOf($t43), $n43 = ($k43 || $t43).length, $i43 = 0; $i43 < $n43; $i43++) { const _ = $k43 ? $k43[$i43] : $i43 + 1, s = $k43 ? $t43[$k43[$i43]] : $t43[$i43];
+      if (same(s.id, id_2)) {
+        return s;
+      }
+    }
+    return undefined;
+  };
+  Match_2.home = function (m_6, s_2, z) {
+    let side = Match_2.sideOf(m_6, s_2.pair);
+    return V(mul(mul(((truthy(s_2.left) ? (-1) : 1)), side), 2.4), 0, mul(z, side));
+  };
+  Match_2.place = function (m_7) {
+    let server = Score.server(m_7.score), receiver = Score.receiver(m_7.score), right = Score.fromRight(m_7.score);
+    for (let $t44 = m_7.seats, $k44 = listy($t44) ? null : keysOf($t44), $n44 = ($k44 || $t44).length, $i44 = 0; $i44 < $n44; $i44++) { const __2 = $k44 ? $k44[$i44] : $i44 + 1, s_3 = $k44 ? $t44[$k44[$i44]] : $t44[$i44];
+      let side_2 = Match_2.sideOf(m_7, s_3.pair);
+      if (same(s_3.id, server)) {
+        s_3.pos = V(mul(mul(((truthy(right) ? 1 : (-1))), side_2), 1.6), 0, mul(side_2, (add(C.serviceLine, 0.55))));
+      } else if (same(s_3.pair, (((server <= 2) ? 1 : 2)))) {
+        s_3.pos = Match_2.home(m_7, s_3, 2.6);
+      } else if (same(s_3.id, receiver)) {
+        s_3.pos = V(mul(mul(((truthy(right) ? 1 : (-1))), side_2), 2.9), 0, mul(side_2, 8.1));
+      } else {
+        s_3.pos = Match_2.home(m_7, s_3, 6.4);
+      }
+      { const $r = [undefined, undefined, 0, []]; s_3.goal = $r[0]; s_3.hit = $r[1]; s_3.busy = $r[2]; s_3.brain = $r[3]; }
+      s_3.push = same(s_3.pair, (((server <= 2) ? 1 : 2)));
+    }
+    { const $r = ["ready", 0, undefined, undefined, undefined, undefined, undefined, 0, undefined]; m_7.stage = $r[0]; m_7.wait = $r[1]; m_7.ball = $r[2]; m_7.ref = $r[3]; m_7.verdict = $r[4]; m_7.path = $r[5]; m_7.launch = $r[6]; m_7.shots = $r[7]; m_7.hitter = $r[8]; }
+    emit(m_7, "place", { "server": server, "receiver": receiver, "right": right, "attempt": m_7.attempt });
+  };
+  Match_2.start = function (m_8) {
+    emit(m_8, "start");
+    Match_2.place(m_8);
+  };
+  Match_2.fly = function (m_9, by, name_, pos, vel, spin, late) {
+    m_9.launches = add(m_9.launches, 1);
+    m_9.ball = BallSim.new(pos, vel, spin);
+    { const $r = [pos, 0, undefined]; m_9.last = $r[0]; m_9.tick = $r[1]; m_9.path = $r[2]; }
+    m_9.flight = Swing.fresh();
+    m_9.launch = { "id": m_9.launches, "by": by, "name": name_, "pos": pos, "vel": vel, "spin": spin, "ref": (truthy(m_9.ref) ? Referee.copy(m_9.ref) : undefined) };
+    for (let $t45 = m_9.seats, $k45 = listy($t45) ? null : keysOf($t45), $n45 = ($k45 || $t45).length, $i45 = 0; $i45 < $n45; $i45++) { const __3 = $k45 ? $k45[$i45] : $i45 + 1, s_4 = $k45 ? $t45[$k45[$i45]] : $t45[$i45];
+      s_4.hit = undefined;
+    }
+    emit(m_9, "launch", { "id": m_9.launches, "by": by, "name": name_, "pos": pos, "vel": vel, "spin": spin, "late": late });
+  };
+  function finish(m_10) {
+    let v = m_10.verdict;
+    m_10.verdict = undefined;
+    m_10.stage = "dead";
+    for (let $t46 = m_10.seats, $k46 = listy($t46) ? null : keysOf($t46), $n46 = ($k46 || $t46).length, $i46 = 0; $i46 < $n46; $i46++) { const __4 = $k46 ? $k46[$i46] : $i46 + 1, s_5 = $k46 ? $t46[$k46[$i46]] : $t46[$i46];
+      s_5.hit = undefined;
+    }
+    m_10.longest = Math.max(m_10.longest, m_10.shots);
+    if (truthy(m_10.drill)) {
+      m_10.wait = 1.4;
+      emit(m_10, "verdict", { "what": v.kind, "side": v.winner, "reason": v.reason, "shots": m_10.shots });
+      return;
+    }
+    if ((v.kind === "let")) {
+      m_10.wait = 1.3;
+      emit(m_10, "let", { "reason": v.reason });
+      return;
+    }
+    let last = (truthy(m_10.hitter) ? Match_2.find(m_10, m_10.hitter) : undefined);
+    if ((v.kind === "fault")) {
+      if (truthy(last)) {
+        last.stats.faults = add(last.stats.faults, 1);
+      }
+      if ((m_10.attempt === 1)) {
+        { const $r = [2, 1.3]; m_10.attempt = $r[0]; m_10.wait = $r[1]; }
+        emit(m_10, "fault", { "reason": v.reason, "second": true });
+        return;
+      }
+      emit(m_10, "fault", { "reason": v.reason, "second": false });
+      v = { "kind": "point", "winner": neg(Match_2.sideOf(m_10, ((Score.server(m_10.score) <= 2) ? 1 : 2))), "reason": "doubleFault" };
+    }
+    let pair_2 = (same(Match_2.sideOf(m_10, 1), v.winner) ? 1 : 2);
+    let won = false;
+    if (truthy(last)) {
+      won = same(last.pair, pair_2);
+      if (truthy(won)) {
+        last.stats.winners = add(last.stats.winners, 1);
+      } else {
+        last.stats.errors = add(last.stats.errors, 1);
+      }
+      if ((v.reason === "ace")) {
+        last.stats.aces = add(last.stats.aces, 1);
+      }
+    }
+    m_10.points = add(m_10.points, 1);
+    m_10.attempt = 1;
+    let changes = Score.point(m_10.score, pair_2);
+    emit(m_10, "point", { "pair": pair_2, "reason": v.reason, "by": m_10.hitter, "winner": won, "shots": m_10.shots, "name": (truthy(m_10.launch) ? m_10.launch.name : "") });
+    m_10.wait = 2.3;
+    for (let $t47 = changes, $k47 = listy($t47) ? null : keysOf($t47), $n47 = ($k47 || $t47).length, $i47 = 0; $i47 < $n47; $i47++) { const __5 = $k47 ? $k47[$i47] : $i47 + 1, c = $k47 ? $t47[$k47[$i47]] : $t47[$i47];
+      if ((c.kind !== "point")) {
+        emit(m_10, c.kind, { "pair": c.pair });
+      }
+      if (((c.kind === "ends") || (c.kind === "game"))) {
+        m_10.wait = 3;
+      }
+      if ((c.kind === "match")) {
+        { const $r = ["over", 0]; m_10.stage = $r[0]; m_10.wait = $r[1]; }
+      }
+    }
+  }
+  function rule(m_11, v_2) {
+    if (truthy((!truthy(v_2) || m_11.verdict))) {
+      return;
+    }
+    m_11.verdict = { "kind": v_2.kind, "winner": v_2.winner, "reason": v_2.reason, "tick": m_11.tick };
+    if ((m_11.grace === 0)) {
+      finish(m_11);
+    }
+  }
+  Match_2.rule = rule;
+  Match_2.choose = function (m_12, id_3, right_2) {
+    let s_6 = Match_2.find(m_12, id_3);
+    if ((((m_12.stage !== "choose") || !truthy(s_6)) || same(s_6.pair, (((Score.server(m_12.score) <= 2) ? 1 : 2))))) {
+      return;
+    }
+    Score.choose(m_12.score, right_2);
+    Match_2.place(m_12);
+  };
+  Match_2.press = function (m_13, id_4) {
+    if (((m_13.stage !== "ready") || !same(Score.server(m_13.score), id_4))) {
+      return false;
+    }
+    let s_7 = Match_2.find(m_13, id_4);
+    if (!truthy(s_7)) {
+      return false;
+    }
+    let side_3 = Match_2.sideOf(m_13, s_7.pair);
+    m_13.stage = "drop";
+    Match_2.fly(m_13, id_4, "drop", V(add(s_7.pos.x, mul(mul(0.45, side_3), s_7.hand)), 1.05, add(s_7.pos.z, mul(0.05, side_3))), V(0, (-1.2), 0), L.zero, 0);
+    return true;
+  };
+  function clampOrder(o_3) {
+    function n(v_3, lo, hi) {
+      return (((L.type(v_3) === "number") && same(v_3, v_3)) ? L.math_clamp(v_3, lo, hi) : div((add(lo, hi)), 2));
+    }
+    return { "charge": n(o_3.charge, 0, 1), "aimX": n(o_3.aimX, (-1), 1), "aimZ": n(o_3.aimZ, 0, 1), "lob": (o_3.lob === true), "touch": (o_3.touch === true) };
+  }
+  Match_2.shot = function (s_8, side_4, order, plan, serving) {
+    let at = plan.ball.pos, facing = side_4;
+    let across = Swing.sideOf(at.x, s_8.pos.x, facing, s_8.hand);
+    let name__2 = Shots.choose({ "height": at.y, "bounced": plan.bounced, "sinceBounce": plan.sinceBounce, "side": across, "netDistance": mul(s_8.pos.z, side_4), "back": plan.back, "sideWall": plan.sideWall, "behind": plan.behind, "forward": mul(neg(plan.ball.vel.z), side_4), "depth": mul(at.z, side_4), "outside": Walk.isOut(s_8.pos), "wantLob": order.lob, "wantTouch": order.touch, "isReturn": serving, "charge": order.charge, "aimX": order.aimX, "aimZ": order.aimZ, "speed": L.vector_magnitude(plan.ball.vel), "short": plan.short });
+    let go = Shots.build(name__2, at, side_4, order.aimX, order.aimZ, order.charge, s_8.hand, mul(s_8.feel.power, ((truthy(s_8.human) ? 1 : get(Brain.levels, s_8.level).power))), s_8.feel.spin);
+    let forgiving = mul(((truthy((truthy(L.t = s_8.human) ? s_8.assisted : L.t)) ? 0.45 : 1)), s_8.feel.error);
+    let vel_2 = Shots.miss(go.vel, get(Shots.kinds, name__2), plan.timing, plan.stretch, order.charge, mul(s_8.hand, (((across >= 0) ? 1 : (-1)))), forgiving);
+    return { "name": name__2, "pos": at, "vel": vel_2, "spin": go.spin, "timing": plan.timing, "stretch": plan.stretch, "side": across, "ok": go.ok };
+  };
+  Match_2.serveShot = function (s_9, side_5, right_3, order_2, ball) {
+    let name__3 = (truthy(order_2.touch) ? "serveSlice" : "serveFlat");
+    let k = get(Shots.kinds, name__3);
+    let box = mul(((truthy(right_3) ? (-1) : 1)), side_5);
+    let wide = L.math_clamp(add(0.5, mul(mul(mul(order_2.aimX, side_5), box), 0.5)), 0, 1);
+    let target = V(mul(box, (add(0.6, mul(3.8, wide)))), 0, mul(neg(side_5), L.math_clamp(add(k.depth, mul((sub(order_2.aimZ, 0.5)), 1.6)), 3.5, 6.5)));
+    let charge = (truthy((truthy(L.t = s_9.human) ? s_9.assisted : L.t)) ? add(0.3, mul(order_2.charge, 0.4)) : order_2.charge);
+    let go_2 = Shots.solve(ball.pos, target, mul((add(k.soft, mul((sub(k.hard, k.soft)), charge))), s_9.feel.power), mul(k.top, s_9.feel.spin), mul(mul(k.side, s_9.hand), s_9.feel.spin), k.clear);
+    let timing = L.math_clamp(div(ball.vel.y, 3.2), (-1), 1);
+    let forgiving_2 = mul(((truthy((truthy(L.t = s_9.human) ? s_9.assisted : L.t)) ? 0.4 : 0.9)), s_9.feel.error);
+    return { "name": name__3, "pos": ball.pos, "vel": Shots.miss(go_2.vel, k, timing, 0, mul(charge, 0.6), s_9.hand, forgiving_2), "spin": go_2.spin, "timing": timing, "stretch": 0, "side": 1, "ok": true };
+  };
+  Match_2.replay = function (launch, ticks) {
+    let b = BallSim.new(launch.pos, launch.vel, launch.spin), f = Swing.fresh();
+    let ref = (truthy(launch.ref) ? Referee.copy(launch.ref) : undefined);
+    let over = false;
+    for (let __6 = 1, $e48 = ticks; __6 <= $e48; __6 += 1) {
+      let hits = [];
+      BallSim.step(b, STEP, hits);
+      f.since = add(f.since, STEP);
+      for (let $t49 = hits, $k49 = listy($t49) ? null : keysOf($t49), $n49 = ($k49 || $t49).length, $i49 = 0; $i49 < $n49; $i49++) { const __7 = $k49 ? $k49[$i49] : $i49 + 1, c_2 = $k49 ? $t49[$k49[$i49]] : $t49[$i49];
+        Swing.note(f, c_2);
+        if (truthy((truthy(L.t = ref) ? Referee.ball(ref, c_2) : L.t))) {
+          over = true;
+        }
+      }
+    }
+    return [b, f, ref, over];
+  };
+  function connect(m_14, s_10, h, late_2) {
+    let side_6 = Match_2.sideOf(m_14, s_10.pair);
+    if (truthy(h.serve)) {
+      let right_4 = Score.fromRight(m_14.score);
+      if (truthy(h.wrong)) {
+        if (truthy((truthy(L.t = s_10.human) ? s_10.assisted : L.t))) {
+          { const $r = ["ready", undefined, undefined]; m_14.stage = $r[0]; m_14.ball = $r[1]; m_14.launch = $r[2]; }
+          emit(m_14, "again", { "reason": h.wrong });
+        } else {
+          m_14.hitter = s_10.id;
+          m_14.ref = Referee.serve(side_6, right_4, m_14.outside);
+          rule(m_14, { "kind": "fault", "winner": 0, "reason": h.wrong });
+        }
+        return;
+      }
+      m_14.ref = Referee.serve(side_6, right_4, m_14.outside);
+      m_14.stage = "live";
+    } else {
+      let receiver_2 = (truthy(L.t = m_14.drill) ? L.t : same(Score.receiver(m_14.score), s_10.id));
+      let v_4 = Referee.racket(m_14.ref, side_6, h.shot.pos, receiver_2, Walk.isOut(s_10.pos));
+      if (truthy(v_4)) {
+        return rule(m_14, v_4);
+      }
+    }
+    m_14.shots = add(m_14.shots, 1);
+    m_14.hitter = s_10.id;
+    s_10.busy = 0.35;
+    let k_2 = s_10.stats;
+    k_2.hits = add(k_2.hits, 1);
+    put(k_2.kinds, h.shot.name, add(((truthy(L.t = get(k_2.kinds, h.shot.name)) ? L.t : 0)), 1));
+    if (truthy(h.glass)) {
+      k_2.glass = add(k_2.glass, 1);
+    }
+    let speed = L.vector_magnitude(h.shot.vel);
+    k_2.best = Math.max(k_2.best, speed);
+    Match_2.fly(m_14, s_10.id, h.shot.name, h.shot.pos, h.shot.vel, h.shot.spin, late_2);
+    emit(m_14, "hit", { "by": s_10.id, "name": h.shot.name, "pos": h.shot.pos, "speed": speed, "timing": h.shot.timing, "stretch": h.shot.stretch, "side": h.shot.side, "shots": m_14.shots, "clean": h.shot.ok, "late": late_2 });
+    Brain.launched(m_14, s_10, h.shot.name, Match_2);
+  }
+  Match_2.swing = function (m_15, id_5, wish, launch_2, tick) {
+    let s_11 = Match_2.find(m_15, id_5);
+    if (truthy((((!truthy(s_11) || !truthy(m_15.launch)) || (s_11.busy > 0)) || s_11.hit))) {
+      return undefined;
+    }
+    if (truthy((truthy(L.t = launch_2) ? !same(launch_2, m_15.launch.id) : L.t))) {
+      return undefined;
+    }
+    let side_7 = Match_2.sideOf(m_15, s_11.pair), order_3 = clampOrder(wish);
+    let at_2 = L.math_clamp((truthy(L.t = tick) ? L.t : m_15.tick), sub(m_15.tick, m_15.grace), add(m_15.tick, 12));
+    if ((at_2 < 0)) {
+      at_2 = 0;
+    }
+    if ((m_15.stage === "drop")) {
+      if (!same(Score.server(m_15.score), id_5)) {
+        return undefined;
+      }
+      let right_5 = Score.fromRight(m_15.score);
+      let contact = add(at_2, 12), best = 0, cost = Infinity;
+      if (truthy((truthy(L.t = s_11.human) ? s_11.assisted : L.t))) {
+        for (let t = add(at_2, 12), $e50 = add(at_2, 200); t <= $e50; t += 6) {
+          let [b_2, f_2] = Match_2.replay(m_15.launch, t);
+          if (((f_2.bounces === 1) && (Math.abs(b_2.vel.y) < cost))) {
+            { const $r = [t, Math.abs(b_2.vel.y)]; best = $r[0]; cost = $r[1]; }
+          }
+          if ((f_2.bounces > 1)) {
+            break;
+          }
+        }
+        if (((best > 0) && (best > contact))) {
+          contact = best;
+        }
+      }
+      let [ball_2, flight] = Match_2.replay(m_15.launch, contact);
+      let wrong = Referee.strikeServe(ball_2.pos, flight.bounces, s_11.pos, side_7, right_5, P.waist);
+      if ((!truthy(wrong) && (Swing.distance(ball_2.pos, s_11.pos) > P.reach))) {
+        wrong = "serveFar";
+      }
+      s_11.hit = { "tick": contact, "serve": true, "wrong": wrong, "shot": (truthy(wrong) ? undefined : Match_2.serveShot(s_11, side_7, right_5, order_3, ball_2)) };
+      emit(m_15, "swing", { "by": id_5, "name": (truthy(order_3.touch) ? "serveSlice" : "serveFlat"), "time": mul((sub(contact, m_15.tick)), STEP), "pos": ball_2.pos, "side": 1 });
+      return s_11.hit;
+    }
+    if ((((m_15.stage !== "live") || !truthy(m_15.ref)) || same(m_15.ref.hitter, side_7))) {
+      return undefined;
+    }
+    let [ball_3, flight_2, ref_2, over_2] = Match_2.replay(m_15.launch, at_2);
+    if (truthy(over_2)) {
+      return undefined;
+    }
+    let plan_2 = Swing.plan(ball_3, s_11.pos, side_7, flight_2, ref_2.serving, s_11.feel.reach, mul(s_11.feel.window, ((truthy((truthy(L.t = s_11.human) ? s_11.assisted : L.t)) ? 1.25 : 1))));
+    if (!truthy(plan_2)) {
+      s_11.busy = 0.45;
+      emit(m_15, "whiff", { "by": id_5 });
+      return undefined;
+    }
+    let h_2 = { "tick": add(at_2, Math.max(1, L.math_round(div(plan_2.time, STEP)))), "serve": false, "glass": (truthy(L.t = plan_2.back) ? L.t : plan_2.sideWall), "shot": Match_2.shot(s_11, side_7, order_3, plan_2, ref_2.serving) };
+    s_11.hit = h_2;
+    emit(m_15, "swing", { "by": id_5, "name": h_2.shot.name, "time": mul((sub(h_2.tick, m_15.tick)), STEP), "pos": h_2.shot.pos, "side": h_2.shot.side });
+    if ((h_2.tick <= m_15.tick)) {
+      if (truthy((truthy(L.t = m_15.verdict) ? (m_15.verdict.tick <= h_2.tick) : L.t))) {
+        return undefined;
+      }
+      m_15.verdict = undefined;
+      let late_3 = sub(m_15.tick, h_2.tick);
+      let [__8, f2, r2] = Match_2.replay(m_15.launch, h_2.tick);
+      { const $r = [r2, f2]; m_15.ref = $r[0]; m_15.flight = $r[1]; }
+      s_11.hit = undefined;
+      connect(m_15, s_11, h_2, late_3);
+      for (let __9 = 1, $e51 = late_3; __9 <= $e51; __9 += 1) {
+        if (truthy((truthy(L.t = m_15.ball) ? (m_15.stage === "live") : L.t))) {
+          Match_2.tickBall(m_15);
+        }
+      }
+    }
+    return h_2;
+  };
+  Match_2.feed = function (m_16, pos_2, vel_3, spin_2, side_8, serve, right_6) {
+    m_16.ref = (truthy(serve) ? Referee.serve(side_8, right_6, m_16.outside) : Referee.rally(side_8, m_16.outside));
+    { const $r = ["live", undefined, 0, undefined, 0]; m_16.stage = $r[0]; m_16.verdict = $r[1]; m_16.shots = $r[2]; m_16.hitter = $r[3]; m_16.wait = $r[4]; }
+    Match_2.fly(m_16, 0, (truthy(serve) ? "serveFlat" : "feed"), pos_2, vel_3, spin_2, 0);
+    Brain.launched(m_16, undefined, "feed", Match_2);
+  };
+  Match_2.tickBall = function (m_17) {
+    m_17.last = m_17.ball.pos;
+    let wasIn = ((Math.abs(m_17.last.x) < C.halfWidth) && (Math.abs(m_17.last.z) < C.halfLength));
+    let hits_2 = [];
+    BallSim.step(m_17.ball, STEP, hits_2);
+    m_17.tick = add(m_17.tick, 1);
+    m_17.flight.since = add(m_17.flight.since, STEP);
+    for (let $t52 = hits_2, $k52 = listy($t52) ? null : keysOf($t52), $n52 = ($k52 || $t52).length, $i52 = 0; $i52 < $n52; $i52++) { const __10 = $k52 ? $k52[$i52] : $i52 + 1, c_3 = $k52 ? $t52[$k52[$i52]] : $t52[$i52];
+      Swing.note(m_17.flight, c_3);
+      emit(m_17, "touch", { "surface": c_3.surface, "name": c_3.name, "pos": c_3.pos, "normal": c_3.normal, "speed": c_3.speed });
+      if (truthy(((m_17.stage === "live") && m_17.ref))) {
+        rule(m_17, Referee.ball(m_17.ref, c_3));
+      }
+      if (!truthy(m_17.ball)) {
+        return;
+      }
+    }
+    let p = m_17.ball.pos;
+    if (truthy((truthy(L.t = ((m_17.stage === "live") && wasIn)) ? (((Math.abs(p.x) > C.halfWidth) || (Math.abs(p.z) > C.halfLength))) : L.t))) {
+      if ((m_17.ref.bounces > 0)) {
+        emit(m_17, "leaves", { "pos": p });
+      }
+      rule(m_17, Referee.left(m_17.ref));
+    }
+    if (truthy((truthy(L.t = ((m_17.stage === "live") && m_17.strict)) ? !truthy(m_17.verdict) : L.t))) {
+      for (let $t53 = m_17.seats, $k53 = listy($t53) ? null : keysOf($t53), $n53 = ($k53 || $t53).length, $i53 = 0; $i53 < $n53; $i53++) { const __11 = $k53 ? $k53[$i53] : $i53 + 1, s_12 = $k53 ? $t53[$k53[$i53]] : $t53[$i53];
+        let side_9 = Match_2.sideOf(m_17, s_12.pair);
+        let own = (same(s_12.id, m_17.hitter) && (m_17.tick < 70));
+        if ((((!truthy(own) && !truthy(s_12.hit)) && (p.y < 1.75)) && (Swing.distance(p, s_12.pos) < add(0.16, Config.Ball.radius)))) {
+          rule(m_17, Referee.body(m_17.ref, side_9));
+          break;
+        }
+      }
+    }
+    if (((m_17.stage === "drop") && (m_17.flight.bounces > 1))) {
+      { const $r = ["ready", undefined, undefined]; m_17.stage = $r[0]; m_17.ball = $r[1]; m_17.launch = $r[2]; }
+      for (let $t54 = m_17.seats, $k54 = listy($t54) ? null : keysOf($t54), $n54 = ($k54 || $t54).length, $i54 = 0; $i54 < $n54; $i54++) { const __12 = $k54 ? $k54[$i54] : $i54 + 1, s_13 = $k54 ? $t54[$k54[$i54]] : $t54[$i54];
+        s_13.hit = undefined;
+      }
+      emit(m_17, "again", { "reason": "serveTwice" });
+      return;
+    }
+    for (let $t55 = m_17.seats, $k55 = listy($t55) ? null : keysOf($t55), $n55 = ($k55 || $t55).length, $i55 = 0; $i55 < $n55; $i55++) { const __13 = $k55 ? $k55[$i55] : $i55 + 1, s_14 = $k55 ? $t55[$k55[$i55]] : $t55[$i55];
+      if (truthy((truthy(L.t = s_14.hit) ? (m_17.tick >= s_14.hit.tick) : L.t))) {
+        let h_3 = s_14.hit;
+        s_14.hit = undefined;
+        if (((((m_17.stage === "live") && !truthy(m_17.verdict))) || (m_17.stage === "drop"))) {
+          connect(m_17, s_14, h_3, 0);
+        }
+        return;
+      }
+    }
+    if (truthy((truthy(L.t = m_17.verdict) ? (m_17.tick >= add(m_17.verdict.tick, m_17.grace)) : L.t))) {
+      finish(m_17);
+    }
+  };
+  function next(m_18) {
+    if (truthy(m_18.drill)) {
+      { const $r = ["idle", undefined, undefined]; m_18.stage = $r[0]; m_18.ball = $r[1]; m_18.launch = $r[2]; }
+      emit(m_18, "idle");
+      return;
+    }
+    if (truthy((truthy(L.t = Score.deciding(m_18.score)) ? (m_18.score.right === undefined) : L.t))) {
+      { const $r = ["choose", 6, undefined, undefined]; m_18.stage = $r[0]; m_18.wait = $r[1]; m_18.ball = $r[2]; m_18.launch = $r[3]; }
+      let pair_3 = ((Score.server(m_18.score) <= 2) ? 2 : 1);
+      let human = false;
+      for (let $t56 = m_18.seats, $k56 = listy($t56) ? null : keysOf($t56), $n56 = ($k56 || $t56).length, $i56 = 0; $i56 < $n56; $i56++) { const __14 = $k56 ? $k56[$i56] : $i56 + 1, s_15 = $k56 ? $t56[$k56[$i56]] : $t56[$i56];
+        if (truthy((same(s_15.pair, pair_3) && s_15.human))) {
+          human = true;
+        }
+      }
+      if (truthy(human)) {
+        emit(m_18, "choose", { "pair": pair_3 });
+        return;
+      }
+      m_18.wait = 0.01;
+      return;
+    }
+    Match_2.place(m_18);
+  }
+  Match_2.step = function (m_19, dt) {
+    if (((m_19.stage === "over") || (m_19.stage === "idle"))) {
+      return;
+    }
+    if ((m_19.wait > 0)) {
+      m_19.wait = sub(m_19.wait, dt);
+      if ((m_19.wait <= 0)) {
+        if ((m_19.stage === "choose")) {
+          Score.choose(m_19.score, (Match_2.random(m_19) < 0.5));
+          Match_2.place(m_19);
+        } else {
+          next(m_19);
+        }
+        return;
+      }
+    }
+    for (let $t57 = m_19.seats, $k57 = listy($t57) ? null : keysOf($t57), $n57 = ($k57 || $t57).length, $i57 = 0; $i57 < $n57; $i57++) { const __15 = $k57 ? $k57[$i57] : $i57 + 1, s_16 = $k57 ? $t57[$k57[$i57]] : $t57[$i57];
+      if ((s_16.busy > 0)) {
+        s_16.busy = sub(s_16.busy, dt);
+      }
+      if (!truthy(s_16.human)) {
+        Brain.think(m_19, s_16, dt, Match_2);
+      }
+    }
+    if (truthy((truthy(L.t = (truthy(L.t = m_19.strict) ? (m_19.stage === "live") : L.t)) ? !truthy(m_19.verdict) : L.t))) {
+      for (let $t58 = m_19.seats, $k58 = listy($t58) ? null : keysOf($t58), $n58 = ($k58 || $t58).length, $i58 = 0; $i58 < $n58; $i58++) { const __16 = $k58 ? $k58[$i58] : $i58 + 1, s_17 = $k58 ? $t58[$k58[$i58]] : $t58[$i58];
+        if (truthy((truthy(L.t = (truthy(L.t = s_17.human) ? (Math.abs(s_17.pos.z) < 0.3) : L.t)) ? !truthy(Walk.isOut(s_17.pos)) : L.t))) {
+          rule(m_19, Referee.netTouch(m_19.ref, Match_2.sideOf(m_19, s_17.pair)));
+          break;
+        }
+      }
+    }
+    m_19.acc = Math.min(add(m_19.acc, mul(dt, m_19.pace)), 0.12);
+    while ((m_19.acc >= STEP)) {
+      m_19.acc = sub(m_19.acc, STEP);
+      if (truthy(m_19.ball)) {
+        Match_2.tickBall(m_19);
+      }
+    }
+  };
+  Match_2.seen = function (m_20) {
+    if (!truthy(m_20.ball)) {
+      return undefined;
+    }
+    return add(m_20.last, mul((sub(m_20.ball.pos, m_20.last)), (div(m_20.acc, STEP))));
+  };
+  Match_2.drain = function (m_21) {
+    let e_2 = m_21.events;
+    m_21.events = [];
+    return e_2;
+  };
+  return Match_2;
+})();
+
+export const Coach = (() => {
+  let v = V;
+  let Coach_2 = [];
+  let MODES = { "back": "glass", "side": "glass", "corner": "glass", "bajada": "high", "contrapared": "behind", "volley": "volley", "dropvolley": "volley", "reflex": "volley" };
+  function say(c, kind, data) {
+    let e = (truthy(L.t = data) ? L.t : []);
+    e.kind = kind;
+    c.events.push(e);
+  }
+  Coach_2.new = function (seat, seed) {
+    return { "seat": seat, "seed": seed, "events": [], "m": undefined, "drill": Drills.list[0], "state": "off", "ball": 0, "points": 0, "streak": 0, "best": 0, "misses": 0, "timer": 0, "hidden": false, "ghost": undefined, "good": 0, "pace": 1, "order": [], "question": undefined, "clock": 0, "sum": 0, "judged": false };
+  };
+  function random(c_2) {
+    return Match.random(c_2.m);
+  }
+  function bot(id, x, z, side) {
+    let s = Match.seat(id, { "level": 2, "style": "patient" });
+    s.pos = v(x, 0, mul(z, side));
+    return s;
+  }
+  function shuffle(c_3, n) {
+    let list = [];
+    for (let i = 1, $e59 = n; i <= $e59; i += 1) {
+      list.push(i);
+    }
+    for (let i_2 = n, $e60 = 2; i_2 >= $e60; i_2 += (-1)) {
+      let j = add(Math.floor(mul(random(c_3), i_2)), 1);
+      { const $r = [get(list, j), get(list, i_2)]; put(list, i_2, $r[0]); put(list, j, $r[1]); }
+    }
+    return list;
+  }
+  Coach_2.start = function (c_4, id_2, assisted) {
+    let d = Drills.find(id_2);
+    { const $r = [d, 0, 0, 0, 0, 0, 0, 0, false, undefined, undefined]; c_4.drill = $r[0]; c_4.ball = $r[1]; c_4.points = $r[2]; c_4.streak = $r[3]; c_4.best = $r[4]; c_4.misses = $r[5]; c_4.good = $r[6]; c_4.sum = $r[7]; c_4.hidden = $r[8]; c_4.ghost = $r[9]; c_4.question = $r[10]; }
+    let me = c_4.seat;
+    { const $r = [undefined, 0, true]; me.hit = $r[0]; me.busy = $r[1]; me.human = $r[2]; }
+    me.pos = v(d.stand[0], 0, d.stand[1]);
+    let seats = [me];
+    if ((d.kind === "rally")) {
+      let a = bot(3, 2.4, 7.2, (-1)), b = bot(4, (-2.4), 7.2, (-1));
+      { const $r = [4, 4, true, true, "Coach", "Coach"]; a.level = $r[0]; b.level = $r[1]; a.coach = $r[2]; b.coach = $r[3]; a.name = $r[4]; b.name = $r[5]; }
+      seats.push(a);
+      seats.push(b);
+    }
+    c_4.m = Match.new({ "seats": seats, "drill": true, "pace": (truthy(assisted) ? Config.Sim.assistedPace : 1), "seed": c_4.seed, "outside": true });
+    c_4.seed = add(mod((add(mul(c_4.seed, 7), 13)), 2147483646), 1);
+    c_4.pace = c_4.m.pace;
+    c_4.m.score.tie = false;
+    if ((d.kind === "decide")) {
+      c_4.order = shuffle(c_4, len(Drills.scenes));
+    } else if ((d.kind === "place")) {
+      c_4.order = shuffle(c_4, len(Drills.spots));
+    }
+    { const $r = ["ready", 1.6]; c_4.state = $r[0]; c_4.timer = $r[1]; }
+    say(c_4, "drill", { "id": d.id, "balls": d.balls, "at": me.pos });
+  };
+  Coach_2.stop = function (c_5) {
+    c_5.state = "off";
+    if (truthy(c_5.m)) {
+      { const $r = ["idle", undefined]; c_5.m.stage = $r[0]; c_5.m.ball = $r[1]; }
+    }
+  };
+  function total(c_6) {
+    return ((c_6.drill.balls > 0) ? mul(c_6.drill.balls, 3) : 60);
+  }
+  Coach_2.stars = function (c_7) {
+    if ((c_7.drill.balls === 0)) {
+      let n_2 = ((c_7.drill.kind === "rally") ? c_7.best : c_7.good);
+      return ((n_2 >= 30) ? 3 : ((n_2 >= 15) ? 2 : ((n_2 >= 6) ? 1 : 0)));
+    }
+    let r = div(c_7.points, total(c_7));
+    return ((r >= 0.8) ? 3 : ((r >= 0.55) ? 2 : ((r >= 0.3) ? 1 : 0)));
+  };
+  function finish(c_8) {
+    c_8.state = "off";
+    { const $r = ["idle", undefined, false, undefined]; c_8.m.stage = $r[0]; c_8.m.ball = $r[1]; c_8.hidden = $r[2]; c_8.ghost = $r[3]; }
+    let d_2 = c_8.drill;
+    let score = ((d_2.kind === "rally") ? c_8.best : ((d_2.kind === "endless") ? c_8.good : c_8.points));
+    say(c_8, "done", { "id": d_2.id, "score": score, "max": ((d_2.balls > 0) ? total(c_8) : 0), "stars": Coach_2.stars(c_8), "skill": d_2.skill, "rating": Math.floor(add(mul(100, Math.min(1, ((d_2.balls > 0) ? div(c_8.points, total(c_8)) : div(score, 30)))), 0.5)), "balls": c_8.ball });
+  }
+  function judge(c_9, points, word, extra) {
+    if (truthy(c_9.judged)) {
+      return;
+    }
+    c_9.judged = true;
+    c_9.points = add(c_9.points, points);
+    if ((points > 0)) {
+      c_9.good = add(c_9.good, 1);
+      c_9.streak = add(c_9.streak, 1);
+    } else {
+      c_9.streak = 0;
+      c_9.misses = add(c_9.misses, 1);
+    }
+    if ((c_9.drill.kind !== "rally")) {
+      c_9.best = Math.max(c_9.best, c_9.streak);
+    }
+    let e_2 = (truthy(L.t = extra) ? L.t : []);
+    { const $r = [points, word, c_9.streak, c_9.ball, c_9.drill.balls, c_9.points]; e_2.points = $r[0]; e_2.word = $r[1]; e_2.streak = $r[2]; e_2.ball = $r[3]; e_2.balls = $r[4]; e_2.total = $r[5]; }
+    say(c_9, "judge", e_2);
+    { const $r = ["rest", (((c_9.drill.kind === "decide") || (c_9.drill.kind === "place")) ? 4.5 : ((c_9.drill.kind === "endless") ? 0.35 : 1.3))]; c_9.state = $r[0]; c_9.timer = $r[1]; }
+    c_9.hidden = false;
+  }
+  function feed(c_10) {
+    let d_3 = c_10.drill, m = c_10.m;
+    let flip = (truthy((truthy(L.t = d_3.mirror) ? (random(c_10) < 0.5) : L.t)) ? (-1) : 1);
+    c_10.flip = flip;
+    function near(a_2, j_2) {
+      return add(a_2, mul((sub(mul(random(c_10), 2), 1)), j_2));
+    }
+    let speed = d_3.speed;
+    if ((d_3.kind === "endless")) {
+      speed = Math.min(19, add(10.5, mul(c_10.good, 0.3)));
+    }
+    let from = v(mul(d_3.from[0], flip), d_3.from[1], d_3.from[2]);
+    let target = v(mul(near(d_3.target[0], d_3.jitter[0]), flip), 0, near(d_3.target[1], d_3.jitter[1]));
+    let s_2 = Shots.solve(from, target, speed, d_3.top, 0, d_3.clear);
+    Match.feed(m, from, s_2.vel, s_2.spin, (-1), d_3.serve, (flip > 0));
+    { const $r = ["live", 0, undefined]; c_10.state = $r[0]; c_10.clock = $r[1]; c_10.want = $r[2]; }
+    say(c_10, "feed", { "pos": from, "speed": speed });
+    if ((d_3.kind === "read")) {
+      let [spot, t] = Swing.meet(m.ball, c_10.seat.pos, 1, m.flight, c_10.seat.hand, "glass");
+      { const $r = [spot, t]; c_10.want = $r[0]; c_10.wantTime = $r[1]; }
+    }
+  }
+  function nextBall(c_11) {
+    let d_4 = c_11.drill;
+    if ((((((d_4.balls > 0) && (c_11.ball >= d_4.balls))) || (((d_4.kind === "endless") && (c_11.misses >= 3)))) || (((d_4.kind === "rally") && (c_11.misses >= 3))))) {
+      return finish(c_11);
+    }
+    c_11.ball = add(c_11.ball, 1);
+    c_11.judged = false;
+    c_11.ghost = undefined;
+    { const $r = ["idle", undefined]; c_11.m.stage = $r[0]; c_11.m.ball = $r[1]; }
+    if ((d_4.kind === "serve")) {
+      c_11.right = (mod(c_11.ball, 2) === 1);
+      c_11.m.score.points[0] = (truthy(c_11.right) ? 0 : 1);
+      c_11.seat.pos = v((truthy(c_11.right) ? 1.6 : (-1.6)), 0, add(Config.Court.serviceLine, 0.55));
+      { const $r = ["ready", 0]; c_11.m.stage = $r[0]; c_11.m.wait = $r[1]; }
+      c_11.state = "serve";
+      say(c_11, "serve", { "right": c_11.right, "at": c_11.seat.pos });
+    } else if ((d_4.kind === "decide")) {
+      let s_3 = get(Drills.scenes, get(c_11.order, add(mod((sub(c_11.ball, 1)), len(c_11.order)), 1)));
+      c_11.seat.pos = v(s_3.me[0], 0, s_3.me[1]);
+      c_11.m.seats = [c_11.seat, bot(1, s_3.mate[0], s_3.mate[1], 1), bot(3, neg(s_3.a[0]), s_3.a[1], (-1)), bot(4, neg(s_3.b[0]), s_3.b[1], (-1))];
+      c_11.m.ball = BallSim.new(v(s_3.ball[0], s_3.ball[1], s_3.ball[2]));
+      c_11.m.last = c_11.m.ball.pos;
+      let mix = shuffle(c_11, len(s_3.options));
+      let options = [];
+      for (let $t61 = mix, $k61 = listy($t61) ? null : keysOf($t61), $n61 = ($k61 || $t61).length, $i61 = 0; $i61 < $n61; $i61++) { const _ = $k61 ? $k61[$i61] : $i61 + 1, i_3 = $k61 ? $t61[$k61[$i61]] : $t61[$i61];
+        options.push(get(s_3.options, i_3));
+      }
+      { const $r = [{ "scene": s_3, "options": options }, "ask", 0]; c_11.question = $r[0]; c_11.state = $r[1]; c_11.clock = $r[2]; }
+      say(c_11, "ask", { "id": s_3.id, "options": options, "at": c_11.seat.pos });
+    } else if ((d_4.kind === "place")) {
+      let s_4 = get(Drills.spots, get(c_11.order, add(mod((sub(c_11.ball, 1)), len(c_11.order)), 1)));
+      c_11.seat.pos = v(s_4.start[0], 0, s_4.start[1]);
+      c_11.m.seats = [c_11.seat, bot(1, s_4.mate[0], s_4.mate[1], 1), bot(3, neg(s_4.a[0]), s_4.a[1], (-1)), bot(4, neg(s_4.b[0]), s_4.b[1], (-1))];
+      c_11.m.ball = BallSim.new(v(s_4.ball[0], s_4.ball[1], s_4.ball[2]));
+      c_11.m.last = c_11.m.ball.pos;
+      { const $r = [v(s_4.best[0], 0, s_4.best[1]), "walk", 0]; c_11.want = $r[0]; c_11.state = $r[1]; c_11.clock = $r[2]; }
+      c_11.spot = s_4;
+      say(c_11, "place", { "id": s_4.id, "at": c_11.seat.pos, "seconds": 4 });
+    } else {
+      feed(c_11);
+    }
+  }
+  Coach_2.answer = function (c_12, i_4) {
+    if (((c_12.state !== "ask") || !truthy(c_12.question))) {
+      return;
+    }
+    let s_5 = c_12.question.scene;
+    let pick = get(c_12.question.options, i_4);
+    let points_2 = (same(pick, s_5.best) ? (((c_12.clock < 3) ? 3 : 2)) : (same(pick, s_5.ok) ? 1 : 0));
+    c_12.sum = add(c_12.sum, c_12.clock);
+    judge(c_12, points_2, ((points_2 > 1) ? "j_right" : ((points_2 === 1) ? "j_ok" : "j_wrong")), { "why": (str("w_") + str(s_5.id)), "best": s_5.best, "seconds": c_12.clock });
+    c_12.question = undefined;
+  };
+  Coach_2.mode = function (c_13) {
+    return (truthy(L.t = get(MODES, c_13.drill.id)) ? L.t : (((c_13.drill.group === "air") ? "air" : ((c_13.drill.kind === "read") ? "glass" : "any"))));
+  };
+  function has(list_2, x_2) {
+    for (let $t62 = list_2, $k62 = listy($t62) ? null : keysOf($t62), $n62 = ($k62 || $t62).length, $i62 = 0; $i62 < $n62; $i62++) { const __2 = $k62 ? $k62[$i62] : $i62 + 1, y = $k62 ? $t62[$k62[$i62]] : $t62[$i62];
+      if (same(y, x_2)) {
+        return true;
+      }
+    }
+    return (len(list_2) === 0);
+  }
+  function value(c_14, reason, won, mine) {
+    let d_5 = c_14.drill;
+    if (!truthy(mine)) {
+      return [0, "j_miss"];
+    }
+    if (!truthy(won)) {
+      return [0, reason];
+    }
+    if (!truthy(has(d_5.want, mine.name))) {
+      return [1, "j_other"];
+    }
+    let points_3 = 1;
+    let z_2 = d_5.zone;
+    if ((len(z_2) === 0)) {
+      points_3 = add(points_3, 1);
+    } else if (truthy(c_14.land)) {
+      let x_3 = mul(c_14.land.x, ((truthy(L.t = c_14.flip) ? L.t : 1))), deep = neg(c_14.land.z);
+      if ((((deep >= z_2[2]) && (deep <= z_2[3])) && (((((x_3 >= z_2[0]) && (x_3 <= z_2[1]))) || (((neg(x_3) >= z_2[0]) && (neg(x_3) <= z_2[1]))))))) {
+        points_3 = add(points_3, 1);
+      }
+    }
+    if ((Math.abs(mine.timing) < 0.45)) {
+      points_3 = add(points_3, 1);
+    }
+    return [points_3, ((points_3 === 3) ? "j_perfect" : ((points_3 === 2) ? "j_good" : "j_in"))];
+  }
+  Coach_2.step = function (c_15, dt) {
+    if ((c_15.state === "off")) {
+      return;
+    }
+    let m_2 = c_15.m, d_6 = c_15.drill;
+    c_15.clock = add(c_15.clock, dt);
+    if (((c_15.state === "ready") || (c_15.state === "rest"))) {
+      c_15.timer = sub(c_15.timer, dt);
+      if (truthy((truthy(L.t = m_2.ball) ? (m_2.stage !== "idle") : L.t))) {
+        Match.step(m_2, dt);
+      }
+      if ((c_15.timer <= 0)) {
+        nextBall(c_15);
+      }
+      return;
+    }
+    if ((c_15.state === "ask")) {
+      if ((c_15.clock > 12)) {
+        Coach_2.answer(c_15, 0);
+      }
+      return;
+    }
+    if ((c_15.state === "walk")) {
+      if ((c_15.clock >= 4)) {
+        let off = Swing.distance(c_15.seat.pos, c_15.want);
+        c_15.ghost = { "spot": c_15.want };
+        judge(c_15, ((off < 0.7) ? 3 : ((off < 1.2) ? 2 : ((off < 1.9) ? 1 : 0))), ((off < 0.7) ? "j_perfect" : ((off < 1.9) ? "j_close" : "j_far")), { "off": off, "why": (str("w_") + str(c_15.spot.id)) });
+      }
+      return;
+    }
+    Match.step(m_2, dt);
+    if ((((d_6.kind === "read") && (c_15.state === "live")) && (m_2.stage === "live"))) {
+      if (((m_2.flight.bounces >= 1) && !truthy(c_15.hidden))) {
+        c_15.hidden = true;
+        say(c_15, "hide");
+      }
+      if (!truthy(c_15.want)) {
+        judge(c_15, 0, "j_miss");
+      } else if ((mul(m_2.tick, BallSim.STEP) >= c_15.wantTime)) {
+        let off_2 = Swing.distance(c_15.seat.pos, c_15.want);
+        let best = Math.min(off_2, Swing.distance(c_15.seat.pos, v(sub(mul(2, m_2.ball.pos.x), c_15.want.x), 0, c_15.want.z)));
+        c_15.sum = add(c_15.sum, best);
+        c_15.ghost = { "spot": c_15.want, "ball": m_2.ball.pos };
+        judge(c_15, ((best < 0.45) ? 3 : ((best < 0.85) ? 2 : ((best < 1.4) ? 1 : 0))), ((best < 0.45) ? "j_perfect" : ((best < 1.4) ? "j_close" : "j_far")), { "off": best });
+        c_15.timer = 1.8;
+      }
+    }
+  };
+  Coach_2.drain = function (c_16) {
+    let list_3 = (truthy(c_16.m) ? Match.drain(c_16.m) : []);
+    let d_7 = c_16.drill;
+    for (let $t63 = list_3, $k63 = listy($t63) ? null : keysOf($t63), $n63 = ($k63 || $t63).length, $i63 = 0; $i63 < $n63; $i63++) { const __3 = $k63 ? $k63[$i63] : $i63 + 1, e_3 = $k63 ? $t63[$k63[$i63]] : $t63[$i63];
+      if (((e_3.kind === "hit") && same(e_3.by, c_16.seat.id))) {
+        { const $r = [e_3, undefined]; c_16.mine = $r[0]; c_16.land = $r[1]; }
+        if ((d_7.kind === "rally")) {
+          c_16.count = add(((truthy(L.t = c_16.count) ? L.t : 0)), 1);
+          c_16.best = Math.max(c_16.best, c_16.count);
+          c_16.good = add(c_16.good, 1);
+          say(c_16, "count", { "count": c_16.count, "best": c_16.best });
+        }
+      } else if (((e_3.kind === "launch") && (e_3.by === 0))) {
+        { const $r = [undefined, undefined, 0]; c_16.mine = $r[0]; c_16.land = $r[1]; c_16.count = $r[2]; }
+      } else if (truthy((truthy(L.t = (((e_3.kind === "touch") && (e_3.name === "Ground")) && c_16.mine)) ? !truthy(c_16.land) : L.t))) {
+        c_16.land = e_3.pos;
+        if (((((d_7.kind === "shot") && !truthy(c_16.judged)) && (e_3.pos.z < 0)) && (e_3.surface === "turf"))) {
+          let [points_4, word_2] = value(c_16, "", true, c_16.mine);
+          judge(c_16, points_4, word_2, { "name": c_16.mine.name, "timing": c_16.mine.timing, "land": e_3.pos, "speed": c_16.mine.speed });
+        } else if (((((d_7.kind === "endless") && !truthy(c_16.judged)) && (e_3.pos.z < 0)) && (e_3.surface === "turf"))) {
+          judge(c_16, 1, "j_in", { "name": c_16.mine.name });
+        }
+      } else if (((e_3.kind === "verdict") && (c_16.state !== "off"))) {
+        if ((d_7.kind === "serve")) {
+          let good = ((e_3.what === "point") || ((e_3.what === "let")));
+          let [points_5, word_3] = value(c_16, e_3.reason, (truthy(L.t = good) ? (c_16.mine !== undefined) : L.t), c_16.mine);
+          judge(c_16, points_5, word_3, { "name": (truthy(c_16.mine) ? c_16.mine.name : ""), "land": c_16.land, "timing": (truthy(c_16.mine) ? c_16.mine.timing : 0) });
+        } else if ((d_7.kind === "rally")) {
+          judge(c_16, 0, (((e_3.reason === "secondBounce") && (e_3.side === (-1))) ? "j_miss" : e_3.reason), { "count": c_16.count });
+        } else if (!truthy(c_16.judged)) {
+          judge(c_16, 0, (truthy(c_16.mine) ? e_3.reason : "j_miss"));
+        }
+      } else if ((e_3.kind === "again")) {
+        if ((d_7.kind === "serve")) {
+          c_16.mine = undefined;
+        }
+      }
+    }
+    for (let $t64 = c_16.events, $k64 = listy($t64) ? null : keysOf($t64), $n64 = ($k64 || $t64).length, $i64 = 0; $i64 < $n64; $i64++) { const __4 = $k64 ? $k64[$i64] : $i64 + 1, e_4 = $k64 ? $t64[$k64[$i64]] : $t64[$i64];
+      list_3.push(e_4);
+    }
+    c_16.events = [];
+    return list_3;
+  };
+  return Coach_2;
+})();
+
+export const Moves = (() => {
+  let Moves_2 = [];
+  let v = V;
+  function move(back, backTip, meetTip, open, thru, thruTip, follow, twist, unwind, lean, crouch, jump, off) {
+    return { "back": back, "backTip": backTip, "meetTip": meetTip, "open": open, "thru": thru, "thruTip": thruTip, "follow": follow, "twist": twist, "unwind": unwind, "lean": lean, "crouch": crouch, "jump": jump, "off": off };
+  }
+  Moves_2.list = { "serveFlat": move(v(0.55, (-0.5), 0.2), v(0.7, 0.5, 0.5), v(1, (-0.25), (-0.1)), 0.02, v((-0.15), 0, (-0.75)), v((-0.5), 0.8, (-0.3)), 0.32, 0.7, (-0.35), 0.15, 0.35, 0, "balance"), "serveSlice": move(v(0.5, (-0.25), 0.25), v(0.5, 0.85, 0.3), v(1, (-0.1), (-0.1)), 0.3, v((-0.2), (-0.55), (-0.65)), v((-0.5), 0.35, (-0.7)), 0.34, 0.8, (-0.3), 0.2, 0.4, 0, "balance"), "forehand": move(v(0.65, (-0.5), 0.18), v(0.75, 0.35, 0.55), v(1, 0.05, (-0.15)), (-0.08), v((-0.4), 0.05, (-0.5)), v((-0.6), 0.75, 0.1), 0.3, 0.75, (-0.45), 0.12, 0.3, 0, "point"), "backhand": move(v(0.6, (-0.45), 0.15), v(0.75, 0.5, 0.45), v(1, 0.05, (-0.15)), 0, v((-0.45), 0, (-0.45)), v((-0.7), 0.65, 0), 0.3, 0.85, (-0.35), 0.12, 0.3, 0, "throat"), "slice": move(v(0.5, (-0.1), 0.1), v(0.35, 0.95, 0.25), v(0.95, 0.15, (-0.1)), 0.35, v((-0.2), (-0.45), (-0.75)), v((-0.35), 0.6, (-0.7)), 0.34, 0.65, (-0.2), 0.15, 0.25, 0, "throat"), ["return"]: move(v(0.5, (-0.45), 0.05), v(0.7, 0.55, 0.35), v(1, 0.1, (-0.15)), 0.05, v((-0.25), (-0.05), (-0.7)), v((-0.5), 0.8, (-0.3)), 0.26, 0.5, (-0.3), 0.15, 0.35, 0, "throat"), "volley": move(v(0.48, (-0.12), (-0.25)), v(0.35, 0.9, 0.15), v(0.75, 0.55, (-0.15)), 0.2, v(0.05, (-0.35), (-0.85)), v(0.1, 0.75, (-0.6)), 0.24, 0.35, (-0.1), 0.18, 0.2, 0, "throat"), "block": move(v(0.38, (-0.22), (-0.4)), v(0.3, 0.92, 0), v(0.7, 0.65, (-0.1)), 0.12, v(0.25, (-0.28), (-0.7)), v(0.4, 0.85, (-0.2)), 0.18, 0.15, 0, 0.1, 0.25, 0, "throat"), "half": move(v(0.5, (-0.8), (-0.05)), v(0.85, (-0.2), 0.3), v(0.95, (-0.35), (-0.1)), (-0.05), v(0, (-0.45), (-0.75)), v(0.2, 0.5, (-0.8)), 0.25, 0.4, (-0.15), 0.3, 0.75, 0, "balance"), "lob": move(v(0.5, (-0.75), 0.1), v(0.8, (-0.1), 0.5), v(0.95, (-0.15), (-0.2)), 0.75, v((-0.1), 0.3, (-0.55)), v((-0.25), 0.95, 0), 0.42, 0.5, (-0.25), 0.05, 0.55, 0, "balance"), "chiquita": move(v(0.5, (-0.55), 0), v(0.8, 0.2, 0.35), v(1, (-0.05), (-0.15)), 0, v((-0.05), (-0.2), (-0.75)), v((-0.1), 0.75, (-0.6)), 0.32, 0.45, (-0.2), 0.2, 0.5, 0, "balance"), "drop": move(v(0.42, (-0.1), (-0.3)), v(0.3, 0.95, 0.1), v(0.8, 0.5, (-0.1)), 0.55, v(0.3, (-0.35), (-0.6)), v(0.55, 0.4, (-0.7)), 0.24, 0.3, 0.1, 0.15, 0.3, 0, "balance"), "counterDrop": move(v(0.45, (-0.75), (-0.2)), v(0.85, (-0.1), (-0.2)), v(0.9, (-0.3), (-0.3)), 0.6, v(0.2, (-0.4), (-0.75)), v(0.4, 0.5, (-0.75)), 0.26, 0.25, 0, 0.35, 0.7, 0, "balance"), "backExit": move(v(0.62, (-0.6), 0.2), v(0.8, 0.1, 0.55), v(1, (-0.05), (-0.15)), 0, v((-0.4), 0.05, (-0.55)), v((-0.6), 0.75, 0), 0.32, 0.95, (-0.4), 0.15, 0.5, 0, "point"), "sideExit": move(v(0.55, (-0.55), 0.15), v(0.8, 0.25, 0.45), v(1, 0, (-0.15)), 0.05, v((-0.3), 0, (-0.6)), v((-0.55), 0.8, (-0.1)), 0.3, 0.8, (-0.35), 0.15, 0.45, 0, "balance"), "doubleExit": move(v(0.55, (-0.65), 0.2), v(0.85, 0, 0.5), v(1, (-0.1), (-0.15)), 0.1, v((-0.25), (-0.05), (-0.65)), v((-0.5), 0.8, (-0.2)), 0.32, 1.05, (-0.3), 0.18, 0.55, 0, "balance"), "bajada": move(v(0.5, 0.2, 0.2), v(0.4, 0.9, 0.4), v(0.85, 0.5, (-0.1)), (-0.12), v((-0.4), (-0.5), (-0.5)), v((-0.6), 0.1, (-0.7)), 0.3, 1, (-0.5), 0.2, 0.15, 0.05, "point"), "contrapared": move(v(0.45, (-0.7), (-0.4)), v(0.8, (-0.2), (-0.5)), v(0.95, (-0.2), 0.2), 0.5, v(0.1, 0.15, 0.6), v(0, 0.9, 0.45), 0.34, 1.9, 2.3, 0.1, 0.55, 0, "balance"), "bandeja": move(v(0.4, 0.12, 0.2), v(0.25, 0.95, 0.35), v(0.5, 0.85, (-0.05)), 0.22, v(0.1, (-0.35), (-0.75)), v((-0.15), 0.35, (-0.95)), 0.36, 0.95, (-0.15), 0.08, 0.1, 0, "point"), "vibora": move(v(0.45, 0.05, 0.25), v(0.45, 0.85, 0.45), v(0.85, 0.55, (-0.05)), 0.08, v((-0.45), (-0.35), (-0.5)), v((-0.8), 0.05, (-0.6)), 0.26, 1.1, (-0.45), 0.12, 0.15, 0.05, "point"), "rulo": move(v(0.2, 0.1, 0.3), v(0.1, 0.9, 0.5), v(0.1, 0.98, 0), 0, v(0.55, (-0.15), (-0.6)), v(0.8, 0.3, (-0.5)), 0.3, 0.9, 0.1, 0.1, 0.1, 0.05, "point"), "smash": move(v(0.3, 0.05, 0.4), v(0.15, (-0.6), 0.8), v(0.15, 0.98, (-0.05)), (-0.16), v((-0.3), (-0.65), (-0.5)), v((-0.3), (-0.7), (-0.6)), 0.24, 1, (-0.5), 0.25, 0.1, 0.22, "point"), "kick": move(v(0.22, 0, 0.42), v(0.1, (-0.7), 0.7), v(0.05, 1, 0.05), (-0.1), v(0.1, (-0.7), (-0.5)), v(0.3, (-0.8), (-0.4)), 0.22, 1.05, (-0.45), 0.3, 0.1, 0.3, "point"), "x3": move(v(0.22, 0, 0.42), v(0.1, (-0.7), 0.7), v(0.2, 0.98, 0.05), (-0.1), v(0.3, (-0.65), (-0.55)), v(0.5, (-0.7), (-0.4)), 0.22, 1.15, (-0.55), 0.3, 0.1, 0.34, "point"), "x4": move(v(0.28, 0.05, 0.45), v(0.1, (-0.75), 0.65), v(0.05, 1, 0), (-0.2), v((-0.25), (-0.75), (-0.5)), v((-0.3), (-0.8), (-0.5)), 0.2, 1.05, (-0.6), 0.35, 0.1, 0.4, "point"), "recovery": move(v(0.6, (-0.8), 0), v(0.9, (-0.1), 0.4), v(1, (-0.1), (-0.2)), 0.6, v((-0.05), 0.2, (-0.65)), v((-0.1), 0.95, (-0.2)), 0.4, 0.4, (-0.2), 0.25, 0.45, 0, "balance") };
+  let READY_AT = v(0.16, (-0.36), (-0.55)), READY_TIP = v((-0.45), 0.8, (-0.3)), READY_LOOK = v((-0.35), 0, (-1));
+  function mix(a, b, t) {
+    return add(a, mul((sub(b, a)), t));
+  }
+  function n(a_2) {
+    return L.vector_normalize(a_2);
+  }
+  Moves_2.ready = function (breath) {
+    return { "at": add(READY_AT, v(0, mul(0.008, Math.sin(mul(breath, 2.2))), 0)), "tip": n(READY_TIP), "look": n(READY_LOOK), "twist": 0, "lean": 0.12, "crouch": 0.18, "jump": 0, "off": "throat", "reach": 0 };
+  };
+  Moves_2.prepare = function (name_, side, amount, breath_2) {
+    let r = Moves_2.ready(breath_2), s = get(Moves_2.list, name_);
+    let t_2 = mul(mul(amount, amount), (sub(3, mul(2, amount))));
+    return { "at": mix(r.at, v(mul(s.back.x, side), s.back.y, s.back.z), t_2), "tip": n(mix(r.tip, v(mul(s.backTip.x, side), s.backTip.y, s.backTip.z), t_2)), "look": n(mix(r.look, v(side, 0.05, (-0.5)), t_2)), "twist": mul(mul(s.twist, side), t_2), "lean": add(r.lean, mul((sub(mul(s.lean, 0.5), r.lean)), t_2)), "crouch": add(r.crouch, mul((sub(s.crouch, r.crouch)), t_2)), "jump": 0, "off": ((t_2 > 0.5) ? s.off : "throat"), "reach": 0 };
+  };
+  Moves_2.swing = function (name__2, side_2, u, ball) {
+    let s_2 = get(Moves_2.list, name__2);
+    let back_2 = v(mul(s_2.back.x, side_2), s_2.back.y, s_2.back.z), backTip_2 = v(mul(s_2.backTip.x, side_2), s_2.backTip.y, s_2.backTip.z), thru_2 = v(mul(s_2.thru.x, side_2), s_2.thru.y, s_2.thru.z), thruTip_2 = v(mul(s_2.thruTip.x, side_2), s_2.thruTip.y, s_2.thruTip.z);
+    let meetTip_2 = v(mul(s_2.meetTip.x, side_2), s_2.meetTip.y, s_2.meetTip.z);
+    let turned = (name__2 === "contrapared");
+    let face = v(mul((-0.1), side_2), s_2.open, (truthy(turned) ? 1 : (-1)));
+    if ((u < 1)) {
+      let t_3 = mul(u, u);
+      return { "at": mix(back_2, ball, t_3), "tip": n(mix(backTip_2, meetTip_2, t_3)), "look": n(mix(v(side_2, 0.05, (truthy(turned) ? 0.3 : (-0.5))), face, t_3)), "twist": add(mul(mul(s_2.twist, side_2), (sub(1, t_3))), mul(mul(mul(s_2.unwind, 0.3), side_2), t_3)), "lean": mul(s_2.lean, t_3), "crouch": s_2.crouch, "jump": mul(s_2.jump, Math.sin(div(mul(Math.min(1, u), Math.PI), 2))), "off": s_2.off, "reach": t_3 };
+    } else if ((u < 2)) {
+      let t_4 = sub(1, mul((sub(2, u)), (sub(2, u))));
+      return { "at": mix(ball, thru_2, t_4), "tip": n(mix(meetTip_2, thruTip_2, t_4)), "look": n(mix(face, v(neg(side_2), sub(face.y, 0.1), mul(face.z, 0.5)), t_4)), "twist": mul(mul(s_2.unwind, side_2), (add(0.3, mul(0.7, t_4)))), "lean": s_2.lean, "crouch": mul(s_2.crouch, (sub(1, mul(0.4, t_4)))), "jump": mul(s_2.jump, (sub(1, t_4))), "off": s_2.off, "reach": sub(1, t_4) };
+    }
+    let t_5 = Math.min(1, sub(u, 2));
+    let r_2 = Moves_2.ready(0);
+    t_5 = mul(mul(t_5, t_5), (sub(3, mul(2, t_5))));
+    return { "at": mix(thru_2, r_2.at, t_5), "tip": n(mix(thruTip_2, r_2.tip, t_5)), "look": n(mix(v(neg(side_2), sub(face.y, 0.1), (-0.5)), r_2.look, t_5)), "twist": mul(mul(s_2.unwind, side_2), (sub(1, t_5))), "lean": add(s_2.lean, mul((sub(r_2.lean, s_2.lean)), t_5)), "crouch": add(mul(s_2.crouch, 0.6), mul((sub(r_2.crouch, mul(s_2.crouch, 0.6))), t_5)), "jump": 0, "off": "throat", "reach": 0 };
+  };
+  Moves_2.legs = function (phase, pace, crouch_2) {
+    let a_3 = Math.sin(phase), b_2 = Math.sin(add(phase, Math.PI));
+    let bend = mul(crouch_2, 0.9);
+    let hipA = add(mul(mul(a_3, 0.75), pace), mul(bend, 0.55)), hipB = add(mul(mul(b_2, 0.75), pace), mul(bend, 0.55));
+    let kneeA = add(mul(mul(Math.max(0, Math.cos(phase)), 1.15), pace), bend), kneeB = add(mul(mul(Math.max(0, Math.cos(add(phase, Math.PI))), 1.15), pace), bend);
+    return [hipA, kneeA, hipB, kneeB, mul(mul(Math.abs(Math.cos(phase)), 0.035), pace)];
+  };
+  return Moves_2;
+})();
+
+export const Racket = (() => {
+  let Racket_2 = [];
+  function o(id, level, power, control, spin, sweet, speed) {
+    return { "id": id, "level": level, "stats": { "power": power, "control": control, "spin": spin, "sweet": sweet, "speed": speed } };
+  }
+  function l(id_2, level_2) {
+    return { "id": id_2, "level": level_2, "stats": undefined };
+  }
+  Racket_2.parts = [{ "id": "shape", "look": false, "options": [o("round", 1, (-2), 2, 0, 2, (-2)), o("teardrop", 1, 0, 0, 0, 0, 0), o("diamond", 3, 3, (-1), 0, (-2), 0)] }, { "id": "weight", "look": false, "options": [o("light", 1, (-2), 0, 0, 0, 2), o("medium", 1, 0, 0, 0, 0, 0), o("heavy", 4, 2, 0, 0, 0, (-2))] }, { "id": "balance", "look": false, "options": [o("low", 2, (-2), 1, 0, 0, 1), o("mid", 1, 0, 0, 0, 0, 0), o("high", 2, 2, (-1), 0, 0, (-1))] }, { "id": "core", "look": false, "options": [o("soft", 1, 1, (-2), 0, 1, 0), o("mediumCore", 1, 0, 0, 0, 0, 0), o("hard", 5, 0, 2, 0, (-2), 0)] }, { "id": "face", "look": false, "options": [o("fibreglass", 1, 0, (-1), 0, 1, 0), o("carbon", 3, 0, 1, 0, (-1), 0), o("aluminised", 6, 1, 0, 0, (-1), 0)] }, { "id": "surface", "look": false, "options": [o("smooth", 1, 0, 1, (-1), 0, 0), o("sandy", 2, 0, (-1), 2, 0, (-1)), o("relief", 7, (-1), 0, 2, (-1), 0)] }, { "id": "grip", "look": false, "options": [o("thin", 1, 0, (-1), 1, 0, 0), o("standard", 1, 0, 0, 0, 0, 0), o("thick", 2, 0, 1, (-1), 0, 0)] }, { "id": "colour", "look": true, "options": [l("clay", 1), l("sea", 1), l("lime", 1), l("night", 2), l("coral", 3), l("snow", 4), l("grape", 6), l("gold", 12)] }, { "id": "second", "look": true, "options": [l("ink", 1), l("snow", 1), l("clay", 2), l("sea", 2), l("lime", 3), l("coral", 5), l("gold", 14)] }, { "id": "pattern", "look": true, "options": [l("plain", 1), l("stripe", 2), l("split", 3), l("rings", 5), l("wave", 8), l("glassLines", 10)] }, { "id": "finish", "look": true, "options": [l("matt", 1), l("gloss", 2), l("metal", 9)] }, { "id": "guard", "look": true, "options": [l("ink", 1), l("snow", 1), l("same", 2), l("gold", 11)] }, { "id": "cord", "look": true, "options": [l("ink", 1), l("snow", 1), l("clay", 3), l("lime", 4)] }, { "id": "overgrip", "look": true, "options": [l("snow", 1), l("ink", 1), l("sea", 2), l("coral", 4), l("lime", 5)] }, { "id": "sticker", "look": true, "options": [l("none", 1), l("ball", 2), l("bolt", 4), l("star", 6), l("crab", 8), l("crown", 15)] }, { "id": "trail", "look": true, "options": [l("classic", 1), l("sea", 3), l("ember", 6), l("ribbon", 9), l("stars", 13)] }];
+  Racket_2.colours = { "clay": [0.89, 0.34, 0.18], "sea": [0.11, 0.55, 0.78], "lime": [0.78, 0.95, 0.2], "night": [0.09, 0.13, 0.24], "coral": [1, 0.45, 0.42], "snow": [0.95, 0.96, 0.97], "grape": [0.42, 0.24, 0.62], "gold": [0.93, 0.72, 0.26], "ink": [0.1, 0.12, 0.15] };
+  Racket_2.standard = { "shape": "teardrop", "weight": "medium", "balance": "mid", "core": "mediumCore", "face": "fibreglass", "surface": "smooth", "grip": "standard", "colour": "clay", "second": "ink", "pattern": "stripe", "finish": "matt", "guard": "ink", "cord": "ink", "overgrip": "snow", "sticker": "none", "trail": "classic" };
+  Racket_2.option = function (part, id_3) {
+    for (let $t65 = Racket_2.parts, $k65 = listy($t65) ? null : keysOf($t65), $n65 = ($k65 || $t65).length, $i65 = 0; $i65 < $n65; $i65++) { const _ = $k65 ? $k65[$i65] : $i65 + 1, p = $k65 ? $t65[$k65[$i65]] : $t65[$i65];
+      if (same(p.id, part)) {
+        for (let $t66 = p.options, $k66 = listy($t66) ? null : keysOf($t66), $n66 = ($k66 || $t66).length, $i66 = 0; $i66 < $n66; $i66++) { const __2 = $k66 ? $k66[$i66] : $i66 + 1, x = $k66 ? $t66[$k66[$i66]] : $t66[$i66];
+          if (same(x.id, id_3)) {
+            return x;
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+  Racket_2.clean = function (build, level_3) {
+    let out = [];
+    for (let $t67 = Racket_2.parts, $k67 = listy($t67) ? null : keysOf($t67), $n67 = ($k67 || $t67).length, $i67 = 0; $i67 < $n67; $i67++) { const __3 = $k67 ? $k67[$i67] : $i67 + 1, p_2 = $k67 ? $t67[$k67[$i67]] : $t67[$i67];
+      let want = ((L.type(build) === "table") ? get((build), p_2.id) : undefined);
+      let x_2 = ((L.type(want) === "string") ? Racket_2.option(p_2.id, want) : undefined);
+      put(out, p_2.id, (truthy((truthy(L.t = x_2) ? (x_2.level <= level_3) : L.t)) ? x_2.id : get(Racket_2.standard, p_2.id)));
+    }
+    return out;
+  };
+  Racket_2.stats = function (build_2) {
+    let sum = { "power": 0, "control": 0, "spin": 0, "sweet": 0, "speed": 0 };
+    for (let $t68 = Racket_2.parts, $k68 = listy($t68) ? null : keysOf($t68), $n68 = ($k68 || $t68).length, $i68 = 0; $i68 < $n68; $i68++) { const __4 = $k68 ? $k68[$i68] : $i68 + 1, p_3 = $k68 ? $t68[$k68[$i68]] : $t68[$i68];
+      if (!truthy(p_3.look)) {
+        let x_3 = Racket_2.option(p_3.id, get(build_2, p_3.id));
+        if (truthy((truthy(L.t = x_3) ? x_3.stats : L.t))) {
+          sum.power = add(sum.power, x_3.stats.power);
+          sum.control = add(sum.control, x_3.stats.control);
+          sum.spin = add(sum.spin, x_3.stats.spin);
+          sum.sweet = add(sum.sweet, x_3.stats.sweet);
+          sum.speed = add(sum.speed, x_3.stats.speed);
+        }
+      }
+    }
+    return sum;
+  };
+  Racket_2.feel = function (build_3) {
+    let s = Racket_2.stats(build_3);
+    return { "power": add(1, mul(s.power, 0.01)), "error": sub(1, mul(s.control, 0.03)), "spin": add(1, mul(s.spin, 0.05)), "window": add(1, mul(s.sweet, 0.025)), "reach": add(1, mul(s.speed, 0.006)) };
+  };
+  return Racket_2;
+})();
+
+export const Profile = (() => {
+  let Profile_2 = [];
+  Profile_2.VERSION = 1;
+  Profile_2.settings = [{ "id": "mode", "options": ["assisted", "advanced"] }, { "id": "tracking", "options": ["full_", "soft_", "off"] }, { "id": "fov", "options": ["80", "90", "100", "70"] }, { "id": "vignette", "options": ["off", "on"] }, { "id": "shake", "options": ["off", "on"] }, { "id": "dot", "options": ["off", "on"] }, { "id": "cue", "options": ["on", "off"] }, { "id": "hand", "options": ["rightHand", "leftHand"] }, { "id": "colours", "options": ["normal", "redgreen", "blueyellow", "contrast"] }, { "id": "sound", "options": ["on", "low_", "off"] }, { "id": "quality", "options": ["auto", "low", "high"] }, { "id": "language", "options": ["en", "pt", "es"] }];
+  Profile_2.tasks = [{ "id": "t_win", "count": "win", "goal": 1 }, { "id": "t_glass", "count": "glass", "goal": 12 }, { "id": "t_lob", "count": "lob", "goal": 8 }, { "id": "t_bandeja", "count": "bandeja", "goal": 6 }, { "id": "t_perfect", "count": "perfect", "goal": 15 }, { "id": "t_rally", "count": "rally12", "goal": 1 }, { "id": "t_drill", "count": "drill", "goal": 2 }, { "id": "t_stars", "count": "stars", "goal": 4 }, { "id": "t_chiquita", "count": "chiquita", "goal": 5 }, { "id": "t_volley", "count": "volley", "goal": 20 }];
+  Profile_2.badges = ["first", "win10", "glass", "x3", "x4", "contra", "rally", "cup", "reader", "reflex", "outside", "all"];
+  Profile_2.new = function () {
+    let settings = [];
+    for (let $t69 = Profile_2.settings, $k69 = listy($t69) ? null : keysOf($t69), $n69 = ($k69 || $t69).length, $i69 = 0; $i69 < $n69; $i69++) { const _ = $k69 ? $k69[$i69] : $i69 + 1, s = $k69 ? $t69[$k69[$i69]] : $t69[$i69];
+      put(settings, s.id, s.options[0]);
+    }
+    return { "v": Profile_2.VERSION, "xp": 0, "matches": 0, "wins": 0, "points": 0, "winners": 0, "errors": 0, "glass": 0, "longest": 0, "fastest": 0, "cups": 0, "stars": [], "scores": [], "skills": [], "badges": [], "racket": L.table_clone(Racket.standard), "settings": settings, "day": 0, "counts": [], "claimed": [], "week": 0, "weekDays": [], "seen": [] };
+  };
+  function number(x, most) {
+    return ((((L.type(x) === "number") && same(x, x)) && (x >= 0)) ? Math.min(x, most) : 0);
+  }
+  function numbers(x_2, most_2) {
+    let out = [];
+    if ((L.type(x_2) === "table")) {
+      for (let $t70 = x_2, $k70 = listy($t70) ? null : keysOf($t70), $n70 = ($k70 || $t70).length, $i70 = 0; $i70 < $n70; $i70++) { const k = $k70 ? $k70[$i70] : $i70 + 1, n = $k70 ? $t70[$k70[$i70]] : $t70[$i70];
+        if (((L.type(k) === "string") && (len(k) < 24))) {
+          put(out, k, number(n, most_2));
+        }
+      }
+    }
+    return out;
+  }
+  function flags(x_3) {
+    let out_2 = [];
+    if ((L.type(x_3) === "table")) {
+      for (let $t71 = x_3, $k71 = listy($t71) ? null : keysOf($t71), $n71 = ($k71 || $t71).length, $i71 = 0; $i71 < $n71; $i71++) { const k_2 = $k71 ? $k71[$i71] : $i71 + 1, n_2 = $k71 ? $t71[$k71[$i71]] : $t71[$i71];
+        if ((((L.type(k_2) === "string") && (len(k_2) < 24)) && (n_2 === true))) {
+          put(out_2, k_2, true);
+        }
+      }
+    }
+    return out_2;
+  }
+  Profile_2.need = function (level) {
+    return add(60, mul(35, level));
+  };
+  Profile_2.level = function (xp) {
+    let level_2 = 1, left = xp;
+    while (((level_2 < 60) && (left >= Profile_2.need(level_2)))) {
+      left = sub(left, Profile_2.need(level_2));
+      level_2 = add(level_2, 1);
+    }
+    return [level_2, left, Profile_2.need(level_2)];
+  };
+  Profile_2.clean = function (raw) {
+    let p = Profile_2.new();
+    if ((L.type(raw) !== "table")) {
+      return p;
+    }
+    let r = raw;
+    for (let $t72 = ["xp", "matches", "wins", "points", "winners", "errors", "glass", "longest", "fastest", "cups", "day", "week"], $k72 = listy($t72) ? null : keysOf($t72), $n72 = ($k72 || $t72).length, $i72 = 0; $i72 < $n72; $i72++) { const __2 = $k72 ? $k72[$i72] : $i72 + 1, k_3 = $k72 ? $t72[$k72[$i72]] : $t72[$i72];
+      put(p, k_3, Math.floor(number(get(r, k_3), 100000000)));
+    }
+    { const $r = [numbers(r.stars, 3), numbers(r.scores, 100000), numbers(r.skills, 100), numbers(r.counts, 100000)]; p.stars = $r[0]; p.scores = $r[1]; p.skills = $r[2]; p.counts = $r[3]; }
+    { const $r = [flags(r.badges), flags(r.claimed), flags(r.weekDays), flags(r.seen)]; p.badges = $r[0]; p.claimed = $r[1]; p.weekDays = $r[2]; p.seen = $r[3]; }
+    for (let $t73 = Profile_2.settings, $k73 = listy($t73) ? null : keysOf($t73), $n73 = ($k73 || $t73).length, $i73 = 0; $i73 < $n73; $i73++) { const __3 = $k73 ? $k73[$i73] : $i73 + 1, s_2 = $k73 ? $t73[$k73[$i73]] : $t73[$i73];
+      let want = ((L.type(r.settings) === "table") ? get(r.settings, s_2.id) : undefined);
+      for (let $t74 = s_2.options, $k74 = listy($t74) ? null : keysOf($t74), $n74 = ($k74 || $t74).length, $i74 = 0; $i74 < $n74; $i74++) { const __4 = $k74 ? $k74[$i74] : $i74 + 1, o = $k74 ? $t74[$k74[$i74]] : $t74[$i74];
+        if (same(o, want)) {
+          put(p.settings, s_2.id, o);
+        }
+      }
+    }
+    let level_3 = Profile_2.level(p.xp)[0];
+    p.racket = Racket.clean(r.racket, level_3);
+    return p;
+  };
+  Profile_2.today = function (p_2, day) {
+    if (!same(p_2.day, day)) {
+      { const $r = [day, [], []]; p_2.day = $r[0]; p_2.counts = $r[1]; p_2.claimed = $r[2]; }
+    }
+    let week = fdiv((add(day, 3)), 7);
+    if (!same(p_2.week, week)) {
+      { const $r = [week, []]; p_2.week = $r[0]; p_2.weekDays = $r[1]; }
+    }
+  };
+  Profile_2.daily = function (day_2) {
+    let list = [], used = [], seed = add(mul(day_2, 7919), 17);
+    while ((len(list) < 3)) {
+      seed = mod((mul(seed, 48271)), 2147483647);
+      let t = get(Profile_2.tasks, add(mod(seed, len(Profile_2.tasks)), 1));
+      if (!truthy(get(used, t.id))) {
+        put(used, t.id, true);
+        list.push(t);
+      }
+    }
+    return list;
+  };
+  function badge(p_3, id, news) {
+    if (!truthy(get(p_3.badges, id))) {
+      put(p_3.badges, id, true);
+      news.push({ "kind": "badge", "id": id });
+    }
+  }
+  function count(p_4, id_2, n_3) {
+    put(p_4.counts, id_2, add(((truthy(L.t = get(p_4.counts, id_2)) ? L.t : 0)), n_3));
+  }
+  function earn(p_5, xp_2, news_2) {
+    let before = Profile_2.level(p_5.xp)[0];
+    p_5.xp = add(p_5.xp, Math.floor(xp_2));
+    let after = Profile_2.level(p_5.xp)[0];
+    if ((xp_2 > 0)) {
+      news_2.push({ "kind": "xp", "amount": Math.floor(xp_2) });
+    }
+    for (let level_4 = add(before, 1), $e75 = after; level_4 <= $e75; level_4 += 1) {
+      let opened = [];
+      for (let $t76 = Racket.parts, $k76 = listy($t76) ? null : keysOf($t76), $n76 = ($k76 || $t76).length, $i76 = 0; $i76 < $n76; $i76++) { const __5 = $k76 ? $k76[$i76] : $i76 + 1, part = $k76 ? $t76[$k76[$i76]] : $t76[$i76];
+        for (let $t77 = part.options, $k77 = listy($t77) ? null : keysOf($t77), $n77 = ($k77 || $t77).length, $i77 = 0; $i77 < $n77; $i77++) { const __6 = $k77 ? $k77[$i77] : $i77 + 1, o_2 = $k77 ? $t77[$k77[$i77]] : $t77[$i77];
+          if (same(o_2.level, level_4)) {
+            opened.push(o_2.id);
+          }
+        }
+      }
+      news_2.push({ "kind": "level", "level": level_4, "opened": opened });
+    }
+  }
+  function finishTasks(p_6, news_3) {
+    for (let $t78 = Profile_2.daily(p_6.day), $k78 = listy($t78) ? null : keysOf($t78), $n78 = ($k78 || $t78).length, $i78 = 0; $i78 < $n78; $i78++) { const __7 = $k78 ? $k78[$i78] : $i78 + 1, t_2 = $k78 ? $t78[$k78[$i78]] : $t78[$i78];
+      if ((!truthy(get(p_6.claimed, t_2.id)) && (((truthy(L.t = get(p_6.counts, t_2.count)) ? L.t : 0)) >= t_2.goal))) {
+        put(p_6.claimed, t_2.id, true);
+        news_3.push({ "kind": "task", "id": t_2.id });
+        earn(p_6, 40, news_3);
+      }
+    }
+  }
+  function played(p_7, news_4) {
+    let key = (str("d") + str((mod(p_7.day, 7))));
+    if (!truthy(get(p_7.weekDays, key))) {
+      put(p_7.weekDays, key, true);
+      let n_4 = 0;
+      for (let $t79 = p_7.weekDays, $k79 = listy($t79) ? null : keysOf($t79), $n79 = ($k79 || $t79).length, $i79 = 0; $i79 < $n79; $i79++) { const __8 = $k79 ? $k79[$i79] : $i79 + 1;
+        n_4 = add(n_4, 1);
+      }
+      if ((n_4 === 2)) {
+        news_4.push({ "kind": "week" });
+        earn(p_7, 80, news_4);
+      }
+    }
+  }
+  Profile_2.match = function (p_8, s_3, r_2) {
+    let news_5 = [];
+    p_8.matches = add(p_8.matches, 1);
+    p_8.points = add(p_8.points, r_2.points);
+    p_8.winners = add(p_8.winners, s_3.winners);
+    p_8.errors = add(p_8.errors, s_3.errors);
+    p_8.glass = add(p_8.glass, s_3.glass);
+    p_8.longest = Math.max(p_8.longest, r_2.longest);
+    p_8.fastest = Math.max(p_8.fastest, Math.floor(mul(s_3.best, 3.6)));
+    count(p_8, "glass", s_3.glass);
+    count(p_8, "perfect", r_2.perfect);
+    count(p_8, "volley", add(((truthy(L.t = s_3.kinds.volley) ? L.t : 0)), ((truthy(L.t = s_3.kinds.block) ? L.t : 0))));
+    count(p_8, "lob", (truthy(L.t = s_3.kinds.lob) ? L.t : 0));
+    count(p_8, "bandeja", (truthy(L.t = s_3.kinds.bandeja) ? L.t : 0));
+    count(p_8, "chiquita", (truthy(L.t = s_3.kinds.chiquita) ? L.t : 0));
+    if ((r_2.longest >= 12)) {
+      count(p_8, "rally12", 1);
+    }
+    if (truthy(r_2.won)) {
+      p_8.wins = add(p_8.wins, 1);
+      count(p_8, "win", 1);
+    }
+    badge(p_8, "first", news_5);
+    if ((p_8.wins >= 10)) {
+      badge(p_8, "win10", news_5);
+    }
+    if ((p_8.glass >= 200)) {
+      badge(p_8, "glass", news_5);
+    }
+    if ((r_2.longest >= 25)) {
+      badge(p_8, "rally", news_5);
+    }
+    if ((((truthy(L.t = s_3.kinds.recovery) ? L.t : 0)) > 0)) {
+      badge(p_8, "outside", news_5);
+    }
+    for (let $t80 = ["x3", "x4"], $k80 = listy($t80) ? null : keysOf($t80), $n80 = ($k80 || $t80).length, $i80 = 0; $i80 < $n80; $i80++) { const __9 = $k80 ? $k80[$i80] : $i80 + 1, k_4 = $k80 ? $t80[$k80[$i80]] : $t80[$i80];
+      if (truthy(((truthy(L.t = r_2.wonWith) ? get(r_2.wonWith, k_4) : L.t)))) {
+        badge(p_8, k_4, news_5);
+      }
+    }
+    if (truthy((truthy(L.t = r_2.wonWith) ? r_2.wonWith.contrapared : L.t))) {
+      badge(p_8, "contra", news_5);
+    }
+    if (truthy(r_2.cup)) {
+      p_8.cups = add(p_8.cups, 1);
+      badge(p_8, "cup", news_5);
+    }
+    played(p_8, news_5);
+    earn(p_8, add(add(add(25, Math.min(60, mul(r_2.points, 2))), ((truthy(r_2.won) ? mul(15, r_2.level) : 0))), ((truthy(r_2.cup) ? 100 : 0))), news_5);
+    finishTasks(p_8, news_5);
+    return news_5;
+  };
+  Profile_2.drill = function (p_9, d) {
+    let news_6 = [];
+    let before_2 = (truthy(L.t = get(p_9.stars, d.id)) ? L.t : 0);
+    if ((d.stars > before_2)) {
+      put(p_9.stars, d.id, d.stars);
+    } else if (!truthy(get(p_9.stars, d.id))) {
+      put(p_9.stars, d.id, 0);
+    }
+    if ((d.score > ((truthy(L.t = get(p_9.scores, d.id)) ? L.t : 0)))) {
+      put(p_9.scores, d.id, d.score);
+      if (((before_2 > 0) || (d.max === 0))) {
+        news_6.push({ "kind": "record", "id": d.id, "score": d.score });
+      }
+    }
+    let old = get(p_9.skills, d.skill);
+    if ((d.skill !== "rally")) {
+      put(p_9.skills, d.skill, (truthy(old) ? Math.floor(add(add(mul(old, 0.7), mul(d.rating, 0.3)), 0.5)) : d.rating));
+    }
+    count(p_9, "drill", 1);
+    count(p_9, "stars", d.stars);
+    if (((((truthy(L.t = p_9.stars.read1) ? L.t : 0)) >= 3) && (((truthy(L.t = p_9.stars.read2) ? L.t : 0)) >= 3))) {
+      badge(p_9, "reader", news_6);
+    }
+    if (((d.id === "reflex") && (d.score >= 30))) {
+      badge(p_9, "reflex", news_6);
+    }
+    let all = true;
+    for (let $t81 = Drills.list, $k81 = listy($t81) ? null : keysOf($t81), $n81 = ($k81 || $t81).length, $i81 = 0; $i81 < $n81; $i81++) { const __10 = $k81 ? $k81[$i81] : $i81 + 1, x_4 = $k81 ? $t81[$k81[$i81]] : $t81[$i81];
+      if (!truthy(get(p_9.stars, x_4.id))) {
+        all = false;
+      }
+    }
+    if (truthy(all)) {
+      badge(p_9, "all", news_6);
+    }
+    played(p_9, news_6);
+    earn(p_9, add(12, mul(10, d.stars)), news_6);
+    finishTasks(p_9, news_6);
+    return news_6;
+  };
+  Profile_2.plan = function (p_10) {
+    let list_2 = [];
+    for (let $t82 = Drills.skills, $k82 = listy($t82) ? null : keysOf($t82), $n82 = ($k82 || $t82).length, $i82 = 0; $i82 < $n82; $i82++) { const i = $k82 ? $k82[$i82] : $i82 + 1, s_4 = $k82 ? $t82[$k82[$i82]] : $t82[$i82];
+      list_2.push({ "skill": s_4, "rating": (truthy(L.t = get(p_10.skills, s_4)) ? L.t : (add(30, i))), "at": i });
+    }
+    L.table_sort(list_2, function (a, b) {
+      return (same(a.rating, b.rating) ? (a.at < b.at) : (a.rating < b.rating));
+    });
+    let level_5 = Profile_2.level(p_10.xp)[0];
+    let out_3 = [];
+    for (let i_2 = 1, $e83 = 4; i_2 <= $e83; i_2 += 1) {
+      let pick = "", stars = 9;
+      for (let $t84 = Drills.list, $k84 = listy($t84) ? null : keysOf($t84), $n84 = ($k84 || $t84).length, $i84 = 0; $i84 < $n84; $i84++) { const __11 = $k84 ? $k84[$i84] : $i84 + 1, d_2 = $k84 ? $t84[$k84[$i84]] : $t84[$i84];
+        let s_5 = (truthy(L.t = get(p_10.stars, d_2.id)) ? L.t : 0);
+        if (((same(d_2.skill, get(list_2, i_2).skill) && (d_2.level <= add(1, fdiv(level_5, 3)))) && (s_5 < stars))) {
+          { const $r = [d_2.id, s_5]; pick = $r[0]; stars = $r[1]; }
+        }
+      }
+      if (((pick !== "") && (pick !== "reflex"))) {
+        out_3.push(pick);
+      }
+    }
+    out_3.push("reflex");
+    return out_3;
+  };
+  return Profile_2;
+})();
+
+export const Venues = (() => {
+  let Venues_2 = [];
+  let rng = 7;
+  function r() {
+    rng = mod((mul(rng, 48271)), 2147483647);
+    return div(rng, 2147483647);
+  }
+  function rgb(hex) {
+    return [div((fdiv(hex, 65536)), 255), div((mod((fdiv(hex, 256)), 256)), 255), div((mod(hex, 256)), 255)];
+  }
+  function builder() {
+    let list = [];
+    function add_(kind, x, y, z, w, h, d, yaw, color, material) {
+      list.push([kind, x, y, z, w, h, d, yaw, rgb(color), material]);
+    }
+    return [add_, list];
+  }
+  function floodlights(add__2, x_2, height, color_2) {
+    for (let $t85 = [(-1), 1], $k85 = listy($t85) ? null : keysOf($t85), $n85 = ($k85 || $t85).length, $i85 = 0; $i85 < $n85; $i85++) { const _ = $k85 ? $k85[$i85] : $i85 + 1, sx = $k85 ? $t85[$k85[$i85]] : $t85[$i85];
+      for (let $t86 = [(-1), 1], $k86 = listy($t86) ? null : keysOf($t86), $n86 = ($k86 || $t86).length, $i86 = 0; $i86 < $n86; $i86++) { const __2 = $k86 ? $k86[$i86] : $i86 + 1, sz = $k86 ? $t86[$k86[$i86]] : $t86[$i86];
+        add__2("cyl", mul(sx, x_2), div(height, 2), mul(sz, 6), 0.16, height, 0.16, 0, color_2, "metal");
+        add__2("box", mul(sx, (sub(x_2, 0.5))), add(height, 0.05), mul(sz, 6), 1.1, 0.12, 0.3, 0, color_2, "metal");
+        add__2("box", mul(sx, (sub(x_2, 0.9))), sub(height, 0.05), mul(sz, 6), 0.7, 0.1, 0.9, 0, 16774877, "glow");
+      }
+    }
+  }
+  function plant(add__3, x_3, z_2, size) {
+    add__3("cyl", x_3, mul(0.3, size), z_2, mul(0.55, size), mul(0.6, size), mul(0.55, size), 0, 12146746, "matte");
+    for (let i = 0, $e87 = 4; i <= $e87; i += 1) {
+      let a = add(mul(i, 1.257), x_3);
+      add__3("ball", add(x_3, mul(mul(Math.cos(a), 0.22), size)), mul((add(0.95, mul(0.12, (mod(i, 3))))), size), add(z_2, mul(mul(Math.sin(a), 0.22), size)), mul(0.5, size), mul(0.75, size), mul(0.5, size), 0, ((mod(i, 2) === 0) ? 3112271 : 3970144), "leaf");
+    }
+  }
+  function bench(add__4, x_4, z_3, yaw_2, color_3) {
+    let long = (yaw_2 === 0);
+    add__4("box", x_4, 0.45, z_3, (truthy(long) ? 2.2 : 0.5), 0.09, (truthy(long) ? 0.5 : 2.2), 0, color_3, "wood");
+    for (let $t88 = [(-0.8), 0.8], $k88 = listy($t88) ? null : keysOf($t88), $n88 = ($k88 || $t88).length, $i88 = 0; $i88 < $n88; $i88++) { const __3 = $k88 ? $k88[$i88] : $i88 + 1, e = $k88 ? $t88[$k88[$i88]] : $t88[$i88];
+      add__4("box", add(x_4, ((truthy(long) ? e : 0))), 0.21, add(z_3, ((truthy(long) ? 0 : e))), 0.12, 0.42, 0.12, 0, 2831424, "metal");
+    }
+  }
+  function club() {
+    let [add__5, list_2] = builder();
+    let W = 19, L_ = 17, H = 9;
+    for (let $t89 = [(-1), 1], $k89 = listy($t89) ? null : keysOf($t89), $n89 = ($k89 || $t89).length, $i89 = 0; $i89 < $n89; $i89++) { const __4 = $k89 ? $k89[$i89] : $i89 + 1, s = $k89 ? $t89[$k89[$i89]] : $t89[$i89];
+      add__5("box", mul(s, W), div(H, 2), 0, 0.3, H, mul(L_, 2), 0, 15984595, "matte");
+      add__5("box", mul(s, (sub(W, 0.17))), 1.3, 0, 0.06, 2.6, mul(L_, 2), 0, 14964526, "matte");
+      add__5("box", mul(s, (sub(W, 0.2))), 2.68, 0, 0.08, 0.16, mul(L_, 2), 0, 1192269, "matte");
+      add__5("box", 0, div(H, 2), mul(s, L_), mul(W, 2), H, 0.3, 0, ((s < 0) ? 1192269 : 15984595), "matte");
+    }
+    for (let i_2 = 0, $e90 = 8; i_2 <= $e90; i_2 += 1) {
+      let t = div(i_2, 8);
+      add__5("ball", add((-9), mul(18, t)), add(2.2, mul(3.6, Math.abs(Math.sin(mul(t, 7.2))))), add(neg(L_), 0.25), add(0.34, mul(0.5, t)), add(0.34, mul(0.5, t)), 0.12, 0, ((i_2 === 8) ? 14221118 : 16183266), "matte");
+    }
+    add__5("cyl", 11.5, 5, add(neg(L_), 0.2), 4.6, 0.1, 4.6, 90, 14964526, "disc");
+    for (let i_3 = (-4), $e91 = 4; i_3 <= $e91; i_3 += 1) {
+      add__5("box", 0, sub(H, 0.25), mul(i_3, 3.9), mul(W, 2), 0.45, 0.3, 0, 12158034, "wood");
+    }
+    add__5("box", 0, add(H, 0.1), 0, mul(W, 2), 0.2, mul(L_, 2), 0, 15325631, "wood");
+    for (let $t92 = [(-6.4), 6.4], $k92 = listy($t92) ? null : keysOf($t92), $n92 = ($k92 || $t92).length, $i92 = 0; $i92 < $n92; $i92++) { const __5 = $k92 ? $k92[$i92] : $i92 + 1, x_5 = $k92 ? $t92[$k92[$i92]] : $t92[$i92];
+      for (let i_4 = (-2), $e93 = 2; i_4 <= $e93; i_4 += 1) {
+        add__5("box", x_5, sub(H, 1.15), mul(i_4, 5.2), 0.35, 0.08, 3.6, 0, 16775920, "glow");
+        add__5("box", x_5, sub(H, 1.06), mul(i_4, 5.2), 0.45, 0.1, 3.7, 0, 2831424, "metal");
+      }
+    }
+    add__5("box", 16.6, 0.55, (-8), 1, 1.1, 6, 0, 12158034, "wood");
+    add__5("box", 16.6, 1.13, (-8), 1.2, 0.07, 6.2, 0, 1192269, "matte");
+    for (let i_5 = 0, $e94 = 3; i_5 <= $e94; i_5 += 1) {
+      add__5("cyl", 15.4, 0.38, add((-10.2), mul(i_5, 1.45)), 0.4, 0.76, 0.4, 0, 14964526, "matte");
+    }
+    for (let i_6 = 0, $e95 = 5; i_6 <= $e95; i_6 += 1) {
+      add__5("box", 18.3, add(2.2, mul((mod(i_6, 2)), 0.55)), add((-10.4), mul(i_6, 0.95)), 0.35, add(0.36, mul(0.1, (mod(i_6, 3)))), 0.3, 0, get(([14221118, 14964526, 16183266]), add(mod(i_6, 3), 1)), "matte");
+    }
+    for (let $t96 = [4, 9], $k96 = listy($t96) ? null : keysOf($t96), $n96 = ($k96 || $t96).length, $i96 = 0; $i96 < $n96; $i96++) { const __6 = $k96 ? $k96[$i96] : $i96 + 1, z_4 = $k96 ? $t96[$k96[$i96]] : $t96[$i96];
+      add__5("box", 16.4, 0.3, z_4, 1, 0.45, 2.8, 0, 1871047, "fabric");
+      add__5("box", 16.95, 0.75, z_4, 0.3, 0.7, 2.8, 0, 1871047, "fabric");
+      add__5("cyl", 14.8, 0.25, z_4, 0.9, 0.5, 0.9, 0, 16183266, "matte");
+    }
+    for (let $t97 = [[17.6, 1], [17.6, 12.6], [(-17.6), (-14)], [(-17.6), 14], [17.6, (-14.6)]], $k97 = listy($t97) ? null : keysOf($t97), $n97 = ($k97 || $t97).length, $i97 = 0; $i97 < $n97; $i97++) { const __7 = $k97 ? $k97[$i97] : $i97 + 1, p = $k97 ? $t97[$k97[$i97]] : $t97[$i97];
+      plant(add__5, p[0], p[1], 1.25);
+    }
+    for (let i_7 = 0, $e98 = 6; i_7 <= $e98; i_7 += 1) {
+      add__5("ball", add(neg(W), 0.35), 4.6, add((-7.5), mul(i_7, 2.5)), 0.1, 1, 0.8, 0, get(([14964526, 1871047, 14221118, 1192269]), add(mod(i_7, 4), 1)), "matte");
+      add__5("box", add(neg(W), 0.35), 3.9, add((-7.5), mul(i_7, 2.5)), 0.08, 0.5, 0.12, 0, 2831424, "matte");
+    }
+    bench(add__5, (-7.2), 0, 90, 12158034);
+    bench(add__5, 7.2, 3.2, 90, 12158034);
+    return { "id": "club", "shapes": list_2, "turf": rgb(2060210), "floor": rgb(9344925), "frame": rgb(1779251), "sky": rgb(15327958), "horizon": rgb(15985369), "sunAt": [0.25, 1, 0.3], "sun": rgb(16774370), "sunPower": 1.5, "fill": 1.45, "haze": 0.0008, "clock": 13, "lamps": [[(-6.4), 7.6, (-5.2)], [(-6.4), 7.6, 5.2], [6.4, 7.6, (-5.2)], [6.4, 7.6, 5.2]], "indoor": true, "crowd": 0, "sea": false };
+  }
+  function palm(add__6, x_6, z_5, h_2) {
+    for (let i_8 = 0, $e99 = 4; i_8 <= $e99; i_8 += 1) {
+      add__6("cyl", add(x_6, mul(mul(mul(0.12, i_8), i_8), 0.35)), div(mul(h_2, (add(i_8, 0.5))), 5), z_5, sub(0.34, mul(0.03, i_8)), add(div(h_2, 5), 0.08), sub(0.34, mul(0.03, i_8)), 0, ((mod(i_8, 2) === 0) ? 9069122 : 8083001), "wood");
+    }
+    let tx = add(add(x_6, mul(mul(0.12, 16), 0.35)), 0.1);
+    for (let i_9 = 0, $e100 = 8; i_9 <= $e100; i_9 += 1) {
+      let a_2 = mul(i_9, 40);
+      let c = Math.cos(L.math_rad(a_2)), s_2 = Math.sin(L.math_rad(a_2));
+      add__6("ball", add(tx, mul(c, 1)), add(h_2, 0.12), sub(z_5, mul(s_2, 1)), 2.2, 0.16, 0.55, a_2, ((mod(i_9, 2) === 0) ? 4161355 : 3107653), "leaf");
+      add__6("ball", add(tx, mul(c, 2)), sub(h_2, 0.35), sub(z_5, mul(s_2, 2)), 1.3, 0.14, 0.42, a_2, 3634506, "leaf");
+    }
+  }
+  function sunset() {
+    let [add__7, list_3] = builder();
+    add__7("box", 0, (-0.22), 0, 34, 0.3, 40, 0, 14267530, "concrete");
+    add__7("box", 0, (-0.7), 0, 60, 0.8, 70, 0, 14925196, "matte");
+    for (let $t101 = [(-1), 1], $k101 = listy($t101) ? null : keysOf($t101), $n101 = ($k101 || $t101).length, $i101 = 0; $i101 < $n101; $i101++) { const __8 = $k101 ? $k101[$i101] : $i101 + 1, s_3 = $k101 ? $t101[$k101[$i101]] : $t101[$i101];
+      add__7("box", mul(s_3, 16.5), 0.45, 0, 0.4, 0.9, 38, 0, 16248804, "matte");
+      add__7("box", mul(s_3, 16.5), 1.15, 0, 0.9, 0.7, 36, 0, 4885074, "leaf");
+    }
+    add__7("box", 0, 0.45, 19.5, 33, 0.9, 0.4, 0, 16248804, "matte");
+    add__7("box", 0, 2, 25, 20, 4, 6, 0, 16248804, "matte");
+    add__7("box", 0, 4.15, 25, 21.4, 0.3, 7.4, 0, 13000764, "matte");
+    for (let i_10 = (-3), $e102 = 3; i_10 <= $e102; i_10 += 1) {
+      add__7("box", mul(i_10, 2.7), 1.5, 21.95, 1.6, 2.4, 0.08, 0, 16767392, "glow");
+      add__7("box", mul(i_10, 2.7), 2.78, 21.9, 1.9, 0.14, 0.2, 0, 13000764, "matte");
+    }
+    for (let $t103 = [[12.6, (-9)], [12.9, (-2)], [12.6, 6], [(-12.6), 9], [(-12.9), 1.5]], $k103 = listy($t103) ? null : keysOf($t103), $n103 = ($k103 || $t103).length, $i103 = 0; $i103 < $n103; $i103++) { const __9 = $k103 ? $k103[$i103] : $i103 + 1, p_2 = $k103 ? $t103[$k103[$i103]] : $t103[$i103];
+      add__7("cyl", p_2[0], 1.2, p_2[1], 0.08, 2.4, 0.08, 0, 16248804, "metal");
+      add__7("cone", p_2[0], 2.55, p_2[1], 2.9, 0.75, 2.9, 0, ((p_2[1] > 0) ? 14964526 : 15906116), "fabric");
+      add__7("cyl", p_2[0], 0.4, p_2[1], 0.9, 0.8, 0.9, 0, 12158034, "wood");
+      for (let $t104 = [(-1), 1], $k104 = listy($t104) ? null : keysOf($t104), $n104 = ($k104 || $t104).length, $i104 = 0; $i104 < $n104; $i104++) { const __10 = $k104 ? $k104[$i104] : $i104 + 1, e_2 = $k104 ? $t104[$k104[$i104]] : $t104[$i104];
+        add__7("cyl", add(p_2[0], mul(e_2, 0.95)), 0.24, add(p_2[1], 0.2), 0.42, 0.48, 0.42, 0, 1871047, "fabric");
+      }
+    }
+    for (let $t105 = [[(-14.8), (-15), 7.6], [(-11), (-18), 9], [13.6, (-17), 8.4], [15.2, (-11.5), 7], [9, (-20), 10], [(-15.2), 13, 7.4], [14.8, 13.5, 8]], $k105 = listy($t105) ? null : keysOf($t105), $n105 = ($k105 || $t105).length, $i105 = 0; $i105 < $n105; $i105++) { const __11 = $k105 ? $k105[$i105] : $i105 + 1, p_3 = $k105 ? $t105[$k105[$i105]] : $t105[$i105];
+      palm(add__7, p_3[0], p_3[1], p_3[2]);
+    }
+    add__7("ball", (-95), (-4), (-150), 130, 34, 60, 0, 10116963, "matte");
+    add__7("ball", (-40), (-5), (-185), 90, 24, 50, 0, 11563114, "matte");
+    add__7("ball", 120, (-5), (-170), 110, 26, 50, 0, 11036778, "matte");
+    for (let $t106 = [[22, (-95)], [38, (-120)], [(-18), (-110)]], $k106 = listy($t106) ? null : keysOf($t106), $n106 = ($k106 || $t106).length, $i106 = 0; $i106 < $n106; $i106++) { const __12 = $k106 ? $k106[$i106] : $i106 + 1, p_4 = $k106 ? $t106[$k106[$i106]] : $t106[$i106];
+      add__7("ball", p_4[0], (-0.2), p_4[1], 5, 1.1, 1.7, 0, 16248804, "matte");
+      add__7("cone", add(p_4[0], 0.3), 3.4, p_4[1], 2.8, 6.4, 0.2, 0, 16774370, "matte");
+    }
+    floodlights(add__7, 6.6, 6.4, 2831424);
+    bench(add__7, 7.4, 0, 90, 12158034);
+    bench(add__7, (-7.4), 3, 90, 12158034);
+    return { "id": "sunset", "shapes": list_3, "turf": rgb(2785208), "floor": rgb(13608572), "frame": rgb(2308170), "sky": rgb(5926832), "horizon": rgb(16757626), "sunAt": [(-0.55), 0.3, (-0.85)], "sun": rgb(16760710), "sunPower": 2.6, "fill": 1.15, "haze": 0.0022, "clock": 17.7, "lamps": [], "indoor": false, "crowd": 0, "sea": true };
+  }
+  function rooftop() {
+    let [add__8, list_4] = builder();
+    add__8("box", 0, (-0.35), 0, 30, 0.6, 32, 0, 4869987, "concrete");
+    add__8("box", 0, (-30.6), 0, 30, 60, 32, 0, 3752026, "concrete");
+    for (let i_11 = (-7), $e107 = 7; i_11 <= $e107; i_11 += 1) {
+      add__8("box", mul(i_11, 2), (-0.04), 12.6, 1.94, 0.06, 6.6, 0, ((mod(i_11, 2) === 0) ? 10251077 : 11040336), "wood");
+    }
+    for (let $t108 = [(-1), 1], $k108 = listy($t108) ? null : keysOf($t108), $n108 = ($k108 || $t108).length, $i108 = 0; $i108 < $n108; $i108++) { const __13 = $k108 ? $k108[$i108] : $i108 + 1, s_4 = $k108 ? $t108[$k108[$i108]] : $t108[$i108];
+      add__8("box", mul(s_4, 14.8), 0.3, 0, 0.4, 0.7, 32, 0, 5988728, "concrete");
+      add__8("box", mul(s_4, 14.6), 0.7, 0, 0.05, 0.05, 31, 0, 16758629, "glow");
+      add__8("box", 0, 0.3, mul(s_4, 15.8), 30, 0.7, 0.4, 0, 5988728, "concrete");
+      add__8("box", 0, 0.7, mul(s_4, 15.6), 29, 0.05, 0.05, 0, 16758629, "glow");
+    }
+    for (let $t109 = [(-11), 11], $k109 = listy($t109) ? null : keysOf($t109), $n109 = ($k109 || $t109).length, $i109 = 0; $i109 < $n109; $i109++) { const __14 = $k109 ? $k109[$i109] : $i109 + 1, x_7 = $k109 ? $t109[$k109[$i109]] : $t109[$i109];
+      for (let i_12 = 0, $e110 = 1; i_12 <= $e110; i_12 += 1) {
+        add__8("cyl", x_7, 1.9, add((-13), mul(i_12, 26)), 0.09, 3.8, 0.09, 0, 2831424, "metal");
+      }
+      for (let i_13 = 0, $e111 = 18; i_13 <= $e111; i_13 += 1) {
+        let t_2 = div(i_13, 18);
+        add__8("ball", x_7, sub(3.75, mul(mul(mul(1.1, 4), t_2), (sub(1, t_2)))), add((-13), mul(26, t_2)), 0.16, 0.2, 0.16, 0, 16765834, "glow");
+      }
+    }
+    for (let $t112 = [11, 14], $k112 = listy($t112) ? null : keysOf($t112), $n112 = ($k112 || $t112).length, $i112 = 0; $i112 < $n112; $i112++) { const __15 = $k112 ? $k112[$i112] : $i112 + 1, z_6 = $k112 ? $t112[$k112[$i112]] : $t112[$i112];
+      for (let $t113 = [(-8), (-4.6), 4.6, 8], $k113 = listy($t113) ? null : keysOf($t113), $n113 = ($k113 || $t113).length, $i113 = 0; $i113 < $n113; $i113++) { const __16 = $k113 ? $k113[$i113] : $i113 + 1, x_8 = $k113 ? $t113[$k113[$i113]] : $t113[$i113];
+        add__8("box", x_8, 0.28, z_6, 2.6, 0.5, 0.9, 0, 8011629, "fabric");
+        add__8("box", x_8, 0.7, add(z_6, 0.42), 2.6, 0.6, 0.2, 0, 8011629, "fabric");
+      }
+    }
+    add__8("box", 0, 0.55, 14.4, 4, 1.1, 0.9, 0, 11040336, "wood");
+    add__8("box", 0, 1.14, 14.4, 4.2, 0.07, 1.1, 0, 2106940, "matte");
+    add__8("box", 0, 0.4, 13.93, 3.8, 0.05, 0.04, 0, 16740193, "glow");
+    for (let $t114 = [[13, (-10)], [(-13), (-6)], [13, 5], [(-13), 8]], $k114 = listy($t114) ? null : keysOf($t114), $n114 = ($k114 || $t114).length, $i114 = 0; $i114 < $n114; $i114++) { const __17 = $k114 ? $k114[$i114] : $i114 + 1, p_5 = $k114 ? $t114[$k114[$i114]] : $t114[$i114];
+      add__8("box", p_5[0], 0.35, p_5[1], 1.4, 0.7, 3.4, 0, 3094094, "concrete");
+      for (let i_14 = (-1), $e115 = 1; i_14 <= $e115; i_14 += 1) {
+        add__8("ball", p_5[0], 0.95, add(p_5[1], i_14), 1.2, 0.8, 1.2, 0, ((i_14 === 0) ? 4164194 : 3110224), "leaf");
+      }
+    }
+    for (let $t116 = [[(-11), (-13.4)], [10.5, (-13.6)]], $k116 = listy($t116) ? null : keysOf($t116), $n116 = ($k116 || $t116).length, $i116 = 0; $i116 < $n116; $i116++) { const __18 = $k116 ? $k116[$i116] : $i116 + 1, p_6 = $k116 ? $t116[$k116[$i116]] : $t116[$i116];
+      add__8("box", p_6[0], 0.7, p_6[1], 2.4, 1.4, 1.6, 0, 7173260, "metal");
+      add__8("cyl", p_6[0], 1.5, p_6[1], 1, 0.16, 1, 0, 4869987, "metal");
+    }
+    rng = 91;
+    for (let ring = 0, $e117 = 2; ring <= $e117; ring += 1) {
+      let count = add(14, mul(ring, 6));
+      for (let i_15 = 0, $e118 = sub(count, 1); i_15 <= $e118; i_15 += 1) {
+        let a_3 = mul(mul(div((add(i_15, mul(0.35, r()))), count), 2), Math.PI);
+        let far = add(add(48, mul(ring, 38)), mul(r(), 14));
+        let w_2 = add(11, mul(r(), 9)), d_2 = add(11, mul(r(), 9)), h_3 = add(38, mul(r(), (add(30, mul(ring, 26)))));
+        let x_9 = mul(Math.cos(a_3), far), z_7 = mul(Math.sin(a_3), far), yaw_3 = mul(Math.floor(mul(r(), 4)), 15);
+        let shade = get(([2896466, 3422814, 2567498, 4014440]), add(Math.floor(mul(r(), 4)), 1));
+        add__8("box", x_9, sub(div(h_3, 2), 34), z_7, w_2, h_3, d_2, yaw_3, shade, "city");
+        if ((r() < 0.4)) {
+          add__8("box", x_9, add(sub(h_3, 34), 1.4), z_7, mul(w_2, 0.45), 2.8, mul(d_2, 0.45), yaw_3, shade, "matte");
+        }
+        if ((r() < 0.25)) {
+          add__8("cyl", x_9, add(sub(h_3, 34), 5), z_7, 0.3, 8, 0.3, 0, 9146541, "metal");
+          add__8("ball", x_9, add(sub(h_3, 34), 9.2), z_7, 0.7, 0.7, 0.7, 0, 16732487, "glow");
+        }
+      }
+    }
+    floodlights(add__8, 6.6, 6.2, 2106940);
+    bench(add__8, 7.4, 0, 90, 11040336);
+    bench(add__8, (-7.4), (-3), 90, 11040336);
+    return { "id": "rooftop", "shapes": list_4, "turf": rgb(6963104), "floor": rgb(5067368), "frame": rgb(1317422), "sky": rgb(1317440), "horizon": rgb(14117752), "sunAt": [0.5, 0.75, 0.25], "sun": rgb(16771535), "sunPower": 1.7, "fill": 1.05, "haze": 0.0035, "clock": 18.6, "lamps": [[(-5.7), 6.1, (-6)], [(-5.7), 6.1, 6], [5.7, 6.1, (-6)], [5.7, 6.1, 6]], "indoor": false, "crowd": 0, "sea": false };
+  }
+  function arena() {
+    let [add__9, list_5] = builder();
+    rng = 33;
+    let crowd = 0;
+    let shirts = [14964526, 15906116, 1871047, 16183266, 3122810, 14045050, 8019920];
+    function stand(x_10, z_8, along, length_, rows, dir) {
+      for (let row = 0, $e119 = sub(rows, 1); row <= $e119; row += 1) {
+        let out = mul(row, 0.95), y_2 = add(0.5, mul(row, 0.5));
+        let px = ((along === "z") ? add(x_10, mul(dir, out)) : x_10), pz = ((along === "z") ? z_8 : add(z_8, mul(dir, out)));
+        add__9("box", px, div(y_2, 2), pz, ((along === "z") ? 0.95 : length_), y_2, ((along === "z") ? length_ : 0.95), 0, ((mod(row, 2) === 0) ? 1845832 : 2175573), "concrete");
+        let n = Math.floor(div(length_, 0.85));
+        for (let i_16 = 0, $e120 = sub(n, 1); i_16 <= $e120; i_16 += 1) {
+          let at = add(add(div(neg(length_), 2), 0.5), mul(i_16, 0.85));
+          let sx_2 = ((along === "z") ? px : add(x_10, at)), sz_2 = ((along === "z") ? add(z_8, at) : pz);
+          if (((r() < 0.8) && (mod(Math.abs(at), 7) > 0.7))) {
+            crowd = add(crowd, 1);
+            add__9("person", sx_2, y_2, sz_2, 0.42, add(0.95, mul(r(), 0.15)), 0.3, ((along === "z") ? mul(dir, 90) : (((dir > 0) ? 0 : 180))), get(shirts, add(Math.floor(mul(r(), 7)), 1)), "crowd");
+          }
+        }
+      }
+    }
+    stand(9.6, 0, "z", 26, 6, 1);
+    stand((-9.6), 0, "z", 26, 6, (-1));
+    stand(0, (-14.4), "x", 16, 5, (-1));
+    stand(0, 14.4, "x", 16, 5, 1);
+    for (let $t121 = [(-1), 1], $k121 = listy($t121) ? null : keysOf($t121), $n121 = ($k121 || $t121).length, $i121 = 0; $i121 < $n121; $i121++) { const __19 = $k121 ? $k121[$i121] : $i121 + 1, s_5 = $k121 ? $t121[$k121[$i121]] : $t121[$i121];
+      add__9("box", mul(s_5, 8.7), 0.45, 0, 0.16, 0.9, 25, 0, 990264, "matte");
+      add__9("box", mul(s_5, 8.6), 0.45, 0, 0.04, 0.62, 24.6, 0, 14964526, "board");
+      add__9("box", 0, 0.45, mul(s_5, 13.5), 15, 0.9, 0.16, 0, 990264, "matte");
+      add__9("box", 0, 0.45, mul(s_5, 13.4), 14.6, 0.62, 0.04, 0, 14964526, "board");
+    }
+    for (let $t122 = [(-1), 1], $k122 = listy($t122) ? null : keysOf($t122), $n122 = ($k122 || $t122).length, $i122 = 0; $i122 < $n122; $i122++) { const __20 = $k122 ? $k122[$i122] : $i122 + 1, s_6 = $k122 ? $t122[$k122[$i122]] : $t122[$i122];
+      add__9("box", mul(s_6, 6.2), 9.4, 0, 0.35, 0.35, 26, 0, 3753567, "metal");
+      add__9("box", 0, 9.4, mul(s_6, 12.8), 12.8, 0.35, 0.35, 0, 3753567, "metal");
+      for (let i_17 = (-3), $e123 = 3; i_17 <= $e123; i_17 += 1) {
+        add__9("box", mul(s_6, 6.2), 9.12, mul(i_17, 3.6), 0.6, 0.22, 0.6, 0, 16777215, "glow");
+      }
+    }
+    add__9("box", 0, 10.9, 0, 4.4, 2, 4.4, 0, 1055280, "metal");
+    for (let $t124 = [(-1), 1], $k124 = listy($t124) ? null : keysOf($t124), $n124 = ($k124 || $t124).length, $i124 = 0; $i124 < $n124; $i124++) { const __21 = $k124 ? $k124[$i124] : $i124 + 1, s_7 = $k124 ? $t124[$k124[$i124]] : $t124[$i124];
+      add__9("box", mul(s_7, 2.23), 10.9, 0, 0.04, 1.7, 4.1, 0, 1871047, "board");
+      add__9("box", 0, 10.9, mul(s_7, 2.23), 4.1, 1.7, 0.04, 0, 1871047, "board");
+    }
+    for (let $t125 = [(-1), 1], $k125 = listy($t125) ? null : keysOf($t125), $n125 = ($k125 || $t125).length, $i125 = 0; $i125 < $n125; $i125++) { const __22 = $k125 ? $k125[$i125] : $i125 + 1, s_8 = $k125 ? $t125[$k125[$i125]] : $t125[$i125];
+      add__9("box", mul(s_8, 24), 7, 0, 0.4, 15, 56, 0, 791856, "matte");
+      add__9("box", 0, 7, mul(s_8, 27), 48, 15, 0.4, 0, 791856, "matte");
+    }
+    add__9("box", 0, 14.4, 0, 48, 0.3, 54, 0, 659752, "matte");
+    for (let i_18 = 0, $e126 = 5; i_18 <= $e126; i_18 += 1) {
+      add__9("box", (-23.7), 9.6, add((-15), mul(i_18, 6)), 0.1, 4.6, 1.5, 0, ((mod(i_18, 2) === 0) ? 14964526 : 15906116), "fabric");
+      add__9("box", 23.7, 9.6, add((-15), mul(i_18, 6)), 0.1, 4.6, 1.5, 0, ((mod(i_18, 2) === 0) ? 1871047 : 16183266), "fabric");
+    }
+    bench(add__9, 7.3, 2.6, 90, 1871047);
+    bench(add__9, 7.3, (-2.6), 90, 14964526);
+    return { "id": "arena", "shapes": list_5, "turf": rgb(1533616), "floor": rgb(2241628), "frame": rgb(922918), "sky": rgb(659752), "horizon": rgb(1450570), "sunAt": [0.15, 1, 0.2], "sun": rgb(16777215), "sunPower": 2.3, "fill": 1, "haze": 0.0015, "clock": 0, "lamps": [[(-6.2), 9, (-7)], [(-6.2), 9, 7], [6.2, 9, (-7)], [6.2, 9, 7]], "indoor": true, "crowd": crowd, "sea": false };
+  }
+  Venues_2.order = ["club", "sunset", "rooftop", "arena"];
+  let made = [];
+  Venues_2.get = function (id) {
+    if (!truthy(get(made, id))) {
+      put(made, id, ((id === "sunset") ? sunset() : ((id === "rooftop") ? rooftop() : ((id === "arena") ? arena() : club()))));
+    }
+    return get(made, id);
+  };
+  return Venues_2;
+})();
+
+export const Words = (() => {
+  let W = { "title": ["Four Walls Padel", "Quatro Paredes Padel", "Cuatro Paredes Pádel"], "tagline": ["Read the glass. Hold the net.", "Lê o vidro. Segura a rede.", "Lee el cristal. Gana la red."], "play": ["Play", "Jogar", "Jugar"], "quick": ["Quick match", "Jogo rápido", "Partido rápido"], "quickNote": ["One tie-break with bots, about 5 minutes", "Um tie-break com bots, cerca de 5 minutos", "Un tie-break con bots, unos 5 minutos"], "quickOnline": ["Join a court now, bots fill the empty places", "Entra já num campo, os bots ocupam os lugares vazios", "Entra ya en una pista, los bots ocupan los huecos"], "friends": ["Play with friends", "Jogar com amigos", "Jugar con amigos"], "friendsNote": ["Your own court. Invite up to three", "O teu campo. Convida até três", "Tu pista. Invita hasta tres"], "invite": ["Invite", "Convidar", "Invitar"], "training": ["Training", "Treino", "Entrenamiento"], "trainingNote": ["Drills for your real game", "Exercícios para o teu jogo real", "Ejercicios para tu juego real"], "tournament": ["Tournament", "Torneio", "Torneo"], "tournamentNote": ["Three rounds, each one harder", "Três rondas, cada uma mais difícil", "Tres rondas, cada una más difícil"], "racket": ["Racket", "Raquete", "Pala"], "profile": ["Progress", "Progresso", "Progreso"], "options": ["Options", "Opções", "Opciones"], "back": ["Back", "Voltar", "Volver"], "done": ["Done", "Pronto", "Listo"], "start": ["Start", "Começar", "Empezar"], "again_": ["Again", "Outra vez", "Otra vez"], "menu": ["Menu", "Menu", "Menú"], "resume": ["Keep playing", "Continuar", "Seguir"], "leave": ["Leave", "Sair", "Salir"], "next": ["Next", "Seguinte", "Siguiente"], "level": ["Level", "Nível", "Nivel"], "opponents": ["Opponents", "Adversários", "Rivales"], "venue": ["Venue", "Local", "Sede"], "format": ["Format", "Formato", "Formato"], "deuce": ["At 40-40", "Aos 40-40", "Con 40-40"], "side": ["Your side", "O teu lado", "Tu lado"], "partner": ["Partner", "Parceiro", "Pareja"], "bot1": ["Beginner", "Iniciante", "Principiante"], "bot2": ["Club", "Clube", "Club"], "bot3": ["Advanced", "Avançado", "Avanzado"], "bot4": ["Pro", "Pro", "Pro"], "patient": ["Patient defender", "Defensor paciente", "Defensor paciente"], "net": ["Net controller", "Dono da rede", "Dueño de la red"], "smasher": ["Power smasher", "Rematador", "Rematador"], "lobber": ["Lob specialist", "Especialista do balão", "Especialista del globo"], "left": ["Left, more attacking", "Esquerda, mais ataque", "Izquierda, más ataque"], "right": ["Right, more control", "Direita, mais controlo", "Derecha, más control"], "tiebreak": ["Tie-break to 7", "Tie-break até 7", "Tie-break a 7"], "short": ["First to 3 games", "Primeiro a 3 jogos", "Primero a 3 juegos"], "set": ["One set", "Um set", "Un set"], "fullSuper": ["2 sets + tie-break to 10", "2 sets + tie-break até 10", "2 sets + tie-break a 10"], "full": ["Best of 3 sets", "Melhor de 3 sets", "Al mejor de 3 sets"], "star": ["Star Point", "Star Point", "Star Point"], "golden": ["Golden Point", "Ponto de ouro", "Punto de oro"], "advantage": ["Advantage", "Vantagem", "Ventaja"], "club": ["Indoor club", "Clube interior", "Club cubierto"], "sunset": ["Sunset beach", "Praia ao pôr do sol", "Playa al atardecer"], "rooftop": ["Rooftop", "Terraço na cidade", "Azotea"], "arena": ["Tournament arena", "Arena de torneio", "Estadio de torneo"], "serveHow": ["Hold: drop the ball. Let go: hit it at the top of its bounce", "Segura: larga a bola. Solta: bate no ponto mais alto do ressalto", "Mantén: suelta la bola. Suelta: golpea en lo alto del bote"], "first": ["First serve", "Primeiro serviço", "Primer saque"], "second": ["Second serve", "Segundo serviço", "Segundo saque"], "yourServe": ["Your serve", "O teu serviço", "Tu saque"], "youReceive": ["You receive. Let it bounce", "Recebes tu. Deixa bater", "Restas tú. Déjala botar"], "fault": ["Fault", "Falta", "Falta"], "let": ["Let: serve again", "Let: repete o serviço", "Let: se repite el saque"], "out_": ["Out", "Fora", "Fuera"], "pointUs": ["Your point", "Ponto vosso", "Punto vuestro"], "pointThem": ["Their point", "Ponto deles", "Punto de ellos"], "game": ["Game", "Jogo", "Juego"], "setWon": ["Set", "Set", "Set"], "ends": ["Change ends", "Troca de campo", "Cambio de lado"], "win": ["You win!", "Vitória!", "¡Victoria!"], "lose": ["Good fight", "Boa luta", "Buen partido"], "matchPoint": ["Match point", "Match point", "Punto de partido"], "deciding": ["Deciding point", "Ponto decisivo", "Punto decisivo"], "chooseSide": ["Deciding point. Where do you receive?", "Ponto decisivo. Onde recebem?", "Punto decisivo. ¿Dónde restáis?"], "toLeft": ["Left", "Esquerda", "Izquierda"], "toRight": ["Right", "Direita", "Derecha"], "early": ["Early", "Cedo", "Pronto"], "late": ["Late", "Tarde", "Tarde"], "perfect": ["Perfect", "Perfeito", "Perfecto"], "shots": ["Shots", "Pancadas", "Golpes"], "best": ["Best", "Recorde", "Récord"], "missed": ["Missed: get closer, or let go a little before the ball arrives", "Falhou: aproxima-te, ou solta um pouco antes de a bola chegar", "Fallo: acércate, o suelta un poco antes de que llegue la bola"], "hold": ["Hold", "Segura", "Mantén"], "lobKey": ["Lob", "Balão", "Globo"], "touchKey": ["Touch", "Toque", "Toque"], "lookKey": ["Look back", "Ver atrás", "Mirar atrás"], "streak": ["in a row", "seguidas", "seguidas"], "us": ["Us", "Nós", "Nosotros"], "them": ["Them", "Eles", "Ellos"], "you": ["You", "Tu", "Tú"], "left_": ["left. A bot takes the place", "saiu. Um bot ocupa o lugar", "salió. Un bot ocupa su sitio"], "waiting": ["Waiting for players. A bot takes each empty place", "À espera de jogadores. Cada lugar vazio fica com um bot", "Esperando jugadores. Un bot ocupa cada hueco"], "howTouch1": ["Left thumb: move", "Polegar esquerdo: mover", "Pulgar izquierdo: moverte"], "howTouch2": ["Right side: hold, slide to aim, let go to hit", "Lado direito: segura, desliza para apontar, solta para bater", "Lado derecho: mantén, desliza para apuntar, suelta para golpear"], "howTouch3": ["Quick flick up: lob", "Gesto rápido para cima: balão", "Gesto rápido hacia arriba: globo"], "howKeys1": ["W A S D: move", "W A S D: mover", "W A S D: moverte"], "howKeys2": ["Left click: hold, aim with the mouse, let go to hit", "Botão esquerdo: segura, aponta com o rato, solta para bater", "Clic izquierdo: mantén, apunta con el ratón, suelta para golpear"], "howKeys3": ["Right click: lob. Shift: touch. Q: look back", "Botão direito: balão. Shift: toque. Q: ver atrás", "Clic derecho: globo. Shift: toque. Q: mirar atrás"], "howRing": ["Stand on the ring. Let go when the ball reaches you", "Põe-te no anel. Solta quando a bola chega a ti", "Ponte en el anillo. Suelta cuando la bola te llegue"], "o_mode": ["Help", "Ajuda", "Ayuda"], "o_tracking": ["Eyes follow the ball", "Olhos seguem a bola", "Seguir la bola"], "o_fov": ["Field of view", "Campo de visão", "Campo de visión"], "o_vignette": ["Darken edges when turning", "Escurecer margens ao virar", "Oscurecer bordes al girar"], "o_shake": ["Camera bob", "Balanço da câmara", "Vaivén de cámara"], "o_hand": ["Racket hand", "Mão da raquete", "Mano de la pala"], "o_colours": ["Colours", "Cores", "Colores"], "o_cue": ["Timing cue", "Sinal de tempo", "Señal de tiempo"], "o_sound": ["Sound", "Som", "Sonido"], "o_language": ["Language", "Idioma", "Idioma"], "o_quality": ["Graphics", "Gráficos", "Gráficos"], "o_dot": ["Centre dot", "Ponto central", "Punto central"], "assisted": ["Assisted", "Assistido", "Asistido"], "advanced": ["Advanced", "Avançado", "Avanzado"], "full_": ["Fully", "Totalmente", "Del todo"], "soft_": ["Gently", "Suavemente", "Suave"], "off": ["Off", "Desligado", "No"], "on": ["On", "Ligado", "Sí"], "rightHand": ["Right", "Direita", "Derecha"], "leftHand": ["Left", "Esquerda", "Izquierda"], "normal": ["Standard", "Normal", "Normal"], "redgreen": ["Red-green safe", "Seguro vermelho-verde", "Seguro rojo-verde"], "blueyellow": ["Blue-yellow safe", "Seguro azul-amarelo", "Seguro azul-amarillo"], "contrast": ["High contrast", "Alto contraste", "Alto contraste"], "auto": ["Automatic", "Automático", "Automático"], "low": ["Low", "Baixo", "Bajo"], "high": ["High", "Alto", "Alto"], "low_": ["Low", "Baixo", "Bajo"], "forehand": ["Forehand", "Direita", "Derecha"], "backhand": ["Backhand", "Esquerda", "Revés"], "slice": ["Slice", "Cortada", "Cortada"], ["return"]: ["Return", "Resposta", "Resto"], "volley": ["Volley", "Vólei", "Volea"], "block": ["Block volley", "Vólei de bloqueio", "Volea de bloqueo"], "half": ["Half-volley", "Meio vólei", "Bote pronto"], "serveFlat": ["Flat serve", "Serviço plano", "Saque plano"], "serveSlice": ["Slice serve", "Serviço cortado", "Saque cortado"], "lob": ["Lob", "Balão", "Globo"], "chiquita": ["Chiquita", "Chiquita", "Chiquita"], "drop": ["Drop shot", "Amortie", "Dejada"], "counterDrop": ["Counter-drop", "Contra-amortie", "Contradejada"], "backExit": ["Off the back glass", "Saída do vidro de fundo", "Salida de pared de fondo"], "sideExit": ["Off the side glass", "Saída do vidro lateral", "Salida de pared lateral"], "doubleExit": ["Off the double glass", "Saída de parede dupla", "Salida de doble pared"], "bajada": ["Bajada", "Bajada", "Bajada"], "contrapared": ["Contrapared", "Contraparede", "Contrapared"], "bandeja": ["Bandeja", "Bandeja", "Bandeja"], "vibora": ["Víbora", "Víbora", "Víbora"], "rulo": ["Rulo", "Rulo", "Rulo"], "smash": ["Flat smash", "Remate plano", "Remate plano"], "kick": ["Kick smash", "Remate com efeito", "Remate liftado"], "x3": ["Smash x3", "Remate por 3", "Remate por 3"], "x4": ["Smash x4", "Remate por 4", "Remate por 4"], "recovery": ["Recovery from outside", "Recuperação por fora", "Recuperación por fuera"], "drop_": ["", "", ""], "secondBounce": ["Second bounce", "Segundo ressalto", "Segundo bote"], "out": ["Out", "Fora", "Fuera"], "wallFirst": ["Wall before the ground", "Parede antes do chão", "Pared antes que suelo"], "ownMesh": ["Your own mesh is not allowed", "A tua própria rede metálica não vale", "Tu propia reja no vale"], "ownGround": ["It did not get over", "Não passou", "No pasó"], "cameBack": ["Back over the net untouched", "Voltou a passar a rede sem toque", "Volvió a pasar la red sin tocarla"], "outOfReach": ["Out of the court", "Saiu do campo", "Se fue de la pista"], "outOfCourt": ["Out of the court", "Saiu do campo", "Se fue de la pista"], "ace": ["Ace", "Ás", "Saque directo"], "body": ["The ball touched a player", "A bola tocou num jogador", "La bola tocó a un jugador"], "netTouch": ["Touched the net", "Tocou na rede", "Tocó la red"], "doubleHit": ["Hit twice", "Dois toques", "Doble golpe"], "reachOver": ["Hit before it crossed the net", "Bateu antes de a bola passar a rede", "Golpeó antes de que pasara la red"], "returnVolley": ["The serve must bounce first", "O serviço tem de bater primeiro", "El saque debe botar antes"], "wrongReceiver": ["Not the receiver", "Não era o recebedor", "No era el restador"], "outsideNotAllowed": ["Play outside is off", "Jogo fora do campo desligado", "Juego exterior desactivado"], "racketDropped": ["Dropped racket", "Raquete caída", "Pala caída"], "doubleFault": ["Double fault", "Dupla falta", "Doble falta"], "serveNoBounce": ["Let the ball bounce first", "Deixa a bola bater primeiro", "Deja botar la bola antes"], "serveTwice": ["It bounced twice. Hold again to drop it", "Bateu duas vezes. Segura de novo", "Botó dos veces. Mantén otra vez"], "serveHigh": ["Hit it at or below the waist", "Bate à altura da cintura ou abaixo", "Golpea a la altura de la cintura o por debajo"], "serveFoot": ["Stay behind the service line", "Fica atrás da linha de serviço", "Quédate detrás de la línea de saque"], "serveCross": ["The ball crossed the service line", "A bola passou a linha de serviço", "La bola pasó la línea de saque"], "serveCentre": ["Stay on your side of the centre line", "Fica do teu lado da linha central", "Quédate en tu lado de la línea central"], "serveFar": ["Too far from the ball", "Longe demais da bola", "Demasiado lejos de la bola"], "serveNet": ["Net", "Rede", "Red"], "serveOut": ["Outside the box", "Fora da caixa", "Fuera del cuadro"], "serveShort": ["It did not cross the net", "Não passou a rede", "No pasó la red"], "serveWall": ["Wall before the bounce", "Parede antes do ressalto", "Pared antes del bote"], "serveMesh": ["Touched the mesh", "Tocou na rede metálica", "Tocó la reja"], "g_glass": ["The glass", "O vidro", "El cristal"], "g_net": ["The net", "A rede", "La red"], "g_air": ["Overhead", "Por cima da cabeça", "Por arriba"], "g_tactic": ["Serve and defence", "Serviço e defesa", "Saque y defensa"], "g_head": ["The head", "A cabeça", "La cabeza"], "k_read": ["Reading", "Leitura", "Lectura"], "k_glass": ["Glass", "Vidro", "Cristal"], "k_net": ["Net", "Rede", "Red"], "k_air": ["Overhead", "Alto", "Por arriba"], "k_lob": ["Lob and chiquita", "Balão e chiquita", "Globo y chiquita"], "k_serve": ["Serve and return", "Serviço e resposta", "Saque y resto"], "k_mind": ["Decisions", "Decisões", "Decisiones"], "k_reflex": ["Reflexes", "Reflexos", "Reflejos"], "session": ["Rest-day session", "Sessão de dia de descanso", "Sesión de descanso"], "s_quick": ["5 minutes", "5 minutos", "5 minutos"], "s_full": ["10 minutes", "10 minutos", "10 minutos"], "s_deep": ["15 minutes", "15 minutos", "15 minutos"], "s_mine": ["For your weak spots", "Para os teus pontos fracos", "Para tus puntos débiles"], "sessionNote": ["Eyes and decisions, no sweat. It adds to court practice and does not replace it", "Olhos e decisões, sem suor. Junta-se ao treino no campo, não o substitui", "Ojos y decisiones, sin sudar. Suma al entreno en pista, no lo sustituye"], "sessionDone": ["Session done", "Sessão feita", "Sesión hecha"], "takeToCourt": ["Take this to the court", "Leva isto para o campo", "Llévate esto a la pista"], "allDrills": ["All drills", "Todos os exercícios", "Todos los ejercicios"], "d_back": ["Back glass", "Vidro de fundo", "Pared de fondo"], "h_back": ["Let it pass, turn with it, meet it as it comes back off the glass", "Deixa passar, roda com ela, bate quando volta do vidro", "Déjala pasar, gira con ella y golpéala cuando vuelve del cristal"], "d_side": ["Side glass", "Vidro lateral", "Pared lateral"], "h_side": ["It bounces, then leaves the side glass towards the middle. Give it space", "Bate no chão e sai do vidro lateral para o meio. Dá-lhe espaço", "Bota y sale de la pared lateral hacia el centro. Dale espacio"], "d_corner": ["Double glass", "Parede dupla", "Doble pared"], "h_corner": ["Side glass, then back glass. Turn early and wait for the second one", "Vidro lateral, depois o de fundo. Roda cedo e espera pelo segundo", "Lateral y luego fondo. Gira pronto y espera al segundo"], "d_bajada": ["Bajada", "Bajada", "Bajada"], "h_bajada": ["A lob comes high off the back glass. Meet it above the shoulder and hold for power", "Um balão sai alto do vidro. Bate acima do ombro e segura para dar força", "Un globo sale alto del cristal. Golpea por encima del hombro y mantén para dar fuerza"], "d_contrapared": ["Contrapared", "Contraparede", "Contrapared"], "h_contrapared": ["It dies behind you. Hit it into your own glass and over the net", "Morre atrás de ti. Bate contra o teu vidro, por cima da rede", "Muere detrás de ti. Golpéala contra tu cristal y por encima de la red"], "d_volley": ["Deep volleys", "Vóleis fundos", "Voleas profundas"], "h_volley": ["Short swing, before the bounce. Aim for the corners, past the service line", "Gesto curto, antes do ressalto. Aponta aos cantos, para lá da linha", "Gesto corto, antes del bote. Apunta a las esquinas, pasada la línea"], "d_dropvolley": ["Drop volley", "Amortie de vólei", "Dejada de volea"], "h_dropvolley": ["Hold Touch and let go early: soft, just over the net", "Segura Toque e solta cedo: suave, logo após a rede", "Mantén Toque y suelta pronto: suave, justo tras la red"], "d_reflex": ["Net reflexes", "Reflexos na rede", "Reflejos en la red"], "h_reflex": ["Every ball is faster. Three misses and it ends", "Cada bola é mais rápida. Três falhas e acaba", "Cada bola es más rápida. Tres fallos y se acaba"], "d_bandeja": ["Bandeja", "Bandeja", "Bandeja"], "h_bandeja": ["Do not smash. A short hold sends it deep and keeps you at the net", "Não remates. Segurar pouco manda-a funda e mantém-te na rede", "No remates. Mantén poco: va profunda y sigues en la red"], "d_vibora": ["Víbora", "Víbora", "Víbora"], "h_vibora": ["Hold a little longer: side spin that bites after the glass", "Segura um pouco mais: efeito lateral que morde depois do vidro", "Mantén un poco más: efecto lateral que muerde tras el cristal"], "d_smash": ["Finish it", "Acaba o ponto", "Define"], "h_smash": ["Short lob, full hold. Aim wide for x3, straight for x4", "Balão curto, força toda. Aponta ao lado para x3, em frente para x4", "Globo corto, a tope. Apunta abierto para por 3, recto para por 4"], "d_lob": ["The lob", "O balão", "El globo"], "h_lob": ["Send it high and deep. It has to land past the service line", "Alto e fundo. Tem de cair para lá da linha de serviço", "Alto y profundo. Debe caer pasada la línea de saque"], "d_chiquita": ["Chiquita", "Chiquita", "Chiquita"], "h_chiquita": ["Touch and a short hold: slow and low, at their feet. Then go forward", "Toque e segura pouco: lenta e baixa, aos pés. Depois avança", "Toque y poco tiempo: lenta y baja, a los pies. Luego sube"], "d_return": ["Return of serve", "Resposta ao serviço", "Resto"], "h_return": ["Let it bounce. Often it is easier after the glass", "Deixa bater. Muitas vezes é mais fácil depois do vidro", "Déjala botar. A menudo es más fácil tras el cristal"], "d_serve": ["Serve to the glass", "Serviço ao vidro", "Saque al cristal"], "h_serve": ["Aim at the side glass, near the corner of the box", "Aponta ao vidro lateral, perto do canto da caixa", "Apunta al cristal lateral, cerca de la esquina del cuadro"], "d_read1": ["Read the back glass", "Ler o vidro de fundo", "Leer la pared de fondo"], "h_read1": ["The ball vanishes at the bounce. Go where you would hit it", "A bola desaparece no ressalto. Vai para onde lhe baterias", "La bola desaparece al botar. Ve a donde la golpearías"], "d_read2": ["Read side and corner", "Ler lateral e canto", "Leer lateral y esquina"], "h_read2": ["Harder: side glass, sometimes both. The angle in tells you the angle out", "Mais difícil: vidro lateral, às vezes os dois. O ângulo de entrada diz o de saída", "Más difícil: lateral, a veces doble. El ángulo de entrada dice el de salida"], "d_decide": ["Which shot?", "Que pancada?", "¿Qué golpe?"], "h_decide": ["Look at the ball and at all four players, then choose. Fast answers earn more", "Olha para a bola e para os quatro jogadores e escolhe. Respostas rápidas valem mais", "Mira la bola y a los cuatro jugadores y elige. Las respuestas rápidas valen más"], "d_place": ["Where to stand?", "Onde ficar?", "¿Dónde colocarte?"], "h_place": ["Four seconds to stand in the right place", "Quatro segundos para ficares no sítio certo", "Cuatro segundos para colocarte bien"], "d_rally": ["Rally with the coach", "Troca de bolas com o treinador", "Peloteo con el entrenador"], "h_rally": ["Keep the ball alive. How long can you go?", "Mantém a bola viva. Até onde chegas?", "Mantén la bola viva. ¿Hasta dónde llegas?"], "j_perfect": ["Perfect", "Perfeito", "Perfecto"], "j_good": ["Good", "Bom", "Bien"], "j_in": ["In", "Dentro", "Dentro"], "j_other": ["In, but another shot was asked for", "Dentro, mas era outra pancada", "Dentro, pero se pedía otro golpe"], "j_miss": ["Missed", "Falhou", "Fallo"], "j_close": ["Close", "Perto", "Cerca"], "j_far": ["Too far away", "Longe demais", "Demasiado lejos"], "j_right": ["Right choice", "Boa escolha", "Buena elección"], "j_ok": ["Possible", "Possível", "Posible"], "j_wrong": ["Think again", "Pensa outra vez", "Piénsalo otra vez"], "bestWas": ["Best:", "Melhor:", "Mejor:"], "a_lob": ["Deep lob", "Balão fundo", "Globo profundo"], "a_hard": ["Hit it hard", "Bater com força", "Pegar fuerte"], "a_drop": ["Drop shot", "Amortie", "Dejada"], "a_chiquita": ["Chiquita to the feet", "Chiquita aos pés", "Chiquita a los pies"], "a_smash": ["Smash", "Rematar", "Rematar"], "a_bandeja": ["Bandeja", "Bandeja", "Bandeja"], "a_glass": ["Let it go to the glass", "Deixar ir ao vidro", "Dejarla ir al cristal"], "a_volley": ["Volley now", "Vólei já", "Volea ya"], "a_deepsoft": ["Soft and deep", "Suave e fundo", "Suave y profundo"], "a_corner": ["Volley to the corner", "Vólei ao canto", "Volea a la esquina"], "a_middleback": ["Step back", "Recuar", "Ir atrás"], "a_contrapared": ["Contrapared", "Contraparede", "Contrapared"], "a_wait": ["Wait", "Esperar", "Esperar"], "a_deepup": ["Deep, then go to the net", "Fundo e subir à rede", "Profunda y subir a la red"], "a_bajada": ["Bajada", "Bajada", "Bajada"], "a_middle": ["Through the middle", "Pelo meio", "Por el medio"], "a_atbody": ["At the near player", "Ao jogador mais perto", "Al jugador cercano"], "w_s1": ["Both are close to the net and you have time. A deep lob takes the net from them.", "Estão os dois colados à rede e tens tempo. Um balão fundo tira-lhes a rede.", "Los dos están pegados a la red y tienes tiempo. Un globo profundo les quita la red."], "w_s2": ["They are still coming forward and the ball is low. Slow and at their feet, they must volley up.", "Ainda vêm a subir e a bola está baixa. Lenta e aos pés, têm de volear para cima.", "Aún están subiendo y la bola es baja. Lenta y a los pies, tendrán que volear hacia arriba."], "w_s3": ["Too far back for a winning smash. The bandeja keeps the net and gives them nothing.", "Longe demais para rematar a sério. A bandeja segura a rede e não oferece nada.", "Demasiado lejos para definir. La bandeja mantiene la red y no regala nada."], "w_s4": ["Short, high and close to the net: this is the one to finish.", "Curta, alta e perto da rede: é esta a que se acaba.", "Corta, alta y cerca de la red: esta es la que se define."], "w_s5": ["Fast and at shoulder height from the back: it will come off the glass slower and easier.", "Rápida e à altura do ombro, no fundo: sai do vidro mais lenta e mais fácil.", "Rápida y a la altura del hombro desde el fondo: saldrá del cristal más lenta y fácil."], "w_s6": ["Below the net you cannot attack. Give it depth and wait for a higher ball.", "Abaixo da rede não se ataca. Dá-lhe profundidade e espera por uma mais alta.", "Por debajo de la red no se ataca. Dale profundidad y espera una más alta."], "w_s7": ["A comfortable volley with both deep: the corner makes them play two walls. A drop is possible too.", "Vólei fácil com os dois atrás: o canto obriga-os a jogar duas paredes. O amortie também serve.", "Volea cómoda con los dos atrás: la esquina les obliga a jugar dos paredes. La dejada también sirve."], "w_s8": ["The ball is behind you and dying. Your own glass is the only way out.", "A bola está atrás de ti e a morrer. O teu vidro é a única saída.", "La bola está detrás y muriendo. Tu propio cristal es la única salida."], "w_s9": ["Nobody holds the net. Play deep and take it, together with your partner.", "Ninguém tem a rede. Joga fundo e conquista-a com o teu parceiro.", "Nadie tiene la red. Juega profundo y ve a por ella con tu pareja."], "w_s10": ["It came high off the back glass: attack downwards with a bajada.", "Saiu alta do vidro de fundo: ataca de cima para baixo com a bajada.", "Salió alta del cristal: ataca hacia abajo con la bajada."], "w_s11": ["The lob is deep and you are moving back. Control first, stay in front.", "O balão é fundo e estás a recuar. Primeiro controlo, sem perder a frente.", "El globo es profundo y vas hacia atrás. Primero control, sin perder la red."], "w_s12": ["They have opened the middle. A ball between two players also makes them hesitate.", "Abriram o meio. Uma bola entre dois jogadores ainda os faz hesitar.", "Han abierto el medio. Una bola entre dos jugadores además les hace dudar."], "w_p1": ["They are deep and your partner is at the net. Go up too: the pair moves together.", "Eles estão no fundo e o teu parceiro na rede. Sobe também: o par move-se junto.", "Están al fondo y tu pareja en la red. Sube tú también: la pareja se mueve junta."], "w_p2": ["They volley at the net. Get back with your partner, about a step inside the back glass.", "Eles voleiam na rede. Recua com o teu parceiro, a uns passos do vidro.", "Volean en la red. Retrocede con tu pareja, a unos pasos del cristal."], "w_p3": ["The ball is on the other side, so the pair slides across and closes the middle.", "A bola está do outro lado, por isso o par desliza e fecha o meio.", "La bola está al otro lado, así que la pareja se desplaza y cierra el centro."], "w_p4": ["An overhead is coming. Back early, so that you can still use the glass.", "Vem aí um golpe por cima. Recua cedo para ainda usares o vidro.", "Viene un golpe por arriba. Atrás pronto, para poder usar el cristal."], "w_p5": ["You have just served. Follow it to the net.", "Acabaste de servir. Segue o serviço até à rede.", "Acabas de sacar. Sigue el saque hasta la red."], "w_p6": ["The ball is across. Leave the side wall and cover the middle beside your partner.", "A bola está do outro lado. Larga a parede e cobre o meio ao lado do parceiro.", "La bola está al otro lado. Deja la pared y cubre el centro junto a tu pareja."], "xp": ["experience", "experiência", "experiencia"], "unlocked": ["Unlocked", "Desbloqueado", "Desbloqueado"], "unlockAt": ["Level", "Nível", "Nivel"], "today": ["Today", "Hoje", "Hoy"], "week": ["This week", "Esta semana", "Esta semana"], "weekNote": ["Two days of play fill the week. Rest is part of training", "Dois dias de jogo enchem a semana. Descansar faz parte do treino", "Dos días de juego llenan la semana. Descansar es parte del entreno"], "badges": ["Badges", "Medalhas", "Insignias"], "matches": ["Matches", "Jogos", "Partidos"], "wins": ["Wins", "Vitórias", "Victorias"], "winners": ["Winners", "Pontos ganhos", "Ganadores"], "errors": ["Errors", "Erros", "Errores"], "glassShots": ["Off the glass", "Depois do vidro", "Tras el cristal"], "longest": ["Longest rally", "Maior troca de bolas", "Peloteo más largo"], "fastest": ["Fastest", "Mais rápida", "Más rápida"], "ranking": ["Leaderboard", "Classificação", "Clasificación"], "skills": ["Your game", "O teu jogo", "Tu juego"], "notYet": ["Not trained yet", "Ainda por treinar", "Sin entrenar"], "t_win": ["Win a match", "Ganha um jogo", "Gana un partido"], "t_glass": ["Hit 12 balls off the glass", "Bate 12 bolas depois do vidro", "Golpea 12 bolas tras el cristal"], "t_lob": ["Play 8 lobs", "Faz 8 balões", "Juega 8 globos"], "t_bandeja": ["Play 6 bandejas", "Faz 6 bandejas", "Juega 6 bandejas"], "t_perfect": ["15 shots with perfect timing", "15 pancadas no tempo perfeito", "15 golpes con tiempo perfecto"], "t_rally": ["A rally of 12 shots", "Uma troca de 12 pancadas", "Un peloteo de 12 golpes"], "t_drill": ["Finish 2 drills", "Acaba 2 exercícios", "Termina 2 ejercicios"], "t_stars": ["Earn 4 stars in training", "Ganha 4 estrelas no treino", "Gana 4 estrellas entrenando"], "t_chiquita": ["Play 5 chiquitas", "Faz 5 chiquitas", "Juega 5 chiquitas"], "t_volley": ["Play 20 volleys", "Faz 20 vóleis", "Juega 20 voleas"], "b_first": ["First match", "Primeiro jogo", "Primer partido"], "b_win10": ["10 wins", "10 vitórias", "10 victorias"], "b_glass": ["Friend of the glass: 200 shots off the wall", "Amigo do vidro: 200 pancadas depois da parede", "Amigo del cristal: 200 golpes tras la pared"], "b_x3": ["Out by three", "Por três", "Por tres"], "b_x4": ["Out by four", "Por quatro", "Por cuatro"], "b_contra": ["Won a point after a contrapared", "Ponto ganho com contraparede", "Punto ganado con contrapared"], "b_rally": ["A rally of 25", "Troca de 25 pancadas", "Peloteo de 25"], "b_cup": ["Tournament winner", "Vencedor do torneio", "Ganador del torneo"], "b_reader": ["Glass reader: three stars in both reading drills", "Leitor do vidro: três estrelas nos dois exercícios", "Lector del cristal: tres estrellas en ambos ejercicios"], "b_reflex": ["30 reflex volleys", "30 vóleis de reflexo", "30 voleas de reflejo"], "b_outside": ["Hit it back from outside the court", "Devolveu de fora do campo", "La devolvió desde fuera de la pista"], "b_all": ["Every drill finished", "Todos os exercícios feitos", "Todos los ejercicios hechos"], "p_shape": ["Shape", "Forma", "Forma"], "p_weight": ["Weight", "Peso", "Peso"], "p_balance": ["Balance", "Balanço", "Balance"], "p_core": ["Core", "Núcleo", "Núcleo"], "p_face": ["Face", "Face", "Cara"], "p_surface": ["Surface", "Superfície", "Superficie"], "p_grip": ["Grip", "Punho", "Grip"], "p_colour": ["Colour", "Cor", "Color"], "p_second": ["Second colour", "Segunda cor", "Segundo color"], "p_pattern": ["Pattern", "Padrão", "Dibujo"], "p_finish": ["Finish", "Acabamento", "Acabado"], "p_guard": ["Edge guard", "Proteção", "Protector"], "p_cord": ["Cord", "Cordão", "Cordón"], "p_overgrip": ["Overgrip", "Overgrip", "Overgrip"], "p_sticker": ["Sticker", "Autocolante", "Pegatina"], "p_trail": ["Ball trail", "Rasto da bola", "Estela"], "round": ["Round", "Redonda", "Redonda"], "teardrop": ["Teardrop", "Gota", "Lágrima"], "diamond": ["Diamond", "Diamante", "Diamante"], "light": ["Light", "Leve", "Ligera"], "medium": ["Medium", "Média", "Media"], "heavy": ["Heavy", "Pesada", "Pesada"], "mid": ["Even", "Médio", "Medio"], "soft": ["Soft", "Macio", "Blando"], "mediumCore": ["Medium", "Médio", "Medio"], "hard": ["Hard", "Duro", "Duro"], "fibreglass": ["Fibreglass", "Fibra de vidro", "Fibra de vidrio"], "carbon": ["Carbon", "Carbono", "Carbono"], "aluminised": ["Aluminised", "Aluminizada", "Aluminizada"], "smooth": ["Smooth", "Lisa", "Lisa"], "sandy": ["Sandy", "Arenosa", "Arenosa"], "relief": ["3D relief", "Relevo 3D", "Relieve 3D"], "thin": ["Thin", "Fino", "Fino"], "standard": ["Standard", "Normal", "Normal"], "thick": ["Thick", "Grosso", "Grueso"], "clay": ["Clay", "Barro", "Arcilla"], "sea": ["Sea", "Mar", "Mar"], "lime": ["Lime", "Lima", "Lima"], "night": ["Night", "Noite", "Noche"], "coral": ["Coral", "Coral", "Coral"], "snow": ["Snow", "Neve", "Nieve"], "grape": ["Grape", "Uva", "Uva"], "gold": ["Gold", "Ouro", "Oro"], "ink": ["Ink", "Tinta", "Tinta"], "plain": ["Plain", "Simples", "Liso"], "stripe": ["Stripe", "Faixa", "Franja"], "split": ["Split", "Dividido", "Dividido"], "rings": ["Rings", "Anéis", "Anillos"], "wave": ["Wave", "Onda", "Ola"], "glassLines": ["Glass lines", "Linhas de vidro", "Líneas de cristal"], "matt": ["Matt", "Mate", "Mate"], "gloss": ["Gloss", "Brilhante", "Brillo"], "metal": ["Metal", "Metálico", "Metal"], "same": ["Same colour", "Mesma cor", "Mismo color"], "none": ["None", "Nenhum", "Ninguna"], "ball": ["Ball", "Bola", "Bola"], "bolt": ["Bolt", "Raio", "Rayo"], "star_": ["Star", "Estrela", "Estrella"], "crab": ["Crab", "Caranguejo", "Cangrejo"], "crown": ["Crown", "Coroa", "Corona"], "classic": ["Classic", "Clássico", "Clásico"], "ember": ["Ember", "Brasa", "Brasa"], "ribbon": ["Ribbon", "Fita", "Cinta"], "stars": ["Stars", "Estrelas", "Estrellas"], "power": ["Power", "Potência", "Potencia"], "control": ["Control", "Controlo", "Control"], "spin": ["Spin", "Efeito", "Efecto"], "sweet": ["Sweet spot", "Ponto doce", "Punto dulce"], "speed": ["Handling", "Manejo", "Manejo"], "racketNote": ["Each choice gives as much as it takes", "Cada escolha dá tanto quanto tira", "Cada elección da tanto como quita"], "feelTab": ["How it plays", "Como joga", "Cómo juega"], "lookTab": ["How it looks", "Como parece", "Cómo se ve"], "round1": ["Quarter-final", "Quartos de final", "Cuartos de final"], "round2": ["Semi-final", "Meia-final", "Semifinal"], "round3": ["Final", "Final", "Final"], "cupWon": ["You win the tournament!", "Ganhaste o torneio!", "¡Ganas el torneo!"], "cupLost": ["Out in this round. A new draw is ready", "Fora nesta ronda. Há um novo sorteio", "Fuera en esta ronda. Hay un nuevo cuadro"] };
+  let Words_2 = [];
+  Words_2.languages = ["en", "pt", "es"];
+  Words_2.names = { "en": "English", "pt": "Português", "es": "Español" };
+  Words_2.all = W;
+  Words_2.get = function (key, language) {
+    let w = get(W, key);
+    if (!truthy(w)) {
+      return key;
+    }
+    return get(w, ((language === "pt") ? 2 : ((language === "es") ? 3 : 1)));
+  };
+  return Words_2;
+})();

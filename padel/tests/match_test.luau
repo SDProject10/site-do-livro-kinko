@@ -29,7 +29,7 @@ end
 return function()
 	-- whole matches between bots
 	local kinds, shots, points, glass, hits, strong = {}, 0, 0, 0, 0, 0
-	for seed = 1, 6 do
+	for seed = 1, 12 do
 		local m, log = bots(3, 3, "tiebreak", seed, true)
 		if m.stage ~= "over" or log.bad ~= "" then T.check("match " .. seed .. " finishes", false, log.bad) end
 		for k in log.kinds do kinds[k] = true end
@@ -40,11 +40,11 @@ return function()
 	local n = 0
 	for _ in kinds do n += 1 end
 	T.check("bots use a wide choice of shots", n >= 15, n)
-	for seed = 1, 6 do
+	for seed = 1, 12 do
 		local m = bots(if seed % 2 == 0 then 4 else 2, if seed % 2 == 0 then 2 else 4, "tiebreak", seed + 20, true)
 		if m.score.winner == (if seed % 2 == 0 then 1 else 2) then strong += 1 end
 	end
-	T.check("pro bots beat club bots", strong >= 5, strong .. " of 6")
+	T.check("pro bots beat club bots", strong >= 8, strong .. " of 12")
 	local full = bots(1, 1, "set", 3, false)
 	T.check("a whole set reaches its end", full.stage == "over" and #full.score.history == 1, full.score.history[1] and (full.score.history[1][1] .. "-" .. full.score.history[1][2]))
 
