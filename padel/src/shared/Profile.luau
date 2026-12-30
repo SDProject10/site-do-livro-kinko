@@ -12,7 +12,7 @@ Profile.settings = {
 	{ id = "mode", options = { "assisted", "advanced" } }, { id = "tracking", options = { "full_", "soft_", "off" } }, { id = "fov", options = { "80", "90", "100", "70" } },
 	{ id = "vignette", options = { "off", "on" } }, { id = "shake", options = { "off", "on" } }, { id = "dot", options = { "off", "on" } }, { id = "cue", options = { "on", "off" } },
 	{ id = "hand", options = { "rightHand", "leftHand" } }, { id = "colours", options = { "normal", "redgreen", "blueyellow", "contrast" } }, { id = "sound", options = { "on", "low_", "off" } },
-	{ id = "quality", options = { "auto", "low", "high" } }, { id = "language", options = { "en", "pt", "es" } },
+	{ id = "quality", options = { "auto", "low", "medium", "high" } }, { id = "replays", options = { "on", "off" } }, { id = "language", options = { "en", "pt", "es" } },
 } :: { { id: string, options: { string } } }
 
 Profile.tasks = {

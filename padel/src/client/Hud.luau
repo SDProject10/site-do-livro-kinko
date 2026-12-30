@@ -8,6 +8,7 @@ local Audio = require("./Audio")
 local Controls = require("./Controls")
 local Play = require("./Play")
 local World = require("./World")
+local Film = require("./Film")
 local Words, Score, Coach = Space.lib("Words"), Space.lib("Score"), Space.lib("Coach")
 local make = Ui.make
 
@@ -194,7 +195,10 @@ local function bar()
 	drill.Text = W("d_" .. d.id) .. "   " .. text .. (if c.streak > 2 then "   " .. c.streak .. " " .. W("streak") else "")
 end
 
+local kindNow: string? = nil
 function Hud.show(kind: string?)
+	kindNow = kind
+	Film.title.Text, Film.hint.Text = W("replay"), W("skip")
 	gui.Enabled = kind ~= nil
 	shade.Enabled = kind ~= nil and Play.settings.vignette == "on"
 	board.Visible, drill.Visible, ask.Visible = kind == "match" or kind == "watch", kind == "drill", false
@@ -207,6 +211,7 @@ end
 function Hud.resume() if Play.coach and Play.coach.state == "ask" then Hud.question() end end
 
 function Hud.frame(dt: number)
+	gui.Enabled = kindNow ~= nil and Film.scene == nil
 	if newsFor > 0 then newsFor -= dt; if newsFor <= 0 then news.Text, note.Text = "", "" end end
 	if cueFor > 0 then cueFor -= dt; if cueFor <= 0 then cue.Text, detail.Text = "", "" end end
 	keys.Visible = Controls.touch and gui.Enabled and Play.kind ~= "watch"

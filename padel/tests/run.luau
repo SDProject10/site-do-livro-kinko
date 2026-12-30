@@ -12,6 +12,7 @@ local groups: { { any } } = {
 	{ "drills", "Training drills", require("./drill_test") },
 	{ "profile", "Progress, words, moves and venues", require("./profile_test") },
 	{ "camera", "Camera", require("./camera_test") },
+	{ "cinema", "Film crew: cameras and replays", require("./cinema_test") },
 }
 local only = process.args[#process.args]
 for _, g in groups do if #process.args == 0 or only == g[1] then T.group(g[2]); g[3]() end end

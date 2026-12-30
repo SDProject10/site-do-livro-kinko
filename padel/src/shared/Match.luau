@@ -9,6 +9,7 @@ local BallSim = require("./BallSim")
 local Referee = require("./Referee")
 local Score = require("./Score")
 local Shots = require("./Shots")
+local Cinema = require("./Cinema")
 local Swing = require("./Swing")
 local Walk = require("./Walk")
 local Brain = require("./Brain")
@@ -48,7 +49,7 @@ function Match.new(o: any): Match
 		seats = o.seats, score = Score.new(o.format or "tiebreak", o.deuce or "star", o.first or 1), drill = o.drill == true, outside = o.outside ~= false,
 		strict = o.strict == true, pace = o.pace or 1, grace = math.floor((o.grace or 0) / STEP), seed = o.seed or 1234567, events = {},
 		stage = "idle", wait = 0, attempt = 1, ref = nil, ball = nil, last = nil, flight = Swing.fresh(), launch = nil, launches = 0, tick = 0, acc = 0,
-		verdict = nil, shots = 0, longest = 0, points = 0, path = nil, hitter = nil,
+		replays = o.replays == true, quiet = 0, verdict = nil, shots = 0, longest = 0, points = 0, path = nil, hitter = nil,
 	}
 	return m
 end
@@ -137,13 +138,18 @@ local function finish(m: Match)
 	m.points += 1
 	m.attempt = 1
 	local changes = Score.point(m.score, pair)
-	emit(m, "point", { pair = pair, reason = v.reason, by = m.hitter, winner = won, shots = m.shots, name = if m.launch then m.launch.name else "" })
+	local name = if m.launch then m.launch.name else ""
+	m.quiet += 1
+	local again = m.replays and Cinema.great(name, m.shots, won, m.quiet)
+	if again then m.quiet = 0 end
+	emit(m, "point", { pair = pair, reason = v.reason, by = m.hitter, winner = won, shots = m.shots, name = name, replay = again })
 	m.wait = 2.3
 	for _, c in changes do
 		if c.kind ~= "point" then emit(m, c.kind, { pair = c.pair }) end
 		if c.kind == "ends" or c.kind == "game" then m.wait = 3 end
 		if c.kind == "match" then m.stage, m.wait = "over", 0 end
 	end
+	if again and m.stage ~= "over" then m.wait = math.max(m.wait, Cinema.HOLD + Cinema.REPLAY + 0.4) end
 end
 
 local function rule(m: Match, v: any)

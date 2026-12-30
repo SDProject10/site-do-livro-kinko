@@ -13,21 +13,21 @@ export const show = () => { renderer.info.reset(); film.render(renderer, scene, 
 
 // ---- how each arena is lit and graded. key: the moving light with shadows
 const LIGHT = {
-  club: { key: 1.35, color: '#fff3df', box: 13, sky: ['#dfe9f2', '#f4efe6'], exposure: 1.02, tint: [1.02, 1, .97], low: [.004, .008, .018], sat: 1.1, bloom: .055, cut: 1.5, glow: 3.2, spec: .8 },
-  sunset: { key: 4.2, color: '#ffb070', box: 22, sky: ['#4b6cb0', '#ffb27c'], exposure: 1.0, tint: [1.03, 1, .96], low: [.02, .008, .03], sat: 1.12, bloom: .075, cut: 1.7, glow: 3.4, spec: 1, shaft: '#ff9a4d', shaftK: .5 },
-  rooftop: { key: 1.7, color: '#ffe3c0', box: 13, sky: ['#0b1238', '#c2566a'], exposure: 1.22, tint: [1, .99, 1.04], low: [.012, .008, .035], sat: 1.14, bloom: .085, cut: 1.1, glow: 3.6, spec: 1 },
-  arena: { key: 2.0, color: '#f3f6ff', box: 13, sky: ['#050a1c', '#0d1738'], exposure: 1.08, tint: [.99, 1, 1.04], low: [.004, .01, .035], sat: 1.12, bloom: .08, cut: 1.25, glow: 3.0, spec: 1 },
+  club: { key: 1.35, color: '#fff3df', box: 13, sky: ['#dfe9f2', '#f4efe6'], exposure: 1.02, tint: [1.02, 1, .97], low: [.004, .008, .018], sat: 1.1, bloom: .055, cut: 1.5, glow: 3.2, spec: .8, fill: .35 },
+  sunset: { key: 4.2, color: '#ffb070', box: 22, sky: ['#4b6cb0', '#ffb27c'], exposure: 1.0, tint: [1.03, 1, .96], low: [.02, .008, .03], sat: 1.12, bloom: .075, cut: 1.7, glow: 3.4, spec: 1, shaft: '#ff9a4d', shaftK: .5, fill: .5 },
+  rooftop: { key: 1.7, color: '#ffe3c0', box: 13, sky: ['#0b1238', '#c2566a'], exposure: 1.22, tint: [1, .99, 1.04], low: [.012, .008, .035], sat: 1.14, bloom: .085, cut: 1.1, glow: 3.6, spec: 1, fill: .6 },
+  arena: { key: 2.0, color: '#f3f6ff', box: 13, sky: ['#050a1c', '#0d1738'], exposure: 1.08, tint: [.99, 1, 1.04], low: [.004, .01, .035], sat: 1.12, bloom: .08, cut: 1.25, glow: 3.0, spec: 1, fill: 1.1 },
 };
-const U = { time: { value: 0 }, joy: { value: 0 }, wind: { value: 0 }, amb: { value: 1 } };
+const U = { time: { value: 0 }, joy: { value: 0 }, wind: { value: 0 }, amb: { value: 1 }, fill: { value: .3 } };
 
 // ---- materials that take their light from the bake. Texture places come from the position (metres), so nothing stretches
 const PROJECT = `
   vec3 gN = normalize(vPlaceN), gA = abs(gN); vec2 gUv = (gA.y > gA.x && gA.y > gA.z ? vPlace.xz : gA.x > gA.z ? vec2(vPlace.z, vPlace.y) : vPlace.xy) * grainK;`;
 const BUMP = `
   { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(gUv), s1 = dFdy(gUv); vec3 c1 = cross(q1, normal), c0 = cross(normal, q0), T = c1 * s0.x + c0 * s1.x, Bt = c1 * s0.y + c0 * s1.y; float d = max(dot(T, T), dot(Bt, Bt)); vec3 m = texture2D(bumpTex, gUv).xyz * 2. - 1.; m.xy *= bumpK; if (d > 0.) normal = normalize(mat3(T * inversesqrt(d), Bt * inversesqrt(d), normal) * m); }`;
-const TEX = { concrete: [.35, 1, .85, 0], plaster: [.45, .7, .88, 0], tile: [.5, 1, .7, 0], wood: [.55, 1, .5, 0], fabric: [2.2, .8, .95, 0], metal: [.8, .7, .36, .3], sand: [.3, 1, .95, 0], rock: [.25, 2.4, .95, 0], gloss: [.8, .12, .24, 0], leaf: [1, 0, .55, 0] };
+const TEX = { concrete: [.35, 1, .85, 0], plaster: [.45, .7, .88, 0], tile: [.5, 1, .7, 0], wood: [.55, 1, .5, 0], fabric: [2.2, .8, .95, 0], metal: [.8, .7, .36, .3], sand: [.3, 1, .95, 0], rock: [.25, 2.4, .95, 0], gloss: [.8, .12, .24, 0], leaf: [1, 0, .55, 0], plain: [1, 0, .9, 0] };
 function lit(kind, o = {}) { // o.inst: many copies with their own colour and light; o.map: a floor with its light in a picture
-  const [k, bump, rough, metal] = TEX[kind], src = { rock: 'concrete', gloss: 'metal', leaf: null }[kind] === undefined ? kind : { rock: 'concrete', gloss: 'metal', leaf: null }[kind];
+  const [k, bump, rough, metal] = TEX[kind], src = { rock: 'concrete', gloss: 'metal', leaf: null, plain: null }[kind] === undefined ? kind : { rock: 'concrete', gloss: 'metal', leaf: null, plain: null }[kind];
   const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, vertexColors: !o.map && !o.inst, side: ['leaf', 'fabric'].includes(kind) ? THREE.DoubleSide : THREE.FrontSide, color: o.color || '#fff' });
   const u = m.u = { grainK: { value: o.k || k }, bumpK: { value: bump }, colorTex: { value: src && texture(src + '_c', true) }, bumpTex: { value: src && texture(src + '_n') }, floorTex: { value: o.map || null }, floorK: { value: o.range || 1 }, floorAt: { value: new THREE.Vector2(1 / (o.w || 1), 1 / (o.d || 1)) }, ...U };
   m.customProgramCacheKey = () => kind + (o.inst ? 'i' : '') + (o.map ? 'm' : '') + (o.sway || '') + (o.turf ? 't' : '');
@@ -54,18 +54,18 @@ function lit(kind, o = {}) { // o.inst: many copies with their own colour and li
 }
 // skin, cloth and hair of the players, all in one drawing. surf: roughness, weave, and what it is (1 skin, 2 shirt, 3 eyelid, 4 hair)
 export function bodyMat(trim, number) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true }), u = m.u = { bumpTex: { value: texture('fabric_n') }, grainK: { value: 6 }, bumpK: { value: .55 }, trim: { value: new THREE.Color(trim) }, blink: { value: 0 }, plate: { value: number } };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true }), u = m.u = { bumpTex: { value: texture('fabric_n') }, grainK: { value: 6 }, bumpK: { value: .55 }, trim: { value: new THREE.Color(trim) }, blink: { value: 0 }, fill: U.fill, plate: { value: number } };
   m.customProgramCacheKey = () => 'body';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surf; varying vec3 vPlace, vPlaceN, vSurf; uniform float blink;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vPlace = position; vPlaceN = normal; vSurf = surf; if (surf.z > 2.5 && surf.z < 3.5) { vec2 e = vec2(1.632, -.0868), d = transformed.yz - e; float a = blink * .82, c = cos(a), n = sin(a); transformed.yz = e + vec2(d.x * c + d.y * n, d.y * c - d.x * n); }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace, vPlaceN, vSurf; uniform sampler2D bumpTex, plate; uniform float grainK, bumpK; uniform vec3 trim;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace, vPlaceN, vSurf; uniform sampler2D bumpTex, plate; uniform float grainK, bumpK, fill; uniform vec3 trim;')
       .replace('#include <map_fragment>', `${PROJECT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (vSurf.z > 1.5 && vSurf.z < 2.5 && abs(vPlace.x) < .235) { float b = vPlace.y - 1.245 + .42 * vPlace.x, fw = fwidth(b) + 1e-5; float band = smoothstep(.021 + fw, .021, abs(b)) + smoothstep(.005 + fw, .005, abs(b + .036)); if (gN.z > .25) { vec2 q = (vPlace.xy - vec2(-.095, 1.075)) / vec2(.19, .235); band = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. ? texture2D(plate, q).r : 0.; } diffuseColor.rgb = mix(diffuseColor.rgb, trim, clamp(band, 0., 1.)); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n iblIrradiance *= 1.7;')
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n iblIrradiance *= 1.7; irradiance += vec3(1., .97, .93) * fill * (.45 + .55 * clamp(dot(normal, normalize(vViewPosition)), 0., 1.));')
       .replace('#include <normal_fragment_maps>', `if (vSurf.y > .5) ${BUMP}`)
       .replace('#include <opaque_fragment>', `{ float nv = clamp(dot(normal, normalize(vViewPosition)), 0., 1.), rim = pow(1. - nv, 3.); vec3 all = outgoingLight; if (vSurf.z > .5 && vSurf.z < 1.5) outgoingLight += diffuseColor.rgb * vec3(1., .42, .26) * dot(all, vec3(.33)) * (.25 + 1.3 * rim); else if (vSurf.y > .5) outgoingLight += all * rim * .35; }\n#include <opaque_fragment>`);
   };
@@ -139,7 +139,7 @@ const linear = a => { const c = new THREE.Color(); return a.map(p => { c.setRGB(
 const signs = m => { m.onBeforeCompile = s => { Object.assign(s.uniforms, { strip: { value: board }, cube: { value: cube.t }, time: U.time }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vN; uniform sampler2D strip, cube; uniform float time;').replace('#include <map_fragment>', `
     float across = vN.z > .5 ? vP.x : vN.z < -.5 ? -vP.x : vN.x > .5 ? -vP.z : vP.z; if (vP.y > 9.7) { diffuseColor.rgb = texture2D(cube, vec2(across / 4.1 + .5, (vP.y - 10.05) / 1.7)).rgb * 1.5; } else { float y0 = vP.y > 3. ? 5.95 : .14, hh = vP.y > 3. ? .5 : .62; diffuseColor.rgb = texture2D(strip, vec2(across / 8. + time * .02, (vP.y - y0) / hh)).rgb * 1.6; diffuseColor.rgb *= .82 + .18 * step(.25, fract(vP.y * 40.)); }`); }; return m; };
 export async function setVenue(id) {
-  const spec = Venues.get(id), pack = await model('world_' + id), lib = await model('props'), fan = spec.crowd ? await sculpted('crowd') : null, look = LIGHT[id];
+  const spec = Venues.get(id), pack = await model('world_' + id), lib = await model('props'), fan = spec.crowd ? await sculpted('crowd') : null, look = LIGHT[id]; U.fill.value = look.fill;
   if (venue) venue.group.visible = false; let v = venues[id];
   if (!v) {
     v = venues[id] = { id, spec, look, group: new THREE.Group() }; scene.add(v.group); board ||= boardTexture(); cube ||= cubeTexture(); const f = pack.floor;
@@ -192,14 +192,14 @@ function seatCrowd(v, fan, list) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3, true)); g.setAttribute('who', new THREE.BufferAttribute(p.info, 4)); g.setIndex(new THREE.BufferAttribute(p.index, 1)); g.setAttribute('dye', new THREE.BufferAttribute(new Float32Array(p.n * 4).fill(1), 4));
     g.setAttribute('tint', col(mine.map(({ p: q }) => rgb(q.slice(5, 8))))); g.setAttribute('skin', col(mine.map(({ i }) => new THREE.Color(skins[i * 7 % 5])))); g.setAttribute('hair', col(mine.map(({ i }) => new THREE.Color(hairs[i * 5 % 6])))); g.setAttribute('pants', col(mine.map(({ i }) => new THREE.Color(pants[(i * 3 + (i / 7 | 0)) % 5]))));
     attr(g, 'lightUp', mine.map(m => m.p), 8); attr(g, 'lightSide', mine.map(m => m.p), 11); g.setAttribute('beat', new THREE.InstancedBufferAttribute(new Float32Array(mine.flatMap(({ i }) => [i * 2.399 % 6.283, (i * .618) % 1])), 2));
-    const m = lit('fabric', { inst: true }), was = m.onBeforeCompile, key = m.customProgramCacheKey, sit = ni !== 2, hip = sit ? '.46' : '.9'; m.side = THREE.FrontSide; m.customProgramCacheKey = () => key() + 'crowd' + sit;
+    const m = lit('plain', { inst: true }), was = m.onBeforeCompile, key = m.customProgramCacheKey, sit = ni !== 2, hip = sit ? '.46' : '.9'; m.side = THREE.FrontSide; m.customProgramCacheKey = () => key() + 'crowd' + sit;
     m.onBeforeCompile = s => { was(s); s.vertexShader = s.vertexShader.replace('varying vec3 vPlace', 'attribute vec2 beat; attribute vec4 who; attribute vec3 skin, hair, pants; uniform float joy;\nvarying vec3 vPlace')
-      .replace('vDye = mix(dye.rgb, dye.rgb * tint, dye.a);', 'vDye = (who.x < .5 ? skin : who.x < 1.5 ? tint : who.x < 2.5 ? pants : who.x < 3.5 ? hair : vec3(.75)) * (.45 + .55 * who.y / 255.) * 1.5;')
-      .replace('vPlace = position;', `vPlace = position; { float up = smoothstep(.25, .6, joy * (.55 + beat.y * .75)), body = smoothstep(${hip}, ${hip} + .35, position.y), arm = who.z / 255., clap = sin(time * 13. + beat.x);
+      .replace('vDye = mix(dye.rgb, dye.rgb * tint, dye.a);', 'vDye = (who.x < .5 ? skin : who.x < 1.5 ? tint : who.x < 2.5 ? pants : who.x < 3.5 ? hair : vec3(.75)) * (who.x < .5 ? .82 + .18 * who.y / 255. : .6 + .4 * who.y / 255.) * 1.25;')
+      .replace('vPlace = position;', `vPlace = position; { vec3 fw = normalize(mat3(instanceMatrix) * normalize(normal + vec3(0., .2, -.5))); vLit = mix(vLit, lightUp, .45 + .3 * clamp(dot(fw, normalize(mat3(instanceMatrix) * vec3(0., .5, -1.))), 0., 1.)) + vec3(.07); } { float up = smoothstep(.25, .6, joy * (.55 + beat.y * .75)), body = smoothstep(${hip}, ${hip} + .35, position.y), arm = who.z / 255., clap = sin(time * 13. + beat.x);
         transformed.x += sin(time * (.5 + beat.y * .4) + beat.x) * .03 * body; transformed.z += sin(time * .37 + beat.x * 2.) * .035 * body; float hop = up * .16 * abs(sin(time * 6.5 + beat.x));
         ${sit ? 'float knee = smoothstep(.14, .3, -position.z) * step(position.y, .60) * (1. - arm); transformed.y += up * .42 * smoothstep(.05, .4, position.y) * (1. - knee * .75); transformed.z = mix(transformed.z, transformed.z * .32, up * step(position.y, .62) * (1. - arm));' : ''} transformed.y += hop;
         if (arm > .5) { vec3 sh = vec3(sign(position.x) * .19, ${hip} + .43, 0.), d = position - sh; float r = length(d); vec3 high = sh + vec3(sign(position.x) * (.10 + .05 * clap) * r / .4, r * .95, -.1 * r) ; vec3 now = mix(position, high, up * step(.3, beat.y + .3)); transformed += now - position; transformed.x *= 1. + .12 * clap * up * r; } }`); };
-    const o = inst(g, m, mine, (m, { p: q }) => { m.position.set(q[0], q[1], q[2]); m.rotation.y = q[3] * PI / 180; m.scale.setScalar(.92 + (q[4] - .95) * .7); }); o.receiveShadow = true; v.group.add(o);
+    const o = inst(g, m, mine, (m, { p: q }) => { m.position.set(q[0], q[1], q[2]); m.rotation.y = q[3] * PI / 180; m.scale.setScalar(.92 + (q[4] - .95) * .7); }); v.group.add(o);
   });
 }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion();

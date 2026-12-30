@@ -72,13 +72,14 @@ def noise(p, f, seed=0):  # smooth folds
     q = p * f + seed; return (np.sin(q[..., 0] * 1.7 + np.sin(q[..., 1] * 1.3 + seed) * 1.6) * np.sin(q[..., 1] * 1.1 + q[..., 2] * 1.9 + np.sin(q[..., 0] * .9) * 1.4) + .5 * np.sin(q[..., 2] * 3.1 + q[..., 1] * 2.3 + seed) * np.sin(q[..., 0] * 2.9 - q[..., 1] * 1.7)) / 1.5
 
 def cranium(p): return ell(p, (0, .165, .012), (.0865, .098, .106))
-def face(p, soft=1.0):
+def face(p, mouth=False):
     s = p.copy(); s[..., 0] = np.abs(s[..., 0]); d = smin(cranium(p), ell(p, (0, .088, -.016), (.0685, .084, .084)), .045)
     d = smin(d, ell(p, (0, .031, -.060), (.033, .024, .030)), .04); d = smin(d, cap(s, (.054, .062, .004), (.022, .026, -.058), .017, .014), .035)  # chin and jaw line
     d = smin(d, ell(s, (.043, .086, -.062), (.026, .024, .027)), .03); d = smin(d, cap(s, (.012, .139, -.0945), (.052, .139, -.074), .010, .009), .022)  # cheeks, brow
     d = smax(d, -ell(s, (.0345, .1172, -.110), (.0245, .0150, .024)), .010)  # where the eyes sit
     d = smin(d, cap(p, (0, .128, -.097), (0, .094, -.1165), .0065, .0105), .014); d = smin(d, ell(s, (.0095, .0875, -.107), (.0085, .0075, .0095)), .008); d = smax(d, -ell(s, (.0062, .0815, -.1125), (.0032, .003, .005)), .003)  # nose
-    d = smin(d, path(s, [(0, .0585, -.1035), (.010, .0592, -.1025), (.0255, .0568, -.0925)], [.0030, .0032, .0014]), .004); d = smin(d, path(s, [(0, .0505, -.1025), (.010, .0508, -.101), (.0245, .0562, -.0925)], [.0040, .0038, .0012]), .004); d = smax(d, -cap(s, (0, .0546, -.1085), (.0255, .0572, -.0955), .0011, .0008), .002)  # lips
+    if mouth: d = smin(d, path(s, [(0, .0585, -.1035), (.010, .0592, -.1025), (.0255, .0568, -.0925)], [.0030, .0032, .0014]), .004); d = smin(d, path(s, [(0, .0505, -.1025), (.010, .0508, -.101), (.0245, .0562, -.0925)], [.0040, .0038, .0012]), .004); d = smax(d, -cap(s, (0, .0546, -.1085), (.0255, .0572, -.0955), .0011, .0008), .002)  # lips
+    else: d = smin(d, ell(p, (0, .054, -.090), (.024, .010, .0115)), .012)
     ear = smin(smax(ell(s, (.0935, .112, .006), (.0095, .030, .0195), rx(-.18)), -ell(s, (.1035, .115, .001), (.0105, .021, .0125), rx(-.18)), .004), ell(s, (.0945, .112, .009), (.005, .013, .006)), .004); d = smin(d, ear, .007)
     return smin(d, path(p, [(0, .06, .012), (0, -.03, .012), (0, -.085, .008)], [.050, .050, .058]), .032)
 EYE, ER = A(.0345, .1170, -.0818), .0186
@@ -86,7 +87,7 @@ def lidline(s): return .1262 - (s[..., 0] - .0335) ** 2 * 26 + (s[..., 0] - .034
 def eyelid(p): s = p.copy(); s[..., 0] = np.abs(s[..., 0]); l = ln(s - EYE); return smax(np.abs(l - ER - .0008) - .0013, lidline(s) - s[..., 1], .001)
 def lips(p):
     s = p.copy(); x = np.abs(s[..., 0]); up = .0616 - 5.5 * np.maximum(x - .007, 0) ** 2 * 3.2 - .0012 * np.exp(-(x / .003) ** 2) + .10 * np.maximum(x - .014, 0); lo = .0470 + 12 * x ** 2 + .03 * x
-    return smax(face(p) - .0005, np.maximum(np.maximum(s[..., 1] - up, lo - s[..., 1]), np.maximum(x - .0262, s[..., 2] + .085)), .0006)
+    return smax(face(p, True) - .0009, np.maximum(np.maximum(s[..., 1] - up, lo - s[..., 1]), np.maximum(x - .0262, s[..., 2] + .085)), .0006)
 def hairline(p): z = p[..., 2]; return np.interp(z, [-.115, -.08, -.045, -.018, .02, .06, .12], [.205, .196, .168, .108, .118, .066, .036])
 def strands(p, f, a): t = np.arctan2(p[..., 0], p[..., 2] - .01); return a * (np.sin(t * f + 3 * np.sin(p[..., 1] * 34) + p[..., 1] * 60) * .6 + np.sin(t * f * 2.3 + p[..., 1] * 95 + 2 * np.sin(t * 5)) * .4)
 def hair(style, p):
@@ -147,7 +148,7 @@ def openhand(p):
 def player():
     clear(); PARTS.clear(); F = frames(); H = lambda f: (lambda p: f(p - HEAD))
     sculpt("Head", H(face), HEAD - A(.115, .105, .135), HEAD + A(.115, .28, .135), .0040, 5400, SKIN, lambda p: (1, 2, step(p[:, 1] - HEAD[1], -.06, .02)), blush=lambda p: np.maximum(0, 1 - ln((np.abs(p - HEAD) * A(1, 1, 1) - A(.046, .083, .075)) / A(.034, .024, .05))) + np.maximum(0, 1 - ln((p - HEAD - A(0, .088, -.118)) / A(.02, .016, .02))) * .6)
-    sculpt("Head", H(lips), HEAD - A(.03, -.035, .125), HEAD + A(.03, .07, -.08), .0014, 520, LIP, rigid(2))
+    sculpt("Head", H(lips), HEAD - A(.03, -.035, .125), HEAD + A(.03, .07, -.08), .0011, 900, LIP, rigid(2))
     half = lambda f: (lambda p: f(np.concatenate([np.abs(p[..., :1]), p[..., 1:]], -1))); lo, hi = HEAD - A(.06, -.09, .11), HEAD + A(.06, .145, -.055)
     sculpt("Lids", H(eyelid), lo, hi, .0014, 900, SKIN, rigid(2)); look = lambda s: np.sqrt((s[..., 0] - .0328) ** 2 + (s[..., 1] - .1172) ** 2); disc = lambda r, up: half(lambda s: smax(smax(ln(s - EYE) - ER - up, look(s) - r, .0002), s[..., 2] - EYE[2], .0002))
     sculpt("Eyes", H(half(lambda s: smax(ln(s - EYE) - ER, s[..., 2] - EYE[2] - .004, .001))), lo, hi, .0022, 700, WHITE, rigid(2)); sculpt("Eyes", H(disc(.0094, .0003)), lo, hi, .0010, 260, IRIS, rigid(2)); sculpt("Eyes", H(disc(.0048, .0006)), lo, hi, .0008, 160, DARK, rigid(2)); sculpt("Eyes", H(half(lambda s: ln((s - EYE - A(.0012, .0040, -.0184)) / 1.0) - .0014)), lo, hi, .0008, 60, WHITE, rigid(2))
@@ -159,7 +160,7 @@ def player():
     sculpt("Cap", H(lambda p: smin(crown(p), ln(p - A(0, .291, .006)) - .006, .002)), HEAD - A(.13, -.14, .13), HEAD + A(.13, .32, .15), .0045, 1500, TRIM, rigid(2)); sculpt("Cap", H(brim), HEAD - A(.12, -.12, .21), HEAD + A(.12, .22, -.03), .003, 700, ACCENT, rigid(2))
     def sw(p):  # shirt: body, or the upper arm on that side, blended across the shoulder
         a, w = np.full(len(p), 3), np.zeros(len(p))
-        for s, i in ((1, 3), (-1, 6)): u = (p - SH[s]) @ ARM[s]; k = step(u[:, 1] + .35 * -s * u[:, 0], .045, -.085) * step(p[:, 0] * s, .10, .19); a = np.where(p[:, 0] * s > 0, i, a); w = np.where(p[:, 0] * s > 0, k, w)
+        for s, i in ((1, 3), (-1, 6)): u = (p - SH[s]) @ ARM[s]; k = step(u[:, 1] + .35 * -s * u[:, 0], .045, -.085) * step(p[:, 0] * s, .10, .19) * (1 - step(-s * u[:, 0], .072, .150)); a = np.where(p[:, 0] * s > 0, i, a); w = np.where(p[:, 0] * s > 0, k, w)
         return 1, a, w
     sculpt("Shirt", shirt, TOR - A(.43, .11, .16), TOR + A(.43, .54, .16), .0066, 6200, SHIRT, sw); sculpt("Shirt", collar, TOR - A(.09, -.44, .09), TOR + A(.09, .54, .09), .0036, 700, TRIM, rigid(1))
     def hw(p): r = p[:, 0] > 0; return 0, np.where(r, 9, 12), step(p[:, 1], .885, .70) * step(np.abs(p[:, 0]), -.03, .012)

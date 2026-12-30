@@ -110,7 +110,7 @@ end
 
 return function()
 	for _, c in { { 0.03, 0.01, 0, "a good line (30 ms each way)" }, { 0.08, 0.03, 0.05, "an average line (80 ms, jitter, 5% lost)" }, { 0.15, 0.06, 0.15, "a poor phone line (150 ms, jitter, 15% lost)" } } do
-		local l = play(c[1], c[2], c[3], 2, 420)
+		local l = play(c[1], c[2], c[3], 2, 540)
 		local note = string.format("%d points, %d of %d swings refused, %d whiffs, %d corrected, ball %.2f m from the server's on average, fastest %.0f m/s", l.points, l.denies, l.swings, l.whiffs, l.fixed, l.sum / math.max(1, l.n), l.jump)
 		T.check("two players on " .. c[4] .. " play a match", l.points >= 12, note)
 		T.check("  hits count: almost none refused", l.denies <= l.swings * (if c[1] > 0.1 then 0.15 else 0.06), l.denies)
@@ -118,7 +118,7 @@ return function()
 		T.check("  the ball never jumps", l.jump < 75, string.format("%.0f m/s", l.jump))
 	end
 	do
-		local l = play(0.05, 0.02, 0.02, 4, 420)
+		local l = play(0.05, 0.02, 0.02, 4, 560)
 		T.check("four people, no bots", l.points >= 3, l.points .. " points " .. l.room.m.stage .. " " .. Score.server(l.room.m.score) .. " " .. l.ps[1].m.stage)
 		local r = l.room
 		local same = true

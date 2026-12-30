@@ -2,6 +2,7 @@
 -- One court on the server: who sits where, what they are allowed to do, and what everybody is told. It has no Roblox calls,
 -- so the tests can run it with made-up players, delays and cheats. Nothing a client sends is trusted: a client may only say
 -- "I moved here" and "I let go of the button now". The server decides positions, the ball, the rules and the score.
+local Cinema = require("./Cinema")
 local Match = require("./Match")
 local Brain = require("./Brain")
 local Config = require("./Config")
@@ -39,12 +40,13 @@ local function begin(r: Room)
 	local seats = {}
 	for id = 1, 4 do seats[id] = botSeat(r, id) end
 	r.m = Match.new({
-		seats = seats, format = r.format, deuce = r.deuce, strict = true, seed = dice(r, 2000000) + 1, first = dice(r, 2), grace = Room.GRACE,
+		seats = seats, format = r.format, deuce = r.deuce, strict = true, replays = true, seed = dice(r, 2000000) + 1, first = dice(r, 2), grace = Room.GRACE,
 		pace = if r.assisted then Config.Sim.assistedPace else 1,
 	})
 	r.places, r.idle, r.over = 0, 0, 0
 	for _, u in r.members do Room.sit(r, u) end
 	Match.start(r.m)
+	r.m.stage, r.m.wait = "dead", Cinema.INTRO -- the walk-in; then everybody takes their place
 end
 
 -- options: id, kind ("quick", "friends", "solo", "cup"), assisted, format, deuce, venue, level, seed, owner
@@ -142,7 +144,10 @@ function Room.act(r: Room, user: number, w: any): boolean
 	local u = r.members[user]
 	if not u or not u.sat or type(w) ~= "table" then return false end
 	local m = r.m
-	if w.k == "press" then
+	if w.k == "skip" then -- a film scene: only somebody without company may shorten the pause
+		if m.stage == "dead" and m.wait > 0.4 and Room.count(r) == 1 then m.wait = 0.4 end
+		return true
+	elseif w.k == "press" then
 		r.idle = 0
 		if not Match.press(m, u.seat) then tell(r, { kind = "deny", to = user, launches = m.launches }) end
 		return true
@@ -257,7 +262,7 @@ function Room.state(r: Room): any
 	for i, s in m.seats do seats[i] = Room.describe(s) end
 	local l = m.launch
 	return {
-		id = r.id, kind = r.kind, venue = r.venue, format = r.format, deuce = r.deuce, pace = m.pace, level = r.level, round = r.round, seats = seats, score = Score.copy(m.score), stage = m.stage, attempt = m.attempt, n = r.places, paused = r.paused == true,
+		id = r.id, kind = r.kind, venue = r.venue, format = r.format, deuce = r.deuce, pace = m.pace, level = r.level, round = r.round, seats = seats, score = Score.copy(m.score), stage = m.stage, opening = if m.points == 0 and m.stage == "dead" and m.attempt == 1 and m.launches == 0 then m.wait else 0, attempt = m.attempt, n = r.places, paused = r.paused == true,
 		launches = m.launches, launch = if l and m.ball then { id = l.id, by = l.by, name = l.name, pos = l.pos, vel = l.vel, spin = l.spin, ref = l.ref, time = Room.time(r) } else nil,
 	}
 end

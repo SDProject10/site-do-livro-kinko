@@ -59,7 +59,7 @@ def club(w):
         w.b((s * (W - .22), .09, 0), (.1, .18, 2 * L - .4), "gloss", navy, .01); w.b((0, .09, s * (L - .2)), (2 * W - .4, .18, .08), "gloss", navy, .01)
     for i in range(38): w.b((-W + .5 + i * 1.0, 1.35, L - .19), (.92, 2.4, .05), "wood", shade(timber, .86 + .22 * R.random()), .012)  # timber wall behind you
     w.words("FOUR WALLS", (0, 5.35, L - .22), 1.5, .16, "gloss", coral, 180); w.words("PADEL CLUB", (0, 4.0, L - .22), .72, .12, "gloss", navy, 180)
-    w.words("READ THE GLASS", (-W + .24, 6.4, 0), .8, .1, "gloss", navy, 90); w.words("CAFÉ", (W - .24, 5.0, -8), .8, .1, "gloss", coral, -90)
+    w.words("READ THE GLASS", (-W + .46, 6.4, 0), .8, .1, "gloss", navy, 90); w.words("CAFÉ", (W - .46, 5.0, -8), .8, .1, "gloss", coral, -90)
     for i in range(7): w.cyl((-W + .26, 4.4, -7.5 + i * 2.5), (1.55, .1, 1.55), "plaster", c([0xf6efe2, 0xf2b544][i % 2]), 40, axis="z") if False else None
     # cafe: shelves with bottles, back wall tiles, a menu board; lockers and a door on the other side
     for k in range(3):

@@ -125,7 +125,7 @@ local function machine(who, services, screen)
 	local game = { JobId = if who == 0 then "job-1" else "", GetService = function(_, n) return services[n] or place:GetService(n) end, BindToClose = function(_, f) r.close = f end }
 	local env = {
 		game = game, workspace = r.workspace, Instance = setmetatable({ new = function(c, parent) local o = Instance.new(c); if c == "TextButton" then o.AbsolutePosition = Vector2.zero end; if parent then o.Parent = parent end; return o end }, { __index = Instance }), Vector3 = Vector3, Vector2 = Vector2, CFrame = CFrame, Enum = Enum, task = task, warn = function(...) table.insert(warnings, table.concat({ ... }, " ")) end,
-		Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2, NumberSequence = roblox.NumberSequence, ColorSequence = roblox.ColorSequence, Font = roblox.Font, Content = roblox.Content,
+		Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2, NumberSequence = roblox.NumberSequence, ColorSequence = roblox.ColorSequence, Font = roblox.Font, Content = { fromObject = function(m) return { mesh = m } end },
 		os = { time = function() return 1798600000 + math.floor(now) end, clock = function() return now end },
 	}
 	function r.load(module)
@@ -144,6 +144,36 @@ local function machine(who, services, screen)
 end
 roblox.implementProperty("Workspace", "CurrentCamera", function(o) return o:FindFirstChild("Camera") end)
 
+-- ---- Roblox's mesh workshop: keeps what is built and checks it the way Roblox does
+local shapes, meshParts = {}, 0
+local function editable()
+	local m = { v = {}, n = {}, c = {}, f = {}, fn = {}, fc = {} }
+	function m.AddVertex(o, p) assert(typeof(p) == "Vector3" and #o.v < 60000, "vertex"); table.insert(o.v, p); return #o.v end
+	function m.AddNormal(o, p) assert(math.abs(p.Magnitude - 1) < 0.01, "normal is not of length 1"); table.insert(o.n, p); return #o.n end
+	function m.AddColor(o, c, a) assert(typeof(c) == "Color3" and a == 1, "color"); table.insert(o.c, c); return #o.c end
+	function m.AddTriangle(o, a, b, c) assert(#o.f < 20000 and a ~= b and b ~= c and a ~= c and o.v[a] and o.v[b] and o.v[c], "triangle"); table.insert(o.f, { a, b, c }); return #o.f end
+	function m.SetFaceNormals(o, f, t) assert(o.f[f] and o.n[t[1]] and o.n[t[2]] and o.n[t[3]], "face normals"); o.fn[f] = t end
+	function m.SetFaceColors(o, f, t) assert(o.f[f] and o.c[t[1]] and o.c[t[2]] and o.c[t[3]], "face colours"); o.fc[f] = t end
+	function m.Destroy() end
+	return m
+end
+local fakeAssets = { refuse = false,
+	CreateEditableMesh = function() return editable() end,
+	CreateDataModelContentAsync = function(o, c) if o.refuse then error("Mesh / Image APIs are not allowed") end; task.wait(0.01); return { baked = c.mesh } end,
+	CreateMeshPartAsync = function(_, c)
+		task.wait(0.02)
+		local m, lo, hi = c.baked, Vector3.one * 1e9, Vector3.one * -1e9
+		for _, p in m.v do lo, hi = lo:Min(p), hi:Max(p) end
+		assert((lo + hi).Magnitude < (hi - lo).Magnitude * 0.002, "the mesh is not centred")
+		local p = Instance.new("MeshPart")
+		meshParts += 1
+		p.Size = hi - lo
+		p:SetAttribute("Shape", meshParts)
+		shapes[meshParts] = { m = m, size = hi - lo }
+		return p
+	end,
+}
+
 -- ---- the server
 local saved, wins, awarded = {}, {}, {}
 local down_ = false -- DataStores broken?
@@ -160,10 +190,15 @@ local stores = {
 	} end,
 }
 local beat = signal()
-local server = machine(0, { Players = players, DataStoreService = stores, RunService = { Heartbeat = beat }, BadgeService = { AwardBadgeAsync = function(_, u, b) awarded[u .. "/" .. b] = true end } })
+local server = machine(0, { Players = players, DataStoreService = stores, RunService = { Heartbeat = beat }, AssetService = fakeAssets, BadgeService = { AwardBadgeAsync = function(_, u, b) awarded[u .. "/" .. b] = true end } })
 task.spawn(server.load, server.place:GetService("ServerScriptService").Server.Main)
 server.wires = server.place:GetService("ReplicatedStorage").Wires
 T.group("The built game: server and players together")
+do -- the server builds the Blender models while the courts are already open
+	local shop = server.loaded["ServerScriptService.Server.Workshop"]
+	for _ = 1, 4000 do if shop.how ~= "waiting" then break end; pass(1 / 60) end
+	T.check("the server builds every Blender mesh", shop.how == "ready" and shop.meshes == meshParts and shop.meshes > 150, shop.how .. ", " .. shop.meshes .. " meshes, " .. shop.triangles .. " triangles")
+end
 T.check("the server starts and opens its remotes", server.wires:FindFirstChild("Wish") ~= nil and server.wires:FindFirstChild("Near") ~= nil)
 
 -- ---- players
@@ -176,7 +211,7 @@ local function visit(uid, name, locale, screen, touch)
 	local bound, gs = {}, {}
 	local r = machine(uid, {
 		Players = { LocalPlayer = player }, UserInputService = input, RunService = { BindToRenderStep = function(_, _, _, f) bound[1] = f end },
-		SocialService = { CanSendGameInviteAsync = function() return true end, PromptGameInvite = function() KEY.invited = true end }, GuiService = gs, HapticService = { SetMotor = function() end }, StarterGui = { SetCoreGuiEnabled = function() end },
+		SocialService = { CanSendGameInviteAsync = function() return true end, PromptGameInvite = function() KEY.invited = true end }, AssetService = { CreateEditableMesh = function() return nil end }, GuiService = gs, HapticService = { SetMotor = function() end }, StarterGui = { SetCoreGuiEnabled = function() end },
 	}, screen)
 	r.player, r.gui, r.input, r.bound, r.gs = player, gui, input, bound, gs
 	local w = Instance.new("Folder")
@@ -184,6 +219,8 @@ local function visit(uid, name, locale, screen, touch)
 	for _, x in { { "RemoteEvent", "Wish" }, { "RemoteEvent", "News" }, { "UnreliableRemoteEvent", "Near" } } do local e = Instance.new(x[1]); e.Name = x[2]; e.Parent = w end
 	w.Parent = r.place:GetService("ReplicatedStorage")
 	r.wires = w
+	local models = server.place:GetService("ReplicatedStorage"):FindFirstChild("Models")
+	if models then models:Clone().Parent = r.place:GetService("ReplicatedStorage") end
 	table.insert(players.list, player)
 	players.PlayerAdded:Fire(player)
 	r.open = true
@@ -241,7 +278,8 @@ local function step(dt, play)
 		end
 	end
 end
-local function run(seconds, play, stop) for _ = 1, seconds * 60 do step(1 / 60, play); if stop and stop() then return true end end return false end
+local films, onFilm = {}, nil
+local function run(seconds, play, stop) for _ = 1, seconds * 60 do step(1 / 60, play); if onFilm then onFilm() end; if stop and stop() then return true end end return false end
 
 -- pictures: the parts and the screen of one player
 local PROPS = { "BackgroundTransparency", "TextTransparency", "TextSize", "Text", "Visible", "LayoutOrder", "TextWrapped", "RichText", "TextStrokeTransparency" }
@@ -278,13 +316,26 @@ local function photo(r, name)
 		if p:IsA("BasePart") and get(p, "Transparency", 0) < 0.99 and p.CFrame.Position.Y > -400 then
 			local mesh = p:FindFirstChildOfClass("SpecialMesh")
 			local light = p:FindFirstChildOfClass("SpotLight")
-			table.insert(out, { n = p.Name, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = { p.CFrame:GetComponents() }, k = rgb(p.Color), t = get(p, "Transparency", 0), m = get(p, "Material", roblox.Enum.Material.Plastic).Name, r = get(p, "Reflectance", 0), f = if mesh then mesh.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", shadow = get(p, "CastShadow", true), light = light and { light.Angle, light.Brightness } or nil })
+			table.insert(out, { mesh = p:GetAttribute("Shape"), n = p.Name, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = { p.CFrame:GetComponents() }, k = rgb(p.Color), t = get(p, "Transparency", 0), m = get(p, "Material", roblox.Enum.Material.Plastic).Name, r = get(p, "Reflectance", 0), f = if mesh then mesh.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", shadow = get(p, "CastShadow", true), light = light and { light.Angle, light.Brightness } or nil })
 		elseif p:IsA("CylinderHandleAdornment") and p.Visible then table.insert(marks, { c = { p.CFrame:GetComponents() }, k = rgb(p.Color3), t = get(p, "Transparency", 0), r = p.Radius, i = p.InnerRadius })
 		elseif p:IsA("BoxHandleAdornment") and p.Visible then table.insert(marks, { c = { p.CFrame:GetComponents() }, k = rgb(p.Color3), t = get(p, "Transparency", 0), box = { p.Size.X, p.Size.Y, p.Size.Z } }) end
 	end
 	local L, A = r.place:GetService("Lighting"), nil
 	A = L:FindFirstChildOfClass("Atmosphere")
 	fs.writeFile(outDir .. "/" .. name .. ".json", serde.encode("json", { parts = out, marks = marks, cam = { r.camera.CFrame:GetComponents() }, fov = r.camera.FieldOfView, w = r.screen.X, h = r.screen.Y, clock = L.ClockTime, bright = L.Brightness, ambient = rgb(L.Ambient), outdoor = rgb(L.OutdoorAmbient), sky = rgb(A.Color), haze = A.Density, venue = r.mod("World").id, gui = tree(r.gui) }))
+end
+
+if outDir and part("pages") then -- the built meshes, for the pictures
+	local list = {}
+	local function floats(t, f) local b = buffer.create(#t * 12); for i, x in t do local p = f(x); buffer.writef32(b, i * 12 - 12, p[1]); buffer.writef32(b, i * 12 - 8, p[2]); buffer.writef32(b, i * 12 - 4, p[3]) end; return b end
+	for i, x in shapes do
+		local m, corner = x.m, {}
+		for f, t in m.f do for k = 1, 3 do table.insert(corner, { t[k], m.fn[f][k], m.fc[f][k] }) end end
+		local function put(kind, f) fs.writeFile(outDir .. "/mesh_" .. i .. "_" .. kind .. ".bin", floats(corner, f)) end
+		put("p", function(c) local p = m.v[c[1]]; return { p.X, p.Y, p.Z } end); put("n", function(c) local p = m.n[c[2]]; return { p.X, p.Y, p.Z } end); put("c", function(c) return rgb(m.c[c[3]]) end)
+		list[i] = { x.size.X, x.size.Y, x.size.Z }
+	end
+	fs.writeFile(outDir .. "/meshes.json", serde.encode("json", list))
 end
 
 local a = visit(101, "Ana", "pt-br", Vector2.new(1280, 720), false)
@@ -303,7 +354,7 @@ for _, v in { "club", "rooftop", "arena", "sunset" } do
 	a.mod("World").venue(v, true)
 	local fewer = 0
 	for _, p in a.workspace:GetDescendants() do if p:IsA("BasePart") then fewer += 1 end end
-	T.check("venue " .. v .. " is built, and lighter on low quality", parts > 400 and fewer <= parts and parts < 2600, parts .. " parts, " .. fewer .. " on low")
+	T.check("venue " .. v .. " is built, and lighter on low quality", parts > 400 and fewer <= parts and parts < 3000, parts .. " parts, " .. fewer .. " on low")
 end
 a.mod("World").venue("sunset", false)
 
@@ -385,6 +436,21 @@ press(a, "Back"); run(0.3)
 end
 
 if part("online") then
+-- the film scenes of the first match
+local frames = 0
+onFilm = function()
+	local F = a.mod("Film")
+	local s = F.scene
+	if not s then return end
+	local n = math.floor(s.t / 1.5)
+	local k = s.kind .. n
+	films[s.kind] = (films[s.kind] or 0) + 1
+	if not films[k] and s.t % 1.5 > 0.7 then films[k] = 1; photo(a, "film_" .. k) end
+	local p = a.camera.CFrame.Position
+	assert(p.X == p.X and p.Magnitude < 1000, "the film camera is lost")
+	assert(not a.gui.Court.Enabled or frames < 1, "the score is still on the screen in a film scene")
+	frames = 0
+end
 -- a match with bots, with a pause
 press(a, "Solo"); run(0.3); photo(a, "page_play"); press(a, "Start"); run(0.6)
 T.check("a match with bots starts on the server and shows on the device", a.mod("Play").kind == "match" and a.mod("Play").m.mirror == true)
@@ -398,6 +464,8 @@ T.check("pause stops the ball", a.mod("Play").m.tick - tick < 60, (a.mod("Play")
 press(a, "Resume")
 local over = run(1200, true, function() return a.mod("Menu").screen == "end" end)
 run(0.5); photo(a, "match_end")
+T.check("the walk-in, a slow-motion replay and the winners are shown", (films.intro or 0) > 200 and (films.replay or 0) > 100 and (films.win or 0) > 200, string.format("%d, %d, %d frames", films.intro or 0, films.replay or 0, films.win or 0))
+onFilm = nil
 T.check("the match is played to the end and gives a result", over and a.mod("Menu").p.matches == 1, a.mod("Menu").p.matches .. " match, " .. a.mod("Menu").p.wins .. " won")
 press(a, "Home"); run(0.5)
 T.check("back to the first screen, court closed", a.mod("Menu").screen == "home" and a.mod("Play").kind == "demo")

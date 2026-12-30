@@ -3,6 +3,7 @@
 -- standing ring work the same online and offline. The ball follows the server's clock; your own hits are shown at once with the
 -- same sums the server uses, and are corrected smoothly if the server saw it differently.
 local Match = require("./Match")
+local Cinema = require("./Cinema")
 local BallSim = require("./BallSim")
 local Referee = require("./Referee")
 local Swing = require("./Swing")
@@ -162,7 +163,7 @@ local take: { [string]: (Mirror, any, number) -> () } = {
 		emit(m, e)
 	end,
 	again = function(m, e, _) clear(m); m.stage, m.launches, m.shown, m.hits = "ready", e.launches, e.launches, e.launches; emit(m, e) end,
-	point = function(m, e, _) m.wait = 2.3; m.stage, m.score, m.points = "dead", e.score, m.points + 1; m.longest = math.max(m.longest, e.shots); emit(m, e) end,
+	point = function(m, e, _) m.wait = if e.replay then Cinema.HOLD + Cinema.REPLAY + 0.4 else 2.3; m.stage, m.score, m.points = "dead", e.score, m.points + 1; m.longest = math.max(m.longest, e.shots); emit(m, e) end,
 	fault = function(m, e, _) m.stage = "dead"; emit(m, e) end,
 	let = function(m, e, _) m.stage = "dead"; emit(m, e) end,
 	choose = function(m, e, _) clear(m); m.stage, m.score = "choose", e.score; emit(m, e) end,

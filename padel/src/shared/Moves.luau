@@ -63,6 +63,15 @@ function Moves.ready(breath: number): Pose
 	return { at = READY_AT + v(0, 0.008 * math.sin(breath * 2.2), 0), tip = n(READY_TIP), look = n(READY_LOOK), twist = 0, lean = 0.12, crouch = 0.18, jump = 0, off = "throat", reach = 0 }
 end
 
+-- after a point that deserves it. The free hand has two more places: "up" and "hang"
+function Moves.mood(name: string, clock: number): Pose
+	if name == "joy" then
+		local hop = math.abs(math.sin(clock * 6.2))
+		return { at = v(0.3, 0.2 + 0.07 * math.sin(clock * 12.4), -0.14), tip = n(v(0.12, 1, -0.1)), look = n(v(-0.25, 0, -1)), twist = 0.22 * math.sin(clock * 3.1), lean = -0.08, crouch = 0.3 - 0.25 * hop, jump = 0.3 * hop, off = "up", reach = 0 }
+	end
+	return { at = v(0.29, -0.8, -0.1 + 0.02 * math.sin(clock * 1.6)), tip = n(v(0.12, -0.8, -0.6)), look = n(v(-1, 0, -0.15)), twist = 0.06 * math.sin(clock * 1.1), lean = 0.34, crouch = 0.14, jump = 0, off = "hang", reach = 0 }
+end
+
 -- the button is held: 0..1. The body turns and the racket goes back.
 function Moves.prepare(name: string, side: number, amount: number, breath: number): Pose
 	local r, s = Moves.ready(breath), Moves.list[name]

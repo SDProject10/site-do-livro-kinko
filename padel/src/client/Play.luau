@@ -6,7 +6,9 @@ local Audio = require("./Audio")
 local Controls = require("./Controls")
 local Person = require("./Person")
 local World = require("./World")
+local Film = require("./Film")
 local lib = Space.lib
+local Cinema = lib("Cinema")
 local Config, Match, Mirror, Coach, Score, Brain, Swing, Walk, CameraMath, Racket = lib("Config"), lib("Match"), lib("Mirror"), lib("Coach"), lib("Score"), lib("Brain"), lib("Swing"), lib("Walk"), lib("CameraMath"), lib("Racket")
 local P, STEP, S = Config.Player, Config.Sim.step, Space.S
 local v = vector.create
@@ -29,6 +31,7 @@ local function online(): boolean return Play.m ~= nil and Play.m.mirror == true 
 
 -- ---- hold, aim, let go
 Controls.press = function(_: string)
+	if Film.scene then Controls.holding = nil; Play.skip(); return end
 	since = Play.time
 	local m = Play.m
 	if not m or Play.kind == "demo" or Play.kind == "watch" then Controls.holding = nil; return end
@@ -49,6 +52,17 @@ Controls.release = function(kind: string)
 	else Match.swing(m, Play.me.id, order) end
 	if Play.me.hit then Play.calm = 0.12 end
 	Play.reset = 0.5
+end
+
+-- on with the match: a film scene ends, and a court without other people does not wait either
+function Play.skip()
+	local s = Film.scene
+	if s and s.t > 0.4 and s.kind ~= "win" and Play.kind == "match" then Play.send({ k = "skip" }) end
+	Film.skip()
+end
+Film.ended = function(kind: string)
+	view.eye = Vector3.new(0, -9, 0)
+	tell("film", kind)
 end
 
 -- ---- the eyes: follow the ball, also when it goes behind you and comes back off the glass
@@ -112,11 +126,14 @@ end
 function Play.stop()
 	Play.kind, Play.m, Play.coach, Play.me = "none", nil, nil, nil
 	plan.spot = nil
+	Film.reset()
 	clearPeople()
 	World.clear()
 	World.ball(nil, true)
 	Controls.drop()
 end
+-- new clothes for everybody: the next frame makes the bodies again
+function Play.redress() if not (Film.scene and Film.scene.kind == "replay") then clearPeople() end end
 local function fresh() view.eye = Vector3.new(0, -9, 0); Play.aimX, Play.aimZ = 0, 0.55 end
 
 function Play.demo()
@@ -130,7 +147,7 @@ function Play.demo()
 	Play.kind, Play.me = "demo", seats[1]
 	Play.m = Match.new({ seats = seats, format = "short", seed = seed, strict = true, first = 1 })
 	Match.start(Play.m)
-	Play.orbit = math.random() * 6
+	Play.orbit = math.random(0, 3) * 13
 end
 
 -- kit: { racket, assisted, hand }
@@ -160,6 +177,9 @@ function Play.online(state: any, user: number, kit: any)
 	Play.kind = if user == 0 then "watch" else "match"
 	if kit then World.trail(kit.racket.trail) end
 	fresh()
+	Film.tape = Cinema.tape()
+	local opening = state.opening or 0
+	if Film.on and opening > 3 and Play.kind == "match" then Film.begin("intro", { t = Cinema.INTRO - opening }) end
 end
 
 function Play.receive(list: { any })
@@ -179,6 +199,11 @@ local function events(list: { any })
 	local mine = if Play.kind == "match" or Play.kind == "drill" then me and me.id else -1
 	local loud = if quiet then 0.22 else 1
 	for _, e in list do
+		if e.kind == "hit" and Film.tape and not Film.scene then Cinema.hit(Film.tape, e.by, e.pos) end
+		if e.kind == "point" and e.replay and not quiet then
+			Film.mood = e.pair
+			if Film.on then Film.again = Cinema.HOLD end
+		elseif e.kind == "place" then Film.mood = nil end
 		if e.kind == "swing" then
 			local p = people[e.by]
 			local time = e.time / m.pace
@@ -222,6 +247,22 @@ local function events(list: { any })
 	end
 end
 
+-- the sounds and sparks of a replay: slower and deeper
+local function replayed(list: { any }, m: any)
+	for _, e in list do
+		if e.kind == "launch" then World.cut()
+		elseif e.kind == "hit" then
+			Audio.play(if e.speed > 20 then "hit3" else "hit2", 0.8, e.pos, 0.62)
+			World.puff(e.pos, LIME, 9, 1.4, 0.012)
+		elseif e.kind == "touch" and e.speed > 2 then
+			local glass = e.surface == "glass"
+			Audio.play(if glass then "glass1" elseif e.surface == "mesh" then "mesh" else "bounce1", 0.5, e.pos, 0.66)
+			World.ring(e.pos, e.normal, if glass then Color3.fromRGB(191, 243, 255) else WHITE, 0.45, 0.6)
+			if e.surface == "turf" then World.puff(e.pos, SAND, 14, 1.4, 0.014) end
+		end
+	end
+end
+
 -- ---- every frame
 local function run(dt: number)
 	local m, me, c = Play.m, Play.me, Play.coach
@@ -232,7 +273,7 @@ local function run(dt: number)
 	view.freeY = math.clamp(view.freeY - aim.Y * 0.9, -1.1, 1.1)
 	local x, z = Controls.wish()
 	local serving = (m.stage == "ready" or m.stage == "drop") and Score.server(m.score) == me.id
-	local walk = if c then c.state ~= "serve" and c.state ~= "ask" else not serving and m.stage ~= "choose" and m.stage ~= "over"
+	local walk = if Film.scene then false elseif c then c.state ~= "serve" and c.state ~= "ask" else not serving and m.stage ~= "choose" and m.stage ~= "over"
 	local dx, dz = x * side, z * side
 	-- assisted: with no input your feet drift towards the ring, so a beginner can start with the timing alone
 	if math.abs(x) + math.abs(z) < 0.05 and me.assisted and plan.spot and walk and m.stage == "live" and (not c or c.drill.group ~= "head") then
@@ -284,6 +325,7 @@ function Play.frame(dt: number)
 	local ours = Play.kind == "match" or Play.kind == "drill"
 	if ours and not Play.me then return end
 	if ours and going and not Play.paused and not Play.m.paused then run(dt) end
+	local news: { any }? = nil
 	if going then
 		if Play.coach then
 			Coach.step(Play.coach, dt)
@@ -291,7 +333,8 @@ function Play.frame(dt: number)
 			events(Coach.drain(Play.coach))
 		elseif online() then
 			Mirror.step(Play.m, dt, Play.clock())
-			events(Match.drain(Play.m))
+			news = Match.drain(Play.m)
+			events(news :: { any })
 		else
 			Match.step(Play.m, dt)
 			events(Match.drain(Play.m))
@@ -306,6 +349,27 @@ function Play.frame(dt: number)
 	local eye = if hidden then seenLast else seen
 	if ours and going then readBall(dt, me, side) end
 
+	-- film: a great point comes back in slow motion, seen from the other side
+	if Film.again > 0 and not Film.scene and not m.paused then
+		Film.again -= dt
+		if Film.again <= 0 and m.stage == "dead" and Film.tape then
+			local r = Cinema.start(Film.tape)
+			if r then Film.begin("replay", { r = r }) end
+		end
+	end
+	if Film.scene and Film.scene.kind == "replay" then
+		for _, p in people do p:reveal(true) end
+		World.clear()
+		local ball, list = Film.replay(dt, m, people)
+		World.ball(ball, false)
+		replayed(list, m)
+		Play.charge, Play.where = 0, ""
+		return
+	end
+	local filming = Play.kind ~= "demo" and Film.step(dt, World.id, m, me)
+	local row: any = if Film.tape and not Film.scene and going and not m.paused then { ball = seen, who = {}, ev = {} } else nil
+	if row and news then for _, e in news do if e.kind == "swing" or e.kind == "hit" or e.kind == "touch" or e.kind == "launch" then table.insert(row.ev, e) end end end
+
 	for _, s in m.seats do
 		local p = people[s.id]
 		if not p or p.seat ~= s then
@@ -315,12 +379,21 @@ function Play.frame(dt: number)
 		end
 		local ss = Match.sideOf(m, s.pair)
 		local yaw, prep = 0, nil
+		p:reveal(filming)
 		if p.own then
 			yaw = view.body + (if ss > 0 then 0 else math.pi)
 			local h = Controls.holding
 			if h then prep = { amount = math.clamp((Play.time - since) / P.chargeTime, 0.05, 1), side = if plan.spot then plan.side else 1, name = if h == "lob" then "lob" elseif plan.over then "bandeja" elseif h == "touch" or Controls.soft then "chiquita" elseif plan.side < 0 then "backhand" else "forehand" } end
 		else yaw, prep = others(s, p, ss, seen, dt) end
-		p:update(dt, s.pos, yaw, s.hand, prep, eye)
+		local at, gaze = s.pos, eye
+		if Play.kind == "match" or Play.kind == "watch" then
+			local x, y, act, to = Film.stand(m, s, yaw)
+			at, yaw = x, y
+			if act then prep = act end
+			if to then gaze = to end
+		end
+		if row then row.who[s.id] = { pos = at, yaw = yaw, prep = prep } end
+		p:update(dt, at, yaw, s.hand, prep, gaze)
 		if p.stepped > 0 and going then Audio.play("step" .. math.random(1, 3), (if p.own then 0.16 else 0.1) * (if demo then 0.3 else 1) * math.clamp(p.stepped / 4, 0.3, 1), if p.own then nil else v(s.pos.x, 0, s.pos.z)) end
 	end
 	for id, p in people do
@@ -329,17 +402,16 @@ function Play.frame(dt: number)
 		if not here then p:remove(); people[id] = nil end
 	end
 	World.ball(seen, hidden)
+	if row then Cinema.record(Film.tape, dt, row) end
 
 	local marks = World.marks
 	marks.stand.Visible, marks.stand2.Visible, marks.aim.Visible, marks.dot.Visible, marks.ghost.Visible = false, false, false, false, false
 	if demo then
-		Play.orbit += dt * 0.045
-		local a, camera = Play.orbit, workspace.CurrentCamera
-		local at = CFrame.lookAt(Vector3.new(math.sin(a) * 3.4, 4.3 + math.sin(a * 1.7) * 0.35, 13.2) * S, Vector3.new(0, 0.4, 0) * S)
-		camera.FieldOfView = 48
-		camera.CFrame = if Play.kind == "demo" and camera.ViewportSize.X > camera.ViewportSize.Y * 1.1 then at * CFrame.new(-3 * S, 0, 0) else at
+		Play.orbit += dt
+		if Play.kind == "demo" then Film.menu(Play.orbit) elseif not filming then Film.aim((Cinema.menu(math.sin(Play.orbit * 0.08) * 6 + 6.5))) end
 		return
 	end
+	if filming then Play.charge, Play.where = 0, ""; return end
 	local follow = m.stage == "live" or m.stage == "drop" or (c and (c.state == "ask" or c.state == "walk")) or (m.stage == "dead" and (m.wait or 9) > 1.6)
 	look(dt, me, side, if follow then eye else nil)
 	if me.assisted and Play.settings.cue ~= "off" and plan.spot and not (c and c.drill.kind == "read") then

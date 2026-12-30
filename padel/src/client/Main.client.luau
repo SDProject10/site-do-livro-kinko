@@ -25,7 +25,7 @@ pcall(function()
 	for _, x in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu } do StarterGui:SetCoreGuiEnabled(x, false) end
 end)
 
--- "Auto" quality: if the device cannot hold about 40 frames a second, use the light version of the venue
+-- "Auto" quality: if the device cannot hold about 40 frames a second, first use fewer extras, then the light version of the venue
 local slow, clock = 0, 0
 RunService:BindToRenderStep("Padel", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 	dt = math.min(dt, 0.1)
@@ -35,13 +35,14 @@ RunService:BindToRenderStep("Padel", Enum.RenderPriority.Camera.Value + 1, funct
 	Hud.frame(dt)
 	Menu.frame(dt)
 	clock += dt
-	if clock > 8 and not Menu.slow then
+	if clock > 8 and Menu.slow < 2 then
 		slow = if dt > 0.025 then slow + dt else math.max(0, slow - dt * 2)
-		if slow > 4 then Menu.slow = true; Menu.apply() end
+		if slow > 4 then Menu.slow += 1; slow, clock = 0, 0; Menu.apply() end
 	end
 end)
 
 task.spawn(Models.prepare, function() -- the good rackets are ready: hand them out
+	Menu.racketsReady()
 	for _, p in Play.people do p:setRacket(p.seat.look and p.seat.look.racket) end
 end)
 wish:FireServer({ k = "hello" })

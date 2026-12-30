@@ -68,6 +68,71 @@ local function standard(look: { number }, team: number): Model
 	return m
 end
 
+-- the sculpted player from Blender (models/people.py), when the server has built it: invisible joints that carry stiff pieces
+local FACES: { { any } } = { { 2, 1, 1, false }, { 1, 5, 2, false }, { 5, 4, 3, false }, { 3, 4, 4, false }, { 6, 3, 2, true }, { 4, 1, 1, true }, { 1, 2, 3, false }, { 3, 6, 2, false } } -- skin, hair, style, cap
+local ACCENT, SOLE = { 0x1c8cc7, 0xe4572e }, { 0xd8ff3e, 0xf2b544 }
+local JOINTS: { { any } } = {
+	{ "LowerTorso", { Waist = v(0, 0.035, 0), RightHip = v(0.085, -0.05, 0), LeftHip = v(-0.085, -0.05, 0) } },
+	{ "UpperTorso", { Waist = v(0, 0, 0), Neck = v(0, 0.565, -0.005), RightShoulder = v(0.205, 0.425, 0), LeftShoulder = v(-0.205, 0.425, 0) } },
+	{ "Head", { Neck = v(0, 0, 0) } },
+}
+for _, s in { "Right", "Left" } do
+	table.insert(JOINTS, { s .. "UpperArm", { [s .. "Shoulder"] = v(0, 0, 0), [s .. "Elbow"] = v(0, -0.28, 0) } })
+	table.insert(JOINTS, { s .. "LowerArm", { [s .. "Elbow"] = v(0, 0, 0), [s .. "Wrist"] = v(0, -0.25, 0) } })
+	table.insert(JOINTS, { s .. "Hand", { [s .. "Wrist"] = v(0, 0, 0), [s .. "Grip"] = v(0, -0.07, 0) } })
+	table.insert(JOINTS, { s .. "UpperLeg", { [s .. "Hip"] = v(0, 0, 0), [s .. "Knee"] = v(0, -0.42, 0) } })
+	table.insert(JOINTS, { s .. "LowerLeg", { [s .. "Knee"] = v(0, 0, 0), [s .. "Ankle"] = v(0, -0.42, 0) } })
+	table.insert(JOINTS, { s .. "Foot", { [s .. "Ankle"] = v(0, 0, 0) } })
+end
+local NUMBER = { "7", "11", "23", "4" }
+local function sculpted(pack: Folder, face: number, team: number, hand: number, id: number): Model
+	local m = Instance.new("Model")
+	local look, t = FACES[face], TEAM[team]
+	local function hex(n: number): Color3 return Color3.fromHex(string.format("%06x", n)) end
+	local skin = hex(SKIN[look[1]])
+	local colour: any = {
+		skin = skin, shirt = hex(t.shirt), trim = hex(t.trim), shorts = hex(t.shorts), sock = Color3.fromRGB(246, 247, 248), shoe = Color3.fromRGB(238, 240, 242), sole = hex(SOLE[team]), hair = hex(HAIR[look[2]]),
+		eyes = Color3.new(1, 1, 1), lip = skin:Lerp(Color3.fromRGB(160, 58, 52), 0.42), accent = hex(ACCENT[team]),
+	}
+	local cloth = { shirt = true, shorts = true, sock = true, trim = true }
+	for _, j in JOINTS do
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.Transparency = j[1], v(0.05, 0.05, 0.05), 1
+		for k, at in j[2] do
+			local a = Instance.new("Attachment")
+			a.Name, a.Position, a.Parent = k .. "RigAttachment", at * S, p
+		end
+		p.Parent = m
+	end
+	local hair = if look[4] and look[3] ~= 2 then "Hair4" else "Hair" .. look[3]
+	for _, x in pack:GetChildren() do
+		if x:IsA("MeshPart") then
+			local on, extra, mirror = x:GetAttribute("bone") :: string, x:GetAttribute("extra") :: string, x:GetAttribute("mirror") :: boolean
+			local isHand = string.find(on, "Hand") ~= nil
+			local wanted = extra == "" or extra == hair or (extra == "Cap" and look[4])
+			if isHand then wanted = mirror == (hand < 0) end
+			if mirror then on = if on == "RightHand" then "LeftHand" else "RightHand" end
+			if wanted then
+				local p = x:Clone()
+				p.Name, p.Color, p.Material = "Piece", colour[x:GetAttribute("kind")] or Color3.new(1, 1, 1), if cloth[x:GetAttribute("kind")] then Enum.Material.Fabric else Enum.Material.SmoothPlastic
+				p:SetAttribute("On", on)
+				p:SetAttribute("At", CFrame.new(x:GetAttribute("mid") :: Vector3))
+				p.Parent = m
+			end
+		end
+	end
+	local plate = Instance.new("Part")
+	plate.Name, plate.Size, plate.Transparency = "Number", v(0.19, 0.235, 0.004) * S, 1
+	plate:SetAttribute("On", "UpperTorso")
+	plate:SetAttribute("At", CFrame.new(v(0, 0.235, 0.13) * S))
+	local g, text = Instance.new("SurfaceGui"), Instance.new("TextLabel")
+	g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.Parent = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 90, 1, plate
+	text.Size, text.BackgroundTransparency, text.Font, text.TextScaled, text.TextColor3, text.Text, text.Parent = UDim2.fromScale(1, 1), 1, Enum.Font.GothamBlack, true, hex(t.trim), NUMBER[id] or "7", g
+	plate.Parent = m
+	m:SetAttribute("Sole", 0.076 * S)
+	return m
+end
+
 local function point(m: Model, part: string, name: string): Vector3
 	local p = m:FindFirstChild(part)
 	local a = p and (p:FindFirstChild(name .. "RigAttachment") or p:FindFirstChild(name .. "Attachment"))
@@ -77,18 +142,20 @@ end
 -- s: the seat. own: this is you, seen through your own eyes
 function Person.new(s: any, own: boolean): any
 	local avatars = ReplicatedStorage:FindFirstChild("Avatars")
+	local pack = Models.pack("player")
 	local source = s.user and avatars and avatars:FindFirstChild(tostring(s.user))
-	local body = if source then source:Clone() :: Model else standard(LOOKS[((s.look and s.look.face or s.id * 3) - 1) % #LOOKS + 1], s.pair)
+	local body = if source then source:Clone() :: Model elseif pack then sculpted(pack, ((s.look and s.look.face or s.id * 3) - 1) % #LOOKS + 1, s.pair, s.hand, s.id) else standard(LOOKS[((s.look and s.look.face or s.id * 3) - 1) % #LOOKS + 1], s.pair)
 	body.Name = s.name or "Player"
 	-- one size for everybody on court, so nobody has a longer reach than they can see
 	local legs = (point(body, "RightUpperLeg", "RightHip") - point(body, "RightUpperLeg", "RightKnee")).Magnitude + (point(body, "RightLowerLeg", "RightKnee") - point(body, "RightLowerLeg", "RightAnkle")).Magnitude
 	local foot = body:FindFirstChild("RightFoot") :: BasePart
 	local trunk = (point(body, "LowerTorso", "Waist") - point(body, "LowerTorso", "RightHip")).Y + (point(body, "UpperTorso", "Neck") - point(body, "UpperTorso", "Waist")).Y
 	local tall = legs + (if foot then point(body, "RightFoot", "RightAnkle").Y + foot.Size.Y / 2 else 0.3) + trunk - point(body, "Head", "Neck").Y
-	if tall > 1 then body:ScaleTo(math.clamp(EYE * S / tall, 0.5, 2)) end
+	local sole = body:GetAttribute("Sole") :: number?
+	if tall > 1 and not sole then body:ScaleTo(math.clamp(EYE * S / tall, 0.5, 2)) end
 	local self: any = setmetatable({
 		seat = s, own = own, body = body, clock = 0, phase = 0, pace = 0, time = 9, length = 1, plan = nil, twist = 0, crouch = 0.2, lean = 0, jump = 0, yaw = 0, look = 0, turn = 0, fresh = true, stepped = 0,
-		at = Vector3.zero, spin = CFrame.identity, off = v(-0.6, 3, -1.2), last = nil, parts = {}, extras = {}, racket = {}, list = {}, frames = {}, face = 0,
+		at = Vector3.zero, spin = CFrame.identity, off = v(-0.6, 3, -1.2), last = nil, parts = {}, extras = {}, racket = {}, list = {}, frames = {}, face = 0, hidden = {}, sleeves = {}, fist = sole ~= nil,
 	}, Person)
 	for _, p in body:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -99,10 +166,14 @@ function Person.new(s: any, own: boolean): any
 			if on then
 				local at = p:GetAttribute("At") :: CFrame
 				table.insert(self.extras, { p, on, at - at.Position + at.Position * body:GetScale() })
+				if string.find(on :: string, "UpperArm") then self.sleeves[on] = self.sleeves[on] or {}; table.insert(self.sleeves[on], p) end
 			elseif not inAccessory then self.parts[p.Name] = p end
-			local keeps = p.Name:find("LowerArm") or p.Name:find("Hand")
-			if own and (inAccessory or not keeps) then p.LocalTransparencyModifier = 1; p.Transparency = 1 end
-		elseif p:IsA("Decal") and own then p.Transparency = 1 end
+			local name = (on or p.Name) :: string
+			local keeps = name:find("LowerArm") or name:find("Hand")
+			if own and (inAccessory or not keeps) then table.insert(self.hidden, { p, p.Transparency }); p.Transparency = 1 end
+			local g = p:FindFirstChildOfClass("SurfaceGui")
+			if g and own then self.plate = g; g.Enabled = false end
+		elseif p:IsA("Decal") and own then table.insert(self.hidden, { p, p.Transparency }); p.Transparency = 1 end
 	end
 	for _, name in { "RightShoulder", "RightElbow", "RightWrist", "RightHip", "RightKnee", "RightAnkle", "LeftShoulder", "LeftElbow", "LeftWrist", "LeftHip", "LeftKnee", "LeftAnkle", "Waist", "Neck" } do self[name] = {} end
 	local function at(part: string, name: string) self[name][part] = point(body, part, name) end
@@ -114,12 +185,21 @@ function Person.new(s: any, own: boolean): any
 		self[d .. "Grip"] = point(body, d .. "Hand", d .. "Grip")
 	end
 	local f = self.parts.RightFoot
-	self.sole = if f then self.RightAnkle.RightFoot.Y + f.Size.Y / 2 else 0.3
+	self.sole = if sole then sole elseif f then self.RightAnkle.RightFoot.Y + f.Size.Y / 2 else 0.3
 	self.thigh, self.shin = (self.RightHip.RightUpperLeg - self.RightKnee.RightUpperLeg).Magnitude, (self.RightKnee.RightLowerLeg - self.RightAnkle.RightLowerLeg).Magnitude
 	self.up, self.low = (self.RightShoulder.RightUpperArm - self.RightElbow.RightUpperArm).Magnitude, (self.RightElbow.RightLowerArm - self.RightWrist.RightLowerArm).Magnitude
+	self.wasOwn, self.shows = own, false
 	body.Parent = folder
 	self:setRacket(s.look and s.look.racket)
 	return self
+end
+
+-- in film scenes the camera leaves your eyes, so your whole body shows
+function Person.reveal(self: any, on: boolean)
+	if self.shows == on or not self.wasOwn then return end
+	self.shows, self.own = on, not on
+	for _, x in self.hidden do x[1].Transparency = if on then x[2] else 1 end
+	if self.plate then self.plate.Enabled = on end
 end
 
 function Person.setRacket(self: any, b: any)
@@ -197,7 +277,7 @@ function Person.update(self: any, dt: number, pos: any, yaw: number, hand: numbe
 		p, quick = Moves.swing(plan.name, plan.side, u, vector.create(b.X * hand, b.Y - EYE, b.Z)), 60
 	else
 		self.plan = nil
-		p = if prep and prep.amount > 0 then Moves.prepare(prep.name, prep.side, math.clamp(prep.amount * 1.7, 0, 1), self.clock) else Moves.ready(self.clock)
+		p = if prep and prep.mood then Moves.mood(prep.mood, self.clock + self.seat.id * 1.3) elseif prep and prep.amount > 0 then Moves.prepare(prep.name, prep.side, math.clamp(prep.amount * 1.7, 0, 1), self.clock) else Moves.ready(self.clock)
 	end
 	local at = v(p.at.x * hand, EYE + p.at.y + p.jump * 0.4, p.at.z) * S
 	local back = -v(p.look.x * hand, p.look.y, p.look.z).Unit
@@ -248,7 +328,9 @@ function Person.update(self: any, dt: number, pos: any, yaw: number, hand: numbe
 	local free = throat
 	if p.off ~= "throat" then
 		local from = torso * self[other .. "Shoulder"].UpperTorso
-		if p.off == "point" and ball then
+		if p.off == "up" then free = from + v(-0.16 * hand, 0.46, -0.1) * S
+		elseif p.off == "hang" then free = from + v(-0.09 * hand, -0.5, -0.06) * S
+		elseif p.off == "point" and ball then
 			local d = (self.root:PointToObjectSpace(Space.toWorld(ball)) - from).Unit
 			free = from + v(d.X, math.max(0.1, d.Y), d.Z).Unit * (self.up + self.low) * 0.96
 		else free = from + v(-0.34 * hand, -0.2, -0.22) * S end
@@ -267,14 +349,19 @@ function Person.update(self: any, dt: number, pos: any, yaw: number, hand: numbe
 		local along = racket.UpVector * (if arm[3] == 1 then 1 else 0.4)
 		local handTurn = hang(elbow, target, -along - v(0, 0, 0.01))
 		local wrist = target - handTurn * palm
+		local fist = self.fist and arm[3] == 1
+		if fist then wrist = racket * (v(0.046 * hand, -0.337, 0.062) * S) end -- the sculpted hand is closed round the handle
 		elbow = solve(shoulder, wrist, self.up, self.low, pole)
 		-- a very long reach: share what is missing between elbow and wrist, so no gap shows
 		local miss = (wrist - elbow).Magnitude - self.low
 		if miss > 0.02 then elbow += (wrist - elbow).Unit * miss * 0.5 end
-		if self.own and self.parts[n .. "UpperArm"] then self.parts[n .. "UpperArm"].Transparency = if elbow.Z < -0.3 * S then 0 else 1 end -- only when it is not right under your eyes
+		if self.own and self.parts[n .. "UpperArm"] then
+			local clear = if elbow.Z < -0.3 * S then 0 else 1
+			if self.fist then for _, x in self.sleeves[n .. "UpperArm"] or {} do x.Transparency = clear end else self.parts[n .. "UpperArm"].Transparency = clear end
+		end -- only when it is not right under your eyes
 		self:limb(n .. "UpperArm", self[n .. "Shoulder"][n .. "UpperArm"], self[n .. "Elbow"][n .. "UpperArm"], shoulder, elbow, pole)
 		self:limb(n .. "LowerArm", self[n .. "Elbow"][n .. "LowerArm"], self[n .. "Wrist"][n .. "LowerArm"], elbow, wrist, pole)
-		self:put(n .. "Hand", CFrame.new(wrist) * handTurn * CFrame.new(-self[n .. "Wrist"][n .. "Hand"]))
+		if fist then self:put(n .. "Hand", racket * CFrame.new(0, -0.285 * S, 0)) else self:put(n .. "Hand", CFrame.new(wrist) * handTurn * CFrame.new(-self[n .. "Wrist"][n .. "Hand"])) end
 	end
 
 	-- feet

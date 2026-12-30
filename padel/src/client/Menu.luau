@@ -12,13 +12,14 @@ local Play = require("./Play")
 local World = require("./World")
 local Models = require("./Models")
 local Hud = require("./Hud")
+local Film = require("./Film")
 local lib = Space.lib
 local Words, Profile, Racket, Drills, Venues = lib("Words"), lib("Profile"), lib("Racket"), lib("Drills"), lib("Venues")
 local make = Ui.make
 local S = Space.S
 local me = Players.LocalPlayer
 
-local Menu: any = { p = Profile.new(), saved = true, courts = {}, ranking = {}, setup = { level = 1, format = "tiebreak", deuce = "star", seat = 1, venue = "sunset" }, screen = "" }
+local Menu: any = { p = Profile.new(), saved = true, slow = 0, courts = {}, ranking = {}, setup = { level = 1, format = "tiebreak", deuce = "star", seat = 1, venue = "sunset" }, screen = "" }
 local queue: any, last: any = nil, nil
 local pending: any = nil -- the server's answer after a match or a drill
 local function W(k: string): string return Words.get(k, Menu.p.settings.language) end
@@ -110,7 +111,7 @@ local AMBIENCE: any = { club = { hall = 1 }, sunset = { sea = 1 }, rooftop = { c
 function Menu.ambience(): any return AMBIENCE[World.id] or {} end
 function Menu.low(): boolean
 	local q = Menu.p.settings.quality
-	return q == "low" or (q == "auto" and Menu.slow == true)
+	return q == "low" or (q == "auto" and Menu.slow >= 2)
 end
 
 -- ---- pages
@@ -334,6 +335,8 @@ function Menu.apply()
 	local good, aim = Color3.fromHex(string.format("%06x", c[1])), Color3.fromHex(string.format("%06x", c[2]))
 	Ui.good, Ui.bad = good, aim
 	World.colours(good, aim)
+	World.medium = s.quality == "medium" or (s.quality == "auto" and Menu.slow == 1)
+	Film.on, Film.light = s.replays ~= "off", Menu.low() or World.medium
 	if World.id ~= "" then World.venue(World.id, Menu.low()) end
 	if Play.me and Play.kind == "drill" then Play.me.hand, Play.me.assisted = if s.hand == "leftHand" then -1 else 1, s.mode == "assisted" end
 end
@@ -472,7 +475,21 @@ local function results()
 	Audio.play(if r.won then "win" else "game", 0.6)
 	if r.won then Audio.play("cheer", 0.5); World.cheer(1) end
 end
-Play.on.match = function() Hud.score(); task.delay(1.9, function() if Menu.screen == "court" then results() end end) end
+Play.on.match = function(e: any)
+	Hud.score()
+	local m = Play.m
+	local function done() if Menu.screen == "court" and Play.m == m then results() end end
+	if not Film.on or Play.kind ~= "match" then task.delay(1.9, done); return end
+	Audio.play("cheer", 0.45)
+	World.cheer(1)
+	task.delay(0.9, function()
+		if Play.m ~= m or Menu.screen ~= "court" then return end
+		local side, x, z, n = Space.lib("Match").sideOf(m, e.pair), 0, 0, 0
+		for _, s in m.seats do if s.pair == e.pair then x += s.pos.x; z += math.abs(s.pos.z); n += 1 end end
+		Film.begin("win", { pair = e.pair, mid = vector.create(math.clamp(x / n, -2.4, 2.4), 0, side * math.clamp(z / n, 3.2, 6)) })
+	end)
+	Play.on.film = function(kind: string) if kind == "win" then done() end end
+end
 
 -- ---- drills
 function Menu.drill(id: string)
@@ -570,7 +587,21 @@ local function steer()
 	GuiService.SelectedObject = best
 end
 
+-- the Blender models arrive a few seconds after the start: change to them behind the menu or between two points
+local look = 0
+function Menu.arrivals(dt: number)
+	look += dt
+	if look < 1.5 then return end
+	look = 0
+	local m = Play.m
+	if shop or World.id == "" or (m and (m.stage == "live" or m.stage == "drop") and Play.kind ~= "demo") or Film.scene then return end
+	if World.how ~= "blender" and Models.pack("world_" .. World.id) and Models.pack("props") and Models.pack("fans") then World.venue(World.id, Menu.low()) end
+	if not Play.sculpted and Models.pack("player") then Play.sculpted = true; Play.redress() end
+end
+function Menu.racketsReady() if not shop then Play.redress() end end
+
 function Menu.frame(dt: number)
+	Menu.arrivals(dt)
 	if shop then
 		shop.turn += dt * 0.7
 		local camera = workspace.CurrentCamera

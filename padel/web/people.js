@@ -63,7 +63,7 @@ export class Person {
     if (plan && this.time < end) {
       const f = Moves.list[plan.name].follow, u = this.time < this.length ? this.time / this.length : this.time < this.length + f ? 1 + (this.time - this.length) / f : 2 + (this.time - this.length - f) / .3, b = plan.at.clone().sub(v3(pos.x, EYE, pos.z)).applyAxisAngle(Y, -yaw);
       p = Moves.swing(plan.name, side, u, { x: b.x * hand, y: b.y, z: b.z }); quick = 60;
-    } else { this.plan = null; p = prep && prep.amount > 0 ? Moves.prepare(prep.name, prep.side, clamp(prep.amount * 1.7, 0, 1), this.clock) : Moves.ready(this.clock); }
+    } else { this.plan = null; p = prep?.mood ? Moves.mood(prep.mood, this.clock + (this.seat?.id || 0) * 1.3) : prep && prep.amount > 0 ? Moves.prepare(prep.name, prep.side, clamp(prep.amount * 1.7, 0, 1), this.clock) : Moves.ready(this.clock); }
     const k = this.fresh ? 1 : 1 - Math.exp(-dt * quick), at = v3(p.at.x * hand, EYE + p.at.y + p.jump * .4, p.at.z), look = v3(p.look.x * hand, p.look.y, p.look.z).negate().normalize(), tip = v3(p.tip.x * hand, p.tip.y, p.tip.z); tip.addScaledVector(look, -tip.dot(look)).normalize();
     qa.setFromRotationMatrix(new THREE.Matrix4().makeBasis(v3().crossVectors(tip, look), tip, look)); this.at.lerp(at, k); this.q.slerp(qa, k); this.racket.position.copy(this.at); this.racket.quaternion.copy(this.q);
     const sm = this.fresh ? 1 : 1 - Math.exp(-dt * 14); this.twist += (-p.twist * hand - this.twist) * sm; this.crouch += (p.crouch - this.crouch) * sm; this.lean = (this.lean || 0) + (p.lean - (this.lean || 0)) * sm; this.jump = (this.jump || 0) + (p.jump - (this.jump || 0)) * sm;
@@ -78,7 +78,7 @@ export class Person {
     // arms
     const wrist = v3(.046 * hand, -.285 - .052, .062).applyQuaternion(this.q).add(this.at), throat = v3(-.03 * hand, -.19, .035).applyQuaternion(this.q).add(this.at);
     const shoulder = s => v3(.205 * s, .425, 0).applyMatrix4(this.torso.matrix); let free;
-    if (p.off === 'throat') free = throat; else { const f = shoulder(-hand); if (p.off === 'point' && ball) { const d = v3(ball.x, ball.y, ball.z).sub(this.group.position).applyAxisAngle(Y, -yaw).sub(f).normalize(); d.y = Math.max(d.y, .1); free = f.addScaledVector(d.normalize(), .5); } else free = f.add(v3(-.34 * hand, -.2, -.22)); }
+    if (p.off === 'throat') free = throat; else if (p.off === 'up') free = shoulder(-hand).add(v3(-.16 * hand, .46, -.1)); else if (p.off === 'hang') free = shoulder(-hand).add(v3(-.09 * hand, -.5, -.06)); else { const f = shoulder(-hand); if (p.off === 'point' && ball) { const d = v3(ball.x, ball.y, ball.z).sub(this.group.position).applyAxisAngle(Y, -yaw).sub(f).normalize(); d.y = Math.max(d.y, .1); free = f.addScaledVector(d.normalize(), .5); } else free = f.add(v3(-.34 * hand, -.2, -.22)); }
     this.off.lerp(free, this.fresh ? 1 : 1 - Math.exp(-dt * 13)); if (p.off === 'throat' && this.off.distanceTo(throat) < .08) this.off.copy(throat);
     for (const a of this.arms) {
       const s = a.s * hand, from = shoulder(s), to = a.s === 1 ? wrist : this.off, d = to.clone().sub(from), l = Math.max(d.length(), .05), stretch = Math.max(1, l / .515), up = .28 * stretch, low = .25 * stretch, c = clamp((up * up + l * l - low * low) / (2 * up * l), -1, 1), n = d.clone().divideScalar(l);

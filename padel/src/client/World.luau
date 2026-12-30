@@ -111,6 +111,7 @@ buildCourt()
 -- ---- venues
 local MATERIAL: { [string]: Enum.Material } = { matte = SMOOTH, metal = M.Metal, wood = M.WoodPlanks, glow = M.Neon, concrete = M.Concrete, fabric = M.Fabric, leaf = M.LeafyGrass, city = SMOOTH, board = SMOOTH, disc = SMOOTH, crowd = SMOOTH }
 local fans: { any } = {}
+local turn = 0
 local joy, beat = 0, 0
 
 local function light(name: string, class: string): any
@@ -144,11 +145,109 @@ local function sign(p: BasePart)
 	end
 end
 
+-- the Blender arena: shell, furniture and people in the stands (models/worlds.py, props.py, people.py)
+local STUFF: any = { plaster = M.Plaster, concrete = M.Concrete, wood = M.Wood, metal = M.Metal, fabric = M.Fabric, sand = M.Sand, rock = M.Rock, tile = M.Concrete, glow = M.Neon, gloss = SMOOTH, leaf = SMOOTH, city = SMOOTH, board = SMOOTH }
+local SMALL = { bottle = true, glassware = true, coffee = true, cable = true, wallracket = true, vent = true } -- left out on light devices
+local TRUE = Color3.new(1, 1, 1)
+local function place(x: BasePart, at: CFrame, size: number, color: Color3, into: Instance): BasePart
+	local p = x:Clone()
+	p.Size, p.Color, p.CFrame, p.Parent = x.Size * size, color, at * CFrame.new((x:GetAttribute("mid") :: Vector3) * size), into
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	return p
+end
+local function arena(pack: Folder, spec: any, low: boolean, into: Folder)
+	for _, x in pack:GetChildren() do
+		if x:IsA("MeshPart") then
+			local p = place(x, CFrame.identity, 1, TRUE, into)
+			p.Material = STUFF[x:GetAttribute("mat")] or SMOOTH
+			p.CastShadow = not low and spec.id == "sunset"
+			if p.Material == SMOOTH and not low then p.Reflectance = 0.04 end
+		end
+	end
+	local file = pack:FindFirstChild("Place")
+	if not file then return end
+	local list = (require :: any)(file)
+	local props_, people = Models.pack("props"), Models.pack("fans")
+	if props_ then
+		local kinds: { [string]: { BasePart } } = {}
+		for _, x in props_:GetChildren() do
+			local name = x:GetAttribute("prop") :: string
+			kinds[name] = kinds[name] or {}
+			table.insert(kinds[name], x :: BasePart)
+		end
+		for name, spots in list.props do
+			if not ((low or World.medium) and SMALL[name]) then
+				for _, q in spots do
+					local at = CFrame.new(q[1] * S, q[2] * S, q[3] * S) * CFrame.Angles(0, math.rad(q[4]), 0)
+					for _, x in kinds[name] or {} do
+						if not (low and name == "seat" and not x:GetAttribute("dyed")) then
+							local p = place(x, at, q[5], if x:GetAttribute("dyed") then Color3.new(q[6], q[7], q[8]) else TRUE, into)
+							p.Material = STUFF[x:GetAttribute("mat")] or SMOOTH
+							p.CastShadow = not low and name ~= "seat" and name ~= "cable" and p.Material ~= M.Neon
+						end
+					end
+				end
+			end
+		end
+	end
+	if people then
+		local moods: { { any } } = { {}, {}, {} }
+		for _, x in people:GetChildren() do moods[(x:GetAttribute("mood") :: number) + 1][(x:GetAttribute("mix") :: number) + 1] = x end
+		for n, q in list.crowd do
+			local i = n - 1
+			if (not low and not World.medium) or i % 2 == 0 then
+				local mood = moods[(i * 7 + i // 5) % 7 % 3 + 1]
+				local at = CFrame.new(q[1] * S, q[2] * S, q[3] * S) * CFrame.Angles(0, math.rad(q[4]), 0)
+				local size = 0.92 + (q[5] - 0.95) * 0.7
+				local body, rest = mood[1], mood[2 + i * 5 % 4]
+				if body and rest then
+					local a, b = place(body, at, size, Color3.new(q[6], q[7], q[8]), into), place(rest, at, size, TRUE, into)
+					a.Material, b.Material = SMOOTH, SMOOTH
+					if dice() > 0.25 then table.insert(fans, { a, b, a.CFrame, b.CFrame, dice() * 6 }) end
+				end
+			end
+		end
+	end
+end
+
+-- real moving water for the beach; a flat blue floor where the terrain cannot be used
+local wet = false
+local function sea(on: boolean): boolean
+	return (pcall(function()
+		local ground = workspace.Terrain
+		if on then
+			ground.WaterColor, ground.WaterReflectance, ground.WaterTransparency, ground.WaterWaveSize, ground.WaterWaveSpeed = Color3.fromRGB(24, 104, 128), 0.6, 0.35, 0.16, 9
+			ground:FillBlock(CFrame.new(0, -0.55 * S - 6, -184 * S), v(1800, 12, 900), M.Water)
+			wet = true
+		elseif wet then
+			ground:FillBlock(CFrame.new(0, -0.55 * S - 6, -184 * S), v(1808, 16, 908), M.Air)
+			wet = false
+		end
+	end))
+end
+-- shafts of light under the floodlights at night
+local function shaft(lamp: BasePart, into: Folder, l: any)
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Parent, b.Parent = lamp, lamp
+	b.Position = lamp.CFrame:PointToObjectSpace(v(l[1] * 0.35, 0.4, l[3] * 0.55) * S)
+	local x = Instance.new("Beam")
+	x.Attachment0, x.Attachment1, x.FaceCamera, x.Width0, x.Width1 = a, b, true, 0.7 * S, 5.5 * S
+	x.LightEmission, x.LightInfluence, x.Segments, x.Color = 1, 0, 1, ColorSequence.new(Color3.fromRGB(196, 214, 255))
+	x.Transparency = NumberSequence.new(0.86, 1)
+	x.Parent = lamp
+end
+
+World.how = "parts"
+World.medium = false
+local built = false -- how much was left out of the venue that stands there now
 local function build(spec: any, low: boolean, into: Folder)
 	table.clear(fans)
 	local crowd = 0
-	-- the same list of shapes that models/build.py turns into the Blender venues
-	for _, s in spec.shapes do
+	local pack = Models.pack("world_" .. spec.id)
+	World.how = if pack then "blender" else "parts"
+	if pack then arena(pack, spec, low, into) end
+	-- until the Blender arena has arrived: the same list of shapes that models/build.py turns into the Blender venues
+	for _, s in if pack then {} else spec.shapes do
 		local kind, material = s[1], s[10]
 		local at = CFrame.new(v(s[2], s[3], s[4]) * S) * CFrame.Angles(0, math.rad(s[8]), 0)
 		local size, color = v(s[5], s[6], s[7]), Space.color(s[9])
@@ -201,15 +300,19 @@ local function build(spec: any, low: boolean, into: Folder)
 		lamp.Face, lamp.Angle, lamp.Range, lamp.Brightness, lamp.Color = Enum.NormalId.Front, 115, 60, if spec.indoor then 1.6 else 2.6, Color3.fromRGB(255, 246, 225)
 		lamp.Shadows = not low and l[1] > 0 and l[3] > 0 -- one lamp throws shadows, that is enough for the eye
 		lamp.Parent = p
+		if pack then p.Transparency = 1 end -- the arena has its own lamps
+		if not low and not World.medium and (spec.id == "rooftop" or spec.id == "arena") then shaft(p, into, l) end
 	end
-	if spec.sea then
-		local sea = Models.part("Part", "Sea", v(600, 0.4, 300), Color3.fromRGB(38, 120, 150), SMOOTH, into)
-		sea.CFrame, sea.Reflectance = CFrame.new(0, -0.75 * S, -184 * S), 0.35
+	if not spec.sea or low then sea(false) end
+	if spec.sea and (low or not sea(true)) then
+		local flat = Models.part("Part", "Sea", v(600, 0.4, 300), Color3.fromRGB(38, 120, 150), SMOOTH, into)
+		flat.CFrame, flat.Reflectance = CFrame.new(0, -0.75 * S, -184 * S), 0.35
 	end
 end
 
 function World.venue(id: string, low: boolean)
-	if World.id == id and World.low == low then return end
+	if World.id == id and World.low == low and built == World.medium and (World.how == "blender" or not Models.pack("world_" .. id)) then return end
+	built = World.medium
 	local spec = Venues.get(id)
 	World.id, World.low = spec.id, low
 	if props then props:Destroy() end
@@ -370,7 +473,9 @@ function World.step(dt: number)
 	end
 	if joy > 0 and #fans > 0 then
 		joy = math.max(0, joy - dt * 0.45)
-		for _, f in fans do
+		turn = (turn + 1) % 3 -- a third of the crowd in each frame: they still look alive, for a third of the work
+		for i, f in fans do
+			if i % 3 ~= turn then continue end
 			local y = (if joy > 0.3 then 0.14 else 0) + joy * math.abs(math.sin(beat * 7 + f[5])) * 0.24
 			table.insert(moving, f[1]); table.insert(frames, f[3] + v(0, y * S, 0))
 			table.insert(moving, f[2]); table.insert(frames, f[4] + v(0, y * S, 0))

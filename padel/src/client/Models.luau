@@ -1,6 +1,6 @@
 --!strict
 -- The racket as a 3D object. Best first: 1. an imported mesh in ReplicatedStorage.Models (docs/STUDIO.md, step 4), 2. the Blender
--- mesh rebuilt from data while the game runs (needs "Allow Mesh / Image APIs" in the game settings), 3. the same shape from parts.
+-- mesh that the server has built (server/Workshop), or the same rebuilt here from data (needs "Allow Mesh / Image APIs" in the game settings), 3. the same shape from parts.
 -- Racket space: origin at the centre of the face, +Y towards the tip, -Z is the hitting side. Metres.
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +17,14 @@ function Models.part(class: string, name: string, size: Vector3, color: Color3, 
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
+end
+
+-- a set of Blender meshes that the server has built (server/Workshop), once all of it has arrived; otherwise nil
+function Models.pack(name: string): Folder?
+	local all = ReplicatedStorage:FindFirstChild("Models")
+	local f = all and all:FindFirstChild(name)
+	local n = f and f:GetAttribute("Count") :: number?
+	return if n and #(f :: Instance):GetChildren() >= n then f :: Folder else nil
 end
 
 local function color(id: string): Color3 return Space.color(Racket.colours[id] or Racket.colours.ink) end
@@ -66,6 +74,8 @@ local function build(shape: string)
 	Models.how = "built"
 end
 function Models.prepare(ready: () -> ())
+	task.wait(6) -- the server's own meshes are better and cost this device nothing: give them a moment
+	if Models.pack("racket_diamond") then ready(); return end
 	for _, shape in { "teardrop", "round", "diamond" } do build(shape) end
 	if not denied then ready() end
 end
@@ -151,6 +161,12 @@ function Models.racket(b: any, parent: Instance): { { any } }
 		copy:Destroy()
 	else
 		local set = meshes[b.shape]
+		local pack = Models.pack("racket_" .. b.shape)
+		if pack then
+			set = {}
+			for _, p in pack:GetChildren() do set[p:GetAttribute("material")] = { part = p, at = p:GetAttribute("mid") } end
+			Models.how = "blender"
+		end
 		if set then
 			for material, m in set do
 				local p = m.part:Clone() :: BasePart

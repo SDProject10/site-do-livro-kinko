@@ -1,10 +1,10 @@
 // Menus (never more than two levels deep), scoreboard, cards at the end, and what is kept on this device.
 import { THREE, v3, clamp, wake, sound, setVolume, ambience, rgb } from './assets.js';
-import { scene, camera, setVenue, venueName, setQuality, marks, cheer } from './world.js';
+import { scene, camera, setVenue, venueName, setQuality, marks, cheer, scoreCube } from './world.js';
 import { makeRacket } from './people.js';
-import { game, input, startMatch, startDrill, stop, press } from './play.js';
+import { game, input, startMatch, startDrill, stop, press, begin, endScene } from './play.js';
 import { plain } from './luau.js';
-import { Words, Profile, Racket, Drills, Score, Match, Coach, Venues } from './shared.js';
+import { Words, Profile, Racket, Drills, Score, Match, Coach, Venues, Cinema } from './shared.js';
 const $ = s => document.querySelector(s), menu = $('#menu'), HOT = window.claude?.hot;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let raw = null; try { raw = JSON.parse(localStorage.getItem('padel-profile')); } catch {}
@@ -21,7 +21,7 @@ const touchy = () => !input.pad && matchMedia('(pointer:coarse)').matches, howTo
 
 // ---- settings reach every part of the game from here
 export function apply() {
-  const s = me.settings; game.settings = s; document.documentElement.dataset.colours = s.colours; document.documentElement.lang = s.language; setVolume({ on: 1, low_: .35, off: 0 }[s.sound]); setQuality(s.quality); $('#dot').hidden = s.dot !== 'on'; $('#lob').textContent = W('lobKey'); $('#touch').textContent = W('touchKey'); $('#look').textContent = W('lookKey'); $('#hint').innerHTML = `<i class="x"></i>${T('pick')}<i class="o"></i>${T('back')}`;
+  const s = me.settings; game.settings = s; document.documentElement.dataset.colours = s.colours; document.documentElement.lang = s.language; setVolume({ on: 1, low_: .35, off: 0 }[s.sound]); setQuality(s.quality); $('#dot').hidden = s.dot !== 'on'; $('#lob').textContent = W('lobKey'); $('#touch').textContent = W('touchKey'); $('#look').textContent = W('lookKey'); $('#tape b').textContent = W('replay'); $('#tape span').textContent = W('skip'); $('#hint').innerHTML = `<i class="x"></i>${T('pick')}<i class="o"></i>${T('back')}`;
   const c = { normal: ['#d8ff3e', '#ff7a4d'], redgreen: ['#7fd6ff', '#ffb347'], blueyellow: ['#ff9fc4', '#6ff0c8'], contrast: ['#ffff00', '#ffffff'] }[s.colours]; marks.target.material.color.set(c[0]); marks.aim.material.color.set(c[1]); marks.aimDot.material.color.set(c[1]);
 }
 const AMB = { club: { hall: 1 }, sunset: { sea: 1 }, rooftop: { city: 1 }, arena: { crowd: 1, hall: .5 } };
@@ -107,10 +107,11 @@ addEventListener('click', e => {
 let sayFor = 0, cueFor = 0, pips = [];
 const say = (a, b = '', t = 1.5) => { $('#say b').textContent = a; $('#say span').textContent = b; $('#say').classList.add('on'); sayFor = t; };
 const cue = (a, b, c, t = 1.1) => { const q = $('#cue'); q.firstElementChild.textContent = a; q.lastElementChild.textContent = b; q.className = 'on ' + c; cueFor = t; };
-function board() {
+function board() { cubeScore();
   const m = game.m, s = m.score, mine = game.me.pair, [a, b] = Score.call(s), pts = [a, b], sv = Score.server(s) <= 2 ? 1 : 2, sets = s.history || [];
   $('#score').innerHTML = [mine, 3 - mine].map((p, i) => `<div class="n"><i class="${sv === p ? 'on' : ''}"></i>${T(i ? 'them' : 'us')}</div><div class="g">${sets.map(h => `<span>${h[p - 1]}</span>`).join('')}<span>${s.format === 'tiebreak' || (s.tie && !s.games[0] && !s.games[1]) ? '' : s.games[p - 1]}</span></div><div class="p">${pts[p - 1]}</div>`).join('');
 }
+function cubeScore() { const m = game.m; if (!m || game.kind !== 'match') return; const [a, b] = Score.call(m.score), mine = game.me.pair, p = [a, b]; scoreCube([[W('us'), String(p[mine - 1])], [W('them'), String(p[2 - mine])]]); }
 function drillBar() { const c = game.coach, d = c.drill, n = d.balls; $('#drill').innerHTML = `<span>${T('d_' + d.id)}</span>${n ? `<span class="pips">${Array.from({ length: n }, (_, i) => `<i data-p="${pips[i] ?? ''}"></i>`).join('')}</span>` : `<span>${d.kind === 'rally' ? c.count || 0 : c.good} &nbsp;${T('best')} ${Math.max(me.scores[d.id] || 0, d.kind === 'rally' ? c.best : c.good)}</span>`}${c.streak > 2 ? `<span style="color:var(--lime)">${c.streak} ${T('streak')}</span>` : ''}`; }
 const O = game.on, reason = k => W(k === 'out' ? 'out' : k);
 O.menu = () => { if (screen === 'pause' || screen === 'pauseOptions') { screen = 'pause'; resume(); } else pause(); };
@@ -130,7 +131,9 @@ O.match = e => {
   const won = e.pair === game.me.pair, o = last.o, final = o.cup && won && cup === 2, m = game.m; board(); Profile.today(me, day());
   const news = Profile.match(me, game.me.stats, { won, points: m.points, longest: m.longest, perfect: game.log.perfect, level: o.level, wonWith: game.log.wonWith, cup: final }); if (o.cup) cup = won ? (cup + 1) % 3 : 0; save();
   const s = game.me.stats, h = m.score.format === 'tiebreak' ? (game.log.won || []).join(' - ') : m.score.history.length ? m.score.history.map(x => game.me.pair === 1 ? `${x[0]}-${x[1]}` : `${x[1]}-${x[0]}`).join('  ') : ''; const title = final ? 'cupWon' : won ? 'win' : 'lose';
-  setTimeout(() => { sound(won ? 'win' : 'game', .6); if (won) { sound('cheer', .5); cheer(1); } show(`<div class="card"><h2>${T(title)}</h2>${h ? `<p class="num" style="font-size:34px">${h}</p>` : ''}${o.cup && !won ? `<p>${T('cupLost')}</p>` : ''}<div class="facts">${[['winners', s.winners], ['errors', s.errors], ['glassShots', s.glass], ['longest', m.longest], ['fastest', Math.round(s.best * 3.6)]].map(([k, n]) => `<div><b>${n}</b><span>${T(k)}</span></div>`).join('')}</div>${newsHtml(news)}<div class="btns">${o.cup ? `<button class="btn main" data-act="home">${T('next')}</button>` : `<button class="btn main" data-act="again">${T('again_')}</button><button class="btn" data-act="home">${T('menu')}</button>`}</div></div>`, 'dim'); screen = 'end'; }, 1900);
+  sound(won ? 'win' : 'game', .6); if (won || venueName() === 'arena') { sound('cheer', .5); cheer(1); } const w = m.seats.filter(q => q.pair === e.pair), side = Match.sideOf(m, e.pair), mid = { x: clamp((w[0].pos.x + w[1].pos.x) / 2, -2.4, 2.4), z: side * clamp((Math.abs(w[0].pos.z) + Math.abs(w[1].pos.z)) / 2, 3.2, 6) }, kind = game.m;
+  let shown = false; const end = () => { if (shown || game.m !== kind) return; shown = true; show(`<div class="card"><h2>${T(title)}</h2>${h ? `<p class="num" style="font-size:34px">${h}</p>` : ''}${o.cup && !won ? `<p>${T('cupLost')}</p>` : ''}<div class="facts">${[['winners', s.winners], ['errors', s.errors], ['glassShots', s.glass], ['longest', m.longest], ['fastest', Math.round(s.best * 3.6)]].map(([k, n]) => `<div><b>${n}</b><span>${T(k)}</span></div>`).join('')}</div>${newsHtml(news)}<div class="btns">${o.cup ? `<button class="btn main" data-act="home">${T('next')}</button>` : `<button class="btn main" data-act="again">${T('again_')}</button><button class="btn" data-act="home">${T('menu')}</button>`}</div></div>`, 'dim'); screen = 'end'; };
+  if (me.settings.replays === 'off') setTimeout(end, 1900); else setTimeout(() => { if (game.m !== kind) return; begin('win', { pair: e.pair, mid }); O.scene = k => { if (k === 'win') end(); }; setTimeout(() => { if (!shown && game.m === kind) { end(); } }, Cinema.WIN * 1000); }, 900);
 };
 const newsHtml = news => `<div class="news">${news.map(n => n.kind === 'xp' ? '' : n.kind === 'level' ? `<div><b>${T('level')} ${n.level}</b><span>${n.opened.length ? T('unlocked') + ': ' + n.opened.map(x => esc(on(x))).join(', ') : ''}</span></div>` : n.kind === 'badge' ? `<div><b>${T('badges')}</b><span>${T('b_' + n.id)}</span></div>` : n.kind === 'task' ? `<div><b>${T('today')}</b><span>${T(n.id)}</span></div>` : n.kind === 'record' ? `<div><b>${T('best')}</b><span>${n.score}</span></div>` : n.kind === 'week' ? `<div><b>${T('week')}</b><span>2/2</span></div>` : '').join('')}<div><b>+${news.filter(n => n.kind === 'xp').reduce((a, n) => a + n.amount, 0)}</b><span>${T('xp')}</span></div></div>`;
 

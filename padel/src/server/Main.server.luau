@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local function lib(name: string): any return (require :: any)(Shared:WaitForChild(name)) end
 local Lobby, Vault = lib("Lobby"), lib("Vault")
 local Ids: any = require("./Ids")
+local Workshop = require("./Workshop")
 
 local wires = Instance.new("Folder")
 wires.Name = "Wires"
@@ -195,3 +196,5 @@ task.spawn(function()
 		end
 	end
 end)
+
+task.spawn(Workshop.run) -- last: the courts are open while the Blender models are being built

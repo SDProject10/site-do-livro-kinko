@@ -6,5 +6,5 @@ import { readFileSync } from 'node:fs'; import { L } from '$PWD/web/luau.js';
 L.process = { args: process.argv.slice(2) }; L.fs = { readFile: f => readFileSync(f, 'utf8') };
 await import('./tests.mjs');
 J
-for g in ball shots rules match drills profile camera; do node "$T/run.mjs" $g > "$T/$g.txt" 2>&1 & done; wait
+for g in ball shots rules match drills profile camera cinema; do node "$T/run.mjs" $g > "$T/$g.txt" 2>&1 & done; wait
 grep -h "FAIL\|Error" "$T"/*.txt; echo "ok: $(cat "$T"/*.txt | grep -c '^  ok')"; rm -r "$T"
