@@ -17,11 +17,11 @@ export function save() { try { localStorage.setItem('padel-profile', JSON.string
 const T = k => esc(Words.get(k, me.settings.language)), W = k => Words.get(k, me.settings.language), on = id => W(id === 'star' ? 'star_' : id);
 const STAR = '<path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.2L12 18l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z"/>', stars = n => [0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < n ? 'on' : ''}">${STAR}</svg>`).join('');
 const chips = (name, list, now, label) => `<div class="chips">${list.map(x => `<button class="chip" data-act="${name}" data-v="${x}" aria-pressed="${String(x) === String(now)}">${esc(label ? label(x) : W(x))}</button>`).join('')}</div>`;
-const touchy = () => matchMedia('(pointer:coarse)').matches;
+const touchy = () => !input.pad && matchMedia('(pointer:coarse)').matches, howTo = () => input.pad ? ['howPad1', 'howPad2', 'howPad3', 'howPad4'] : touchy() ? ['howTouch1', 'howTouch2', 'howTouch3'] : ['howKeys1', 'howKeys2', 'howKeys3'];
 
 // ---- settings reach every part of the game from here
 export function apply() {
-  const s = me.settings; game.settings = s; document.documentElement.dataset.colours = s.colours; document.documentElement.lang = s.language; setVolume({ on: 1, low_: .35, off: 0 }[s.sound]); quality(s.quality === 'low'); $('#dot').hidden = s.dot !== 'on'; $('#lob').textContent = W('lobKey'); $('#touch').textContent = W('touchKey'); $('#look').textContent = W('lookKey');
+  const s = me.settings; game.settings = s; document.documentElement.dataset.colours = s.colours; document.documentElement.lang = s.language; setVolume({ on: 1, low_: .35, off: 0 }[s.sound]); quality(s.quality === 'low'); $('#dot').hidden = s.dot !== 'on'; $('#lob').textContent = W('lobKey'); $('#touch').textContent = W('touchKey'); $('#look').textContent = W('lookKey'); $('#hint').innerHTML = `<i class="x"></i>${T('pick')}<i class="o"></i>${T('back')}`;
   const c = { normal: ['#d8ff3e', '#ff7a4d'], redgreen: ['#7fd6ff', '#ffb347'], blueyellow: ['#ff9fc4', '#6ff0c8'], contrast: ['#ffff00', '#ffffff'] }[s.colours]; marks.target.material.color.set(c[0]); marks.aim.material.color.set(c[1]); marks.aimDot.material.color.set(c[1]);
 }
 const AMB = { club: { hall: 1 }, sunset: { sea: 1 }, rooftop: { city: 1 }, arena: { crowd: 1, hall: .5 } };
@@ -70,7 +70,7 @@ const pages = {
   },
   options(to = 'home') {
     if (to === 'home') demo(); const label = (s, o) => s.id === 'fov' ? o + '°' : s.id === 'language' ? Words.names[o] : W(o);
-    show(`<div class="page">${head('options', to)}<div class="opts">${Profile.settings.map(s => `<label for="o-${s.id}">${T('o_' + s.id)}<select id="o-${s.id}" data-set="${s.id}">${[...s.options].sort((a, b) => s.id === 'fov' ? a - b : 0).map(o => `<option value="${o}" ${me.settings[s.id] === o ? 'selected' : ''}>${esc(label(s, o))}</option>`).join('')}</select></label>`).join('')}</div><div class="field"><h3>${T('howRing')}</h3><p style="margin:0;line-height:1.7">${(touchy() ? ['howTouch1', 'howTouch2', 'howTouch3'] : ['howKeys1', 'howKeys2', 'howKeys3']).map(T).join('<br>')}</p></div></div>`); screen = to === 'home' ? 'options' : 'pauseOptions';
+    show(`<div class="page">${head('options', to)}<div class="opts">${Profile.settings.map(s => `<label for="o-${s.id}">${T('o_' + s.id)}<select id="o-${s.id}" data-set="${s.id}">${[...s.options].sort((a, b) => s.id === 'fov' ? a - b : 0).map(o => `<option value="${o}" ${me.settings[s.id] === o ? 'selected' : ''}>${esc(label(s, o))}</option>`).join('')}</select></label>`).join('')}</div><div class="field"><h3>${T('howRing')}</h3><p style="margin:0;line-height:1.7">${howTo().map(T).join('<br>')}</p></div></div>`); screen = to === 'home' ? 'options' : 'pauseOptions';
   },
 };
 export function go(name, ...a) { screen = name; if (name !== 'racket') endStage(); pages[name](...a); if (name !== 'racket' && !touchy()) menu.querySelector('.go,.back')?.focus?.({ preventScroll: true }); HOT?.snapshot?.(() => ({ screen: ['play', 'training', 'tournament', 'racket', 'profile', 'options'].includes(screen) ? screen : 'home' })); }
@@ -84,7 +84,7 @@ async function drill(id) {
   last = { kind: 'drill', id }; fade(true); await venue(setup.venue); startDrill(id, kit()); enter(); $('#score').hidden = true; $('#drill').hidden = false; pips = []; drillBar(); fade(false); intro(['h_' + id], 'd_' + id);
 }
 function intro(keys, title) { // a card before the first ball: what to do and how
-  const how = touchy() ? ['howTouch1', 'howTouch2', 'howTouch3'] : ['howKeys1', 'howKeys2', 'howKeys3'], first = !me.seen.keys || !title, ask = game.coach?.drill.kind === 'decide'; me.seen.keys = true; save();
+  const how = howTo(), first = !me.seen[input.pad ? 'pad' : 'keys'] || !title, ask = game.coach?.drill.kind === 'decide'; me.seen[input.pad ? 'pad' : 'keys'] = true; save();
   show(`<div class="card">${title ? `<h2>${T(title)}</h2>` : `<h2>${T('play')}</h2>`}${keys.map(k => `<p>${T(k)}</p>`).join('')}${first && !ask ? `<p style="color:var(--soft)">${how.map(T).join('<br>')}</p>` : ''}<div class="btns"><button class="btn main" data-act="resume">${T('start')}</button></div></div>`, 'dim'); menu.querySelector('.main').focus({ preventScroll: true });
 }
 function fade(x) { $('#fade').style.opacity = x ? 1 : 0; }

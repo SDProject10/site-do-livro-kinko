@@ -53,6 +53,7 @@ end
 local function page(name: string, title: string?, wide: number?): Frame
 	Menu.screen = name
 	gui:FindFirstChildOfClass("ScrollingFrame") -- (kept simple: a page is always rebuilt)
+	GuiService.SelectedObject = nil
 	for _, o in gui:GetChildren() do if o:IsA("GuiObject") then o:Destroy() end end
 	gui.Enabled, back.Enabled = true, true
 	dim.BackgroundTransparency = if name == "home" then 0.62 elseif name == "racket" then 0.55 else 0.22
@@ -74,7 +75,7 @@ local function page(name: string, title: string?, wide: number?): Frame
 	return body
 end
 local function focus(b: GuiObject?)
-	if b and UserInputService.GamepadEnabled and not Controls.touch then GuiService.SelectedObject = b end
+	if b and Controls.pad then GuiService.SelectedObject = b end
 end
 local function click(f: () -> ()): () -> () return function() Audio.play("tap", 0.5); f() end end
 local function field(parent: Instance, title: string): Frame
@@ -321,7 +322,7 @@ local function options(name: string)
 		end)
 	end
 	local how = field(body, W("howRing"))
-	for _, k in if Controls.touch then { "howTouch1", "howTouch2", "howTouch3" } else { "howKeys1", "howKeys2", "howKeys3" } do Ui.label(how, W(k), 15) end
+	for _, k in Controls.how() do Ui.label(how, W(k), 15) end
 end
 function pages.options() demo(); options("options") end
 
@@ -340,6 +341,7 @@ end
 -- ---- cards on top of the court
 local function card(name: string): Frame
 	Menu.screen = name
+	GuiService.SelectedObject = nil
 	for _, o in gui:GetChildren() do if o:IsA("GuiObject") then o:Destroy() end end
 	gui.Enabled, back.Enabled, dim.BackgroundTransparency = true, true, 0.45
 	Controls.blocked, Play.paused = true, true
@@ -355,6 +357,7 @@ local function card(name: string): Frame
 	return f
 end
 local function enter(kind: string)
+	GuiService.SelectedObject = nil
 	for _, o in gui:GetChildren() do if o:IsA("GuiObject") then o:Destroy() end end
 	gui.Enabled, back.Enabled = false, false
 	Menu.screen = "court"
@@ -381,19 +384,27 @@ function Menu.pause()
 	Ui.button(f, W("leave"), "plain", click(function() local to = if Play.kind == "drill" then "training" else "home"; Play.stop(); Menu.go(to) end), { Name = "Leave" })
 end
 Hud.menu = function() Menu.pause() end
+-- the circle (B) button: out of a page, or on with the match
+function Menu.back()
+	if Menu.screen == "pause" then Menu.pause()
+	elseif Menu.screen == "pauseOptions" then Menu.screen = "court"; Menu.pause()
+	elseif Menu.screen == "play" or Menu.screen == "training" or Menu.screen == "tournament" or Menu.screen == "racket" or Menu.screen == "profile" or Menu.screen == "options" then Menu.go("home") end
+end
 Controls.act = function(what: string)
-	if what == "menu" then Menu.pause() elseif Menu.screen == "court" then Hud.answer(tonumber(what) or 1) end
+	if what == "back" then Menu.back()
+	elseif what == "menu" then Menu.pause() elseif Menu.screen == "court" then Hud.answer(tonumber(what) or 1) end
 end
 
 local function intro(keys: { string }, title: string)
-	local how = if Controls.touch then { "howTouch1", "howTouch2", "howTouch3" } else { "howKeys1", "howKeys2", "howKeys3" }
+	local how = Controls.how()
 	local f = card("intro")
 	Ui.label(f, W(title), 28)
 	for _, k in keys do Ui.label(f, W(k), 17) end
-	if not Menu.p.seen.keys then
+	local seen = if Controls.pad then "pad" else "keys"
+	if not Menu.p.seen[seen] then
 		for _, k in how do Ui.label(f, W(k), 15, { TextColor3 = Ui.soft }) end
-		Menu.p.seen.keys = true
-		send({ k = "seen", id = "keys" })
+		Menu.p.seen[seen] = true
+		send({ k = "seen", id = seen })
 	end
 	focus(Ui.button(f, W("start"), "main", click(resume), { Name = "Go" }))
 end
@@ -537,6 +548,28 @@ function Menu.hear(w: any)
 	elseif w.k == "full" then Menu.fade(false); Menu.go("home"); Ui.label(gui:FindFirstChildOfClass("ScrollingFrame"):FindFirstChild("Body") :: any, W("courtFull"), 16, { LayoutOrder = -1, TextColor3 = Color3.fromRGB(255, 176, 58) }) end
 end
 
+-- with a controller something must always be selected while buttons are on the screen, and nothing on the court
+local lastText, lastAt = "", Vector2.zero
+local function steer()
+	local now = GuiService.SelectedObject
+	local ask = Hud.gui:FindFirstChild("Ask") :: any
+	local box: any = if not Controls.pad then nil elseif gui.Enabled and Menu.screen ~= "court" then gui elseif Hud.asking() then ask else nil
+	if not box then
+		if now and (now:IsDescendantOf(gui) or now:IsDescendantOf(Hud.gui)) then GuiService.SelectedObject = nil end
+		return
+	end
+	if now and now:IsDescendantOf(box) then lastText, lastAt = (now :: any).Text or "", now.AbsolutePosition; return end
+	if now and not now:IsDescendantOf(gui) and not now:IsDescendantOf(Hud.gui) then return end -- a Roblox menu is open
+	local best: any, least = nil, math.huge
+	for i, b in box:GetDescendants() do
+		if b:IsA("TextButton") and b.Selectable and b.Visible and b.Active then
+			local far = if b.Text ~= "" and b.Text == lastText then (b.AbsolutePosition - lastAt).Magnitude elseif b.BackgroundColor3 == Ui.lime then 1e5 + i elseif b.Name ~= "Back" then 2e5 + i else 3e5 + i
+			if far < least then best, least = b, far end
+		end
+	end
+	GuiService.SelectedObject = best
+end
+
 function Menu.frame(dt: number)
 	if shop then
 		shop.turn += dt * 0.7
@@ -547,8 +580,9 @@ function Menu.frame(dt: number)
 		local at = CFrame.new((if wide then -0.27 else 0) * S, (if wide then 1.36 else 1.58) * S, 2.1 * S) * CFrame.Angles(0, math.sin(shop.turn) * 0.9 + math.pi, 0) * CFrame.Angles(0, 0, 0.2)
 		for _, r in shop.parts do r[1].CFrame = at * r[2] end
 	end
+	steer()
 	-- hide and lock the mouse pointer only while playing with a mouse
-	local lock = Menu.screen == "court" and Play.kind ~= "watch" and not Controls.touch and UserInputService.MouseEnabled and not Hud.gui.Ask.Visible
+	local lock = Menu.screen == "court" and Play.kind ~= "watch" and not Controls.touch and not Controls.pad and UserInputService.MouseEnabled and not Hud.gui.Ask.Visible
 	UserInputService.MouseBehavior = if lock then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
 	UserInputService.MouseIconEnabled = not lock
 end

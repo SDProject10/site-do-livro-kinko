@@ -12,14 +12,15 @@ Controls.lookBack = false
 Controls.holding = nil :: string? -- "hit", "lob" or "touch" while a shot is being prepared
 Controls.blocked = true -- a menu is open
 Controls.touch = false -- the last thing used was a finger
+Controls.pad = false -- the last thing used was a controller
 Controls.press = nil :: ((string) -> ())?
 Controls.release = nil :: ((string) -> ())?
-Controls.act = nil :: ((string) -> ())? -- "menu", "1".."4"
+Controls.act = nil :: ((string) -> ())? -- "menu", "back", "1".."4"
 Controls.stick = nil :: ((boolean, Vector2, Vector2) -> ())? -- tells the screen where to draw the thumbstick
 
 local K = Enum.KeyCode
-local HOLD: { [Enum.KeyCode]: string } = { [K.Space] = "hit", [K.E] = "lob", [K.ButtonR2] = "hit", [K.ButtonR1] = "lob" }
-local ACT: { [Enum.KeyCode]: string } = { [K.P] = "menu", [K.M] = "menu", [K.ButtonStart] = "menu", [K.One] = "1", [K.Two] = "2", [K.Three] = "3", [K.Four] = "4" }
+local HOLD: { [Enum.KeyCode]: string } = { [K.Space] = "hit", [K.E] = "lob", [K.ButtonR2] = "hit", [K.ButtonR1] = "lob", [K.ButtonA] = "hit", [K.ButtonY] = "lob", [K.ButtonX] = "touch" }
+local ACT: { [Enum.KeyCode]: string } = { [K.P] = "menu", [K.M] = "menu", [K.ButtonStart] = "menu", [K.ButtonB] = "back", [K.One] = "1", [K.Two] = "2", [K.Three] = "3", [K.Four] = "4" }
 
 function Controls.down(kind: string)
 	if Controls.holding or Controls.blocked then return end
@@ -40,6 +41,15 @@ local finger: InputObject? = nil
 local fingerAt, fingerFrom, fingerTime = Vector2.zero, Vector2.zero, 0
 local right = Vector2.zero
 local left = Vector2.zero
+local PADS: { [Enum.UserInputType]: boolean } = { [Enum.UserInputType.Gamepad1] = true, [Enum.UserInputType.Gamepad2] = true, [Enum.UserInputType.Gamepad3] = true, [Enum.UserInputType.Gamepad4] = true }
+-- a stick at rest is never exactly 0: nothing below the edge, then smoothly up from 0
+local function stick(p: Vector3, edge: number, curve: number): Vector2
+	local v = Vector2.new(p.X, -p.Y)
+	local d = v.Magnitude
+	if d < edge then return Vector2.zero end
+	Controls.touch, Controls.pad = false, true
+	return v * (math.min(1, (d - edge) / (0.95 - edge)) ^ curve / d)
+end
 local function flat(p: Vector3): Vector2 return Vector2.new(p.X, p.Y) end
 
 -- a finger on one of the keys of the screen; sliding it still aims
@@ -54,7 +64,7 @@ function Controls.start()
 	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.Touch then
-			Controls.touch = true
+			Controls.touch, Controls.pad = true, false
 			if taken or Controls.blocked then return end
 			local camera = workspace.CurrentCamera
 			local at = flat(input.Position)
@@ -69,8 +79,8 @@ function Controls.start()
 			end
 			return
 		end
-		if kind ~= Enum.UserInputType.Focus and kind ~= Enum.UserInputType.None then Controls.touch = false end
-		if ACT[input.KeyCode] and (not taken or input.KeyCode == K.ButtonStart) then
+		if kind ~= Enum.UserInputType.Focus and kind ~= Enum.UserInputType.None then Controls.touch, Controls.pad = false, PADS[kind] == true end
+		if ACT[input.KeyCode] and (not taken or input.KeyCode == K.ButtonStart or input.KeyCode == K.ButtonB) then
 			if Controls.act then Controls.act(ACT[input.KeyCode]) end
 			return
 		end
@@ -95,11 +105,9 @@ function Controls.start()
 		elseif input.UserInputType == Enum.UserInputType.MouseMovement and not Controls.blocked then
 			Controls.look += Vector2.new(input.Delta.X, input.Delta.Y) * 0.0032
 		elseif input.KeyCode == K.Thumbstick2 then
-			local p = Vector2.new(input.Position.X, -input.Position.Y)
-			right = if p.Magnitude > 0.16 then p else Vector2.zero
+			right = stick(input.Position, 0.12, 1.5)
 		elseif input.KeyCode == K.Thumbstick1 then
-			local p = Vector2.new(input.Position.X, -input.Position.Y)
-			left = if p.Magnitude > 0.16 then p else Vector2.zero
+			left = stick(input.Position, 0.14, 1)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
@@ -129,8 +137,13 @@ function Controls.wish(): (number, number)
 	return w.X, w.Y
 end
 
+-- the words that explain the controls in use
+function Controls.how(): { string }
+	return if Controls.touch then { "howTouch1", "howTouch2", "howTouch3" } elseif Controls.pad then { "howPad1", "howPad2", "howPad3", "howPad4" } else { "howKeys1", "howKeys2", "howKeys3" }
+end
+
 function Controls.takeLook(dt: number): Vector2
-	local out = Controls.look + right * (1.9 * dt)
+	local out = Controls.look + right * (2.6 * dt)
 	Controls.look = Vector2.zero
 	return out
 end

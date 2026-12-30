@@ -13,15 +13,17 @@ A first-person padel game. The same rules, ball and bots run in two places:
 
 ## Controls
 
-| | Touch | Mouse and keyboard | Controller |
+| | Touch | Mouse and keyboard | PS5 controller (Xbox) |
 |---|---|---|---|
 | Move | Left thumb | WASD or arrows | Left stick |
-| Hit | Hold on the right side, let go | Hold left button or Space, let go | RT |
+| Hit | Hold on the right side, let go | Hold left button or Space, let go | R2 or ✕ (RT, A) |
 | Aim | Slide while holding | Move the mouse | Right stick |
-| Lob | Lob key, or a quick flick up | Right button or E | RB |
-| Touch shot | Touch key | Shift | LT |
-| Look back | Look key | Q | LB |
-| Menu | ≡ | P or M | Start |
+| Lob | Lob key, or a quick flick up | Right button or E | R1 or △ (RB, Y) |
+| Touch shot | Touch key | Shift | L2 held, or □ (LT, X) |
+| Look back | Look key | Q | L1 (LB) |
+| Menu | ≡ | P or M | Options (Start) |
+
+In the menus: D-pad or left stick to move, ✕ to choose, ○ to go back.
 
 Stand on the ring. Let go when the ball reaches you. Hold longer for more power.
 
@@ -51,6 +53,6 @@ Stand on the ring. Let go when the ball reaches you. Hold longer for more power.
 - `sh tests/all.sh`: ball, shots, every rule, matches, online play with delay and cheating, saving (needs [Lune](https://github.com/lune-org/lune))
 - `sh tests/js.sh`: the same tests on the browser copy, except the online ones
 - `sh tests/studio.sh`: builds the place and plays it, with several robot players, in a stand-in for Roblox (needs [Rojo](https://rojo.space))
-- `node tests/web_play.mjs ipad`: opens every page of the browser version (needs Playwright)
+- `node tests/web_play.mjs ipad`: opens every page of the browser version (needs Playwright). With `MORE=./web_pad.mjs` a pretend PS5 controller plays it
 
 None of these is Roblox Studio or a real phone.

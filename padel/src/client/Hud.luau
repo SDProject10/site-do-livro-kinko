@@ -1,6 +1,7 @@
 --!strict
 -- What you see while playing: the score, who serves, one line of news, an optional timing cue, and the touch keys. Nothing more.
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local Space = require("./Space")
 local Ui = require("./Ui")
 local Audio = require("./Audio")
@@ -105,8 +106,12 @@ Ui.round(ask, 14)
 Ui.pad(ask, 14, 14)
 Ui.list(ask, 10)
 local answers: { TextButton } = {}
-local function clearAsk() answers = {}; for _, o in ask:GetChildren() do if o:IsA("GuiObject") then o:Destroy() end end end
+local function clearAsk() answers = {}; if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(ask) then GuiService.SelectedObject = nil end; for _, o in ask:GetChildren() do if o:IsA("GuiObject") then o:Destroy() end end end
 function Hud.hideAsk() ask.Visible = false end
+function Hud.asking(): boolean
+	local first = answers[1]
+	return if first and gui.Enabled and ask.Visible then first.Active else false
+end
 -- a small map of the court seen from above
 local function map(parent: Instance)
 	local m = Play.m

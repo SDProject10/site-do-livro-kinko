@@ -124,7 +124,7 @@ local function machine(who, services, screen)
 	end
 	local game = { JobId = if who == 0 then "job-1" else "", GetService = function(_, n) return services[n] or place:GetService(n) end, BindToClose = function(_, f) r.close = f end }
 	local env = {
-		game = game, workspace = r.workspace, Instance = Instance, Vector3 = Vector3, Vector2 = Vector2, CFrame = CFrame, Enum = Enum, task = task, warn = function(...) table.insert(warnings, table.concat({ ... }, " ")) end,
+		game = game, workspace = r.workspace, Instance = setmetatable({ new = function(c, parent) local o = Instance.new(c); if c == "TextButton" then o.AbsolutePosition = Vector2.zero end; if parent then o.Parent = parent end; return o end }, { __index = Instance }), Vector3 = Vector3, Vector2 = Vector2, CFrame = CFrame, Enum = Enum, task = task, warn = function(...) table.insert(warnings, table.concat({ ... }, " ")) end,
 		Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2, NumberSequence = roblox.NumberSequence, ColorSequence = roblox.ColorSequence, Font = roblox.Font, Content = roblox.Content,
 		os = { time = function() return 1798600000 + math.floor(now) end, clock = function() return now end },
 	}
@@ -173,12 +173,12 @@ local function visit(uid, name, locale, screen, touch)
 	gui.Name = "PlayerGui"
 	local player = { UserId = uid, DisplayName = name, Name = name, LocaleId = locale, Parent = players, IsFriendsWithAsync = function(_, o) return math.abs(o - uid) == 1 end, WaitForChild = function() return gui end }
 	local input = { TouchEnabled = touch, KeyboardEnabled = not touch, MouseEnabled = not touch, GamepadEnabled = false, InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), WindowFocusReleased = signal(), IsKeyDown = function() return false end, GetFocusedTextBox = function() return nil end }
-	local bound = {}
+	local bound, gs = {}, {}
 	local r = machine(uid, {
 		Players = { LocalPlayer = player }, UserInputService = input, RunService = { BindToRenderStep = function(_, _, _, f) bound[1] = f end },
-		SocialService = { CanSendGameInviteAsync = function() return true end, PromptGameInvite = function() KEY.invited = true end }, GuiService = {}, HapticService = { SetMotor = function() end }, StarterGui = { SetCoreGuiEnabled = function() end },
+		SocialService = { CanSendGameInviteAsync = function() return true end, PromptGameInvite = function() KEY.invited = true end }, GuiService = gs, HapticService = { SetMotor = function() end }, StarterGui = { SetCoreGuiEnabled = function() end },
 	}, screen)
-	r.player, r.gui, r.input, r.bound = player, gui, input, bound
+	r.player, r.gui, r.input, r.bound, r.gs = player, gui, input, bound, gs
 	local w = Instance.new("Folder")
 	w.Name = "Wires"; w:SetAttribute("Who", uid)
 	for _, x in { { "RemoteEvent", "Wish" }, { "RemoteEvent", "News" }, { "UnreliableRemoteEvent", "Near" } } do local e = Instance.new(x[1]); e.Name = x[2]; e.Parent = w end
@@ -318,6 +318,39 @@ for _, x in { "Training", "Tournament", "Racket", "Profile", "Options" } do
 		T.check("a racket colour can be changed and the server keeps it", a.mod("Menu").p.racket.colour ~= before, before .. " to " .. a.mod("Menu").p.racket.colour)
 	end
 	press(a, "Back"); run(0.3)
+end
+do -- a pretend controller: selection in the menus, a drill, the pause menu, back
+	local C, M, G, K, P1 = a.mod("Controls"), a.mod("Menu"), a.gs, Enum.KeyCode, Enum.UserInputType.Gamepad1
+	local function key(code, on, taken) a.input[if on then "InputBegan" else "InputEnded"]:Fire({ KeyCode = code, UserInputType = P1, Position = Vector3.zero }, taken == true) end
+	local function tap(code, taken) key(code, true, taken); run(0.05); key(code, false, taken); run(0.05) end
+	local function stick(code, x, y) a.input.InputChanged:Fire({ KeyCode = code, UserInputType = P1, Position = Vector3.new(x, y, 0) }, false) end
+	stick(K.Thumbstick1, 0.05, 0.04); run(0.1)
+	T.check("controller: a stick at rest changes nothing", not C.pad and G.SelectedObject == nil)
+	tap(K.DPadDown); run(0.1)
+	T.check("controller: a button is selected on the first screen", C.pad and G.SelectedObject ~= nil and G.SelectedObject:IsDescendantOf(a.gui))
+	for _, x in { "Training", "Tournament", "Racket", "Profile", "Options", "Solo" } do
+		press(a, x); run(0.3)
+		local now = G.SelectedObject
+		T.check("controller: something is selected in " .. x .. " and circle goes back", now ~= nil and now:IsDescendantOf(a.gui) and (function() tap(K.ButtonB, true); return M.screen == "home" end)(), M.screen)
+	end
+	press(a, "Training"); run(0.2); press(a, "Drill_back"); run(0.3)
+	local text = ""
+	for _, o in a.gui:GetDescendants() do if o:IsA("TextLabel") then text ..= o.Text end end
+	T.check("controller: the first help is for the controller", string.find(text, "R2") ~= nil)
+	press(a, "Go"); run(0.4)
+	T.check("controller: nothing is selected on the court", G.SelectedObject == nil and M.screen == "court")
+	local from = a.mod("Play").me.pos.x
+	stick(K.Thumbstick1, 1, 0); run(0.4); stick(K.Thumbstick1, 0, 0)
+	T.check("controller: the left stick runs", a.mod("Play").me.pos.x > from + 0.3)
+	for _, x in { { K.ButtonR2, "hit" }, { K.ButtonA, "hit" }, { K.ButtonR1, "lob" }, { K.ButtonY, "lob" }, { K.ButtonX, "touch" } } do
+		key(x[1], true); local held = C.holding; run(0.05); key(x[1], false)
+		T.check("controller: " .. x[1].Name .. " is " .. x[2], held == x[2] and C.holding == nil, held)
+	end
+	tap(K.ButtonStart); T.check("controller: Options stops the match", M.screen == "pause" and G.SelectedObject ~= nil)
+	tap(K.ButtonB, true); T.check("controller: circle goes on", M.screen == "court" and G.SelectedObject == nil)
+	tap(K.ButtonStart); press(a, "Leave"); run(0.3); press(a, "Back"); run(0.2)
+	a.input.InputBegan:Fire({ KeyCode = K.LeftControl, UserInputType = Enum.UserInputType.Keyboard, Position = Vector3.zero }, false); run(0.1)
+	T.check("controller: a key gives the screen back", not C.pad and G.SelectedObject == nil)
 end
 end
 

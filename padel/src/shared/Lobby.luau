@@ -158,7 +158,7 @@ function Lobby.wish(l: Lobby, id: number, w: any)
 		end
 		local s = u.room and Match.find(u.room.m, u.room.members[id].seat)
 		if s and s.user == id then local x = who(u); s.hand, s.assisted = x.hand, x.assisted end
-	elseif k == "seen" then if w.id == "how" or w.id == "keys" then u.p.seen[w.id] = true; u.dirty = true end
+	elseif k == "seen" then if w.id == "how" or w.id == "keys" or w.id == "pad" then u.p.seen[w.id] = true; u.dirty = true end
 	elseif k == "drill" then
 		for _, d in Drills.list do if d.id == w.id then Lobby.out(l, u); u.drill = { d = d, at = l.now } end end
 	elseif k == "drilled" and u.drill then

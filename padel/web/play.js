@@ -11,20 +11,20 @@ let time = 0, clock = 0; const people = new Map(); let looks = {};
 const emit = (k, ...a) => game.on[k]?.(...a);
 
 // ---- controls: touch, mouse and keyboard, controller. Hold to prepare, let go to hit
-export const input = { x: 0, z: 0, holding: null, since: 0, lookBack: false, touch: false, any: false }; const down = new Set(); let stickId = null, hitId = null, from = null, hitFrom = null, padTouch = false;
+export const input = { x: 0, z: 0, holding: null, since: 0, lookBack: false, touch: false, any: false, pad: false, px: 0, pz: 0 }; const down = new Set(); let stickId = null, hitId = null, from = null, hitFrom = null;
 export function press(kind) { if (game.paused || input.holding || game.kind === 'demo') return; input.holding = kind; input.since = time; if (game.kind === 'drill' && game.coach.state === 'ask') { input.holding = null; return; } const m = game.m; if (m && m.stage === 'ready' && (!m.drill || game.coach.state === 'serve')) Match.press(m, game.me.id); }
 export function release(kind) {
   if (!input.holding) return; const k = kind || input.holding; input.holding = null; $('#lob').classList.remove('on'); $('#touch').classList.remove('on'); if (game.paused) return;
   const m = game.m, charge = clamp((time - input.since) / P.chargeTime, 0, 1), o = game.order; if (!m) return;
   const h = Match.swing(m, game.me.id, { charge, aimX: o.aimX, aimZ: o.aimZ, lob: k === 'lob', touch: k === 'touch' || input.touch }); input.any = true; if (h) game.calm = .12; game.reset = .5;
 }
-const aimBy = (dx, dy) => { game.order.aimX = clamp(game.order.aimX + dx, -1, 1); game.order.aimZ = clamp(game.order.aimZ - dy, 0, 1); view.free.x -= dx * .9; view.free.y = clamp(view.free.y - dy * .9, -1.1, 1.1); };
+export const aimBy = (dx, dy) => { game.order.aimX = clamp(game.order.aimX + dx, -1, 1); game.order.aimZ = clamp(game.order.aimZ - dy, 0, 1); view.free.x -= dx * .9; view.free.y = clamp(view.free.y - dy * .9, -1.1, 1.1); };
 {
   const pad = $('#pad'), stick = $('#stick'), nub = $('#stick i');
   const start = (e, kind) => { if (hitId !== null) return; hitId = e.pointerId; from = { x: e.clientX, y: e.clientY }; hitFrom = { ...from, t: performance.now() }; press(kind); };
   pad.addEventListener('pointerdown', e => {
     wake(); if (e.pointerType === 'mouse') { if (!document.pointerLockElement && !game.paused) { try { pad.requestPointerLock()?.catch?.(() => {}); } catch {} } press(e.button === 2 ? 'lob' : 'hit'); return; }
-    if (!padTouch) { padTouch = true; $('#keys').hidden = false; } e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch {}
+    $('#keys').hidden = false; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch {}
     if (e.clientX < innerWidth * .42) { if (stickId !== null) return; stickId = e.pointerId; const r = stick.offsetWidth / 2; stick.style.cssText = `left:${e.clientX - r}px;top:${e.clientY - r}px;bottom:auto`; stick.at = { x: e.clientX, y: e.clientY }; } else start(e, 'hit');
   });
   const move = e => {
@@ -44,15 +44,9 @@ const aimBy = (dx, dy) => { game.order.aimX = clamp(game.order.aimX + dx, -1, 1)
   addEventListener('keyup', e => { down.delete(e.code); if (e.code === 'Space' || e.code === 'KeyE') release(); if (e.code.startsWith('Shift')) input.touch = false; if (e.code === 'KeyQ') input.lookBack = false; });
   addEventListener('blur', () => { down.clear(); input.holding = null; input.touch = input.lookBack = false; });
 }
-const held = {}; let padNow = null;
-function readPad() {
-  const g = [...(navigator.getGamepads?.() || [])].find(Boolean); padNow = g; if (!g) return null; const b = i => g.buttons[i]?.pressed || g.buttons[i]?.value > .4, on = (i, f, u) => { const n = !!b(i); if (n !== !!held[i]) { held[i] = n; n ? f?.() : u?.(); } };
-  on(7, () => press('hit'), () => release()); on(0, () => press('hit'), () => release()); on(5, () => press('lob'), () => release()); on(6, () => { input.touch = true; }, () => { input.touch = false; }); on(4, () => { input.lookBack = true; }, () => { input.lookBack = false; }); on(9, () => emit('menu'));
-  const dead = x => Math.abs(x) < .16 ? 0 : x; return { x: dead(g.axes[0] || 0), z: dead(g.axes[1] || 0), ax: dead(g.axes[2] || 0), az: dead(g.axes[3] || 0) };
-}
 function wish(dt) {
   let x = input.x, z = input.z; if (down.has('KeyA') || down.has('ArrowLeft')) x--; if (down.has('KeyD') || down.has('ArrowRight')) x++; if (down.has('KeyW') || down.has('ArrowUp')) z--; if (down.has('KeyS') || down.has('ArrowDown')) z++;
-  const p = readPad(); if (p) { x += p.x; z += p.z; if (p.ax || p.az) aimBy(p.ax * dt * 1.9, p.az * dt * 1.9); } const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z];
+  x += input.px; z += input.pz; const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z];
 }
 
 // ---- who is on court
@@ -117,7 +111,7 @@ function events(list) {
     if (e.kind === 'swing') { const s = Match.find(m, e.by), p = people.get(e.by); if (p) { p.swing(e.name, e.time / m.pace, e.pos, e.side); if (e.time > .02) setTimeout(() => sound('whoosh', .22 * loud, at3(e.pos)), Math.max(0, (e.time / m.pace - .13) * 1000)); if (s === me && !demo) game.calm = Math.min(.3, e.time / m.pace + .1); } }
     else if (e.kind === 'whiff') { people.get(e.by)?.whiff(1); sound('whoosh', .35 * loud); if (e.by === me.id && !demo) emit('whiff'); }
     else if (e.kind === 'launch') { cutTrail(); if (e.by === 0) sound('drop', .8, at3(e.pos)); }
-    else if (e.kind === 'hit') { const p = at3(e.pos), k = e.speed; sound(k > 20 ? 'hit3' : k > 11 ? 'hit2' : 'hit1', loud * clamp(.35 + k / 32, .35, 1), p, .97 + Math.random() * .06); if (Math.abs(e.timing) > .85 || e.stretch > .9) sound('frame', .35 * loud, p); ringAt(p, camera.position.clone().sub(p).normalize(), Math.abs(e.timing) < .3 ? '#d8ff3e' : '#fff', .12 + k * .012, .25); if (e.by === me.id && !demo) { if (Math.abs(e.timing) < .3) game.log.perfect++; navigator.vibrate?.(12); emit('hit', e); } }
+    else if (e.kind === 'hit') { const p = at3(e.pos), k = e.speed; sound(k > 20 ? 'hit3' : k > 11 ? 'hit2' : 'hit1', loud * clamp(.35 + k / 32, .35, 1), p, .97 + Math.random() * .06); if (Math.abs(e.timing) > .85 || e.stretch > .9) sound('frame', .35 * loud, p); ringAt(p, camera.position.clone().sub(p).normalize(), Math.abs(e.timing) < .3 ? '#d8ff3e' : '#fff', .12 + k * .012, .25); if (e.by === me.id && !demo) { if (Math.abs(e.timing) < .3) game.log.perfect++; navigator.vibrate?.(12); input.knock?.(k, Math.abs(e.timing) < .7); emit('hit', e); } }
     else if (e.kind === 'touch') {
       const p = at3(e.pos), n = at3(e.normal), k = clamp(e.speed / 13, 0, 1);
       if (e.surface === 'turf' || e.surface === 'floor') { sound('bounce' + (1 + Math.random() * 3 | 0), loud * (.15 + k * .8), p, .96 + Math.random() * .08); if (e.speed > 2) { puff(p, '#f2dfb4', 5, .5 + k, .009); ringAt(p, n, '#fff', .16 + k * .12, .35); } }
@@ -131,6 +125,7 @@ function events(list) {
 }
 
 export function frame(dt) {
+  input.poll?.(dt);
   if (!game.paused) time += dt; clock += dt; drawWorld(dt, clock); const m0 = game.m; if (!m0) { if (game.stage3d) game.stage3d(dt, clock); listen(camera); renderer.render(scene, camera); return; }
   const me = game.me, demo = game.kind === 'demo', run = !game.paused || demo;
   if (run && !demo) {

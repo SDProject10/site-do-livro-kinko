@@ -3,6 +3,7 @@ import { renderer, buildCourt, buildBall, resize, quality } from './world.js';
 import { loadPeople } from './people.js';
 import { game, input, frame, view, press, release } from './play.js';
 import { apply, go, venue, setup, me, pause } from './ui.js';
+import './pad.js';
 import * as shared from './shared.js';
 const bar = document.querySelector('#load i'); let n = 0; const step = p => p.then(x => { bar.style.width = `${Math.min(100, ++n * 25)}%`; return x; });
 let t0 = performance.now(), slow = 0, eased = false;
