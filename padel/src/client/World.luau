@@ -63,7 +63,7 @@ local function buildCourt()
 				local n = if across then v(0, 0, s * 0.006) else v(s * 0.006, 0, 0)
 				local w = if across then v(0.988, 0, 0.005) else v(0.005, 0, 0.988)
 				local c = on(u + 1, 0) * (if across then v(1, 1, 0) else v(0, 1, 1)) + (if across then v(0, 0, s * L) else v(s * W, 0, 0)) + n
-				local pane = box("Glass", c - w + v(0, lo.Y + 0.01, 0), c + w + v(0, hi.Y - 0.01, 0), Color3.fromRGB(196, 232, 240), M.Glass, court, 0.82)
+				local pane = box("Glass", c - w + v(0, lo.Y + 0.01, 0), c + w + v(0, hi.Y - 0.01, 0), Color3.fromRGB(196, 232, 240), SMOOTH, court, 0.82) -- not the Glass material: it can hide the ball's trail behind it
 				pane.Reflectance = 0.1
 				table.insert(tinted.glass, pane)
 				-- glass has to be seen on every device: a bright edge and one soft streak of light on each pane
@@ -203,7 +203,7 @@ local function build(spec: any, low: boolean, into: Folder)
 		lamp.Parent = p
 	end
 	if spec.sea then
-		local sea = Models.part("Part", "Sea", v(600, 0.4, 300), Color3.fromRGB(38, 120, 150), M.Glass, into)
+		local sea = Models.part("Part", "Sea", v(600, 0.4, 300), Color3.fromRGB(38, 120, 150), SMOOTH, into)
 		sea.CFrame, sea.Reflectance = CFrame.new(0, -0.75 * S, -184 * S), 0.35
 	end
 end

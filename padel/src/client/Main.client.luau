@@ -19,6 +19,7 @@ Play.move = function(x: number, z: number, n: number) near:FireServer(x, z, n) e
 news.OnClientEvent:Connect(Menu.hear)
 near.OnClientEvent:Connect(function(list: { number }) Play.near(list) end)
 Controls.start()
+pcall(function() game:GetService("GuiService").TouchControlsEnabled = false end) -- the game draws its own thumbstick
 
 pcall(function()
 	for _, x in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu } do StarterGui:SetCoreGuiEnabled(x, false) end

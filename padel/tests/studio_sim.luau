@@ -172,7 +172,7 @@ local function visit(uid, name, locale, screen, touch)
 	local gui = Instance.new("Folder")
 	gui.Name = "PlayerGui"
 	local player = { UserId = uid, DisplayName = name, Name = name, LocaleId = locale, Parent = players, IsFriendsWithAsync = function(_, o) return math.abs(o - uid) == 1 end, WaitForChild = function() return gui end }
-	local input = { TouchEnabled = touch, KeyboardEnabled = not touch, MouseEnabled = not touch, GamepadEnabled = false, InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), WindowFocusReleased = signal(), IsKeyDown = function() return false end }
+	local input = { TouchEnabled = touch, KeyboardEnabled = not touch, MouseEnabled = not touch, GamepadEnabled = false, InputBegan = signal(), InputChanged = signal(), InputEnded = signal(), WindowFocusReleased = signal(), IsKeyDown = function() return false end, GetFocusedTextBox = function() return nil end }
 	local bound = {}
 	local r = machine(uid, {
 		Players = { LocalPlayer = player }, UserInputService = input, RunService = { BindToRenderStep = function(_, _, _, f) bound[1] = f end },

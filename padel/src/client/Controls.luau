@@ -122,9 +122,9 @@ local WAYS = { { K.A, K.Left, -1, 0 }, { K.D, K.Right, 1, 0 }, { K.W, K.Up, 0, -
 -- where the player wants to run: right and back, at most 1 long
 function Controls.wish(): (number, number)
 	local w = Vector2.new(Controls.x, Controls.z) + left
-	for _, k in WAYS do
+	if not UserInputService:GetFocusedTextBox() then for _, k in WAYS do -- (not while typing in the chat)
 		if UserInputService:IsKeyDown(k[1] :: any) or UserInputService:IsKeyDown(k[2] :: any) then w += Vector2.new(k[3] :: any, k[4] :: any) end
-	end
+	end end
 	if w.Magnitude > 1 then w = w.Unit end
 	return w.X, w.Y
 end
