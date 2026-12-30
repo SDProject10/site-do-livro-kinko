@@ -2425,10 +2425,11 @@ export const Room = (() => {
     { const $r = [get(colours, dice(r_2, 6)), get(colours, dice(r_2, 6))]; racket.colour = $r[0]; racket.second = $r[1]; }
     racket.pattern = get((["stripe", "split", "rings", "wave"]), dice(r_2, 4));
     let level = (((id <= 2) && (r_2.kind !== "quick")) ? Math.min(4, add(r_2.level, (((r_2.level < 3) ? 1 : 0)))) : r_2.level);
-    return Match.seat(id, { "level": level, "style": get(Brain.styleOrder, dice(r_2, 4)), "name": get(NAMES, add(mod((add(fdiv(r_2.dice, 7), mul(id, 3))), len(NAMES)), 1)), "look": { "face": dice(r_2, 8), "racket": racket } });
+    return Match.seat(id, { "level": level, "style": get(Brain.styleOrder, dice(r_2, 4)), "name": get(NAMES, add(mod((add(fdiv(r_2.dice, 7), mul(id, 3))), len(NAMES)), 1)), "look": { "face": add(mod((add(r_2.looks, mul(id, 3))), 8), 1), "racket": racket } });
   }
   function begin(r_3) {
     { const $r = [undefined, false]; r_3.auto = $r[0]; r_3.told = $r[1]; }
+    r_3.looks = mod(fdiv(r_3.dice, 64), 8);
     let seats = [];
     for (let id_2 = 1, $e69 = 4; id_2 <= $e69; id_2 += 1) {
       put(seats, id_2, botSeat(r_3, id_2));
@@ -2439,6 +2440,7 @@ export const Room = (() => {
       Room_2.sit(r_3, u);
     }
     Match.start(r_3.m);
+    { const $r = ["dead", Cinema.INTRO]; r_3.m.stage = $r[0]; r_3.m.wait = $r[1]; }
   }
   Room_2.new = function (o) {
     let r_4 = { "id": o.id, "kind": o.kind, "assisted": (o.assisted !== false), "format": (truthy(L.t = o.format) ? L.t : "tiebreak"), "deuce": (truthy(L.t = o.deuce) ? L.t : "star"), "venue": (truthy(L.t = o.venue) ? L.t : "sunset"), "level": (truthy(L.t = o.level) ? L.t : 2), "owner": o.owner, "dice": (truthy(L.t = o.seed) ? L.t : 4242), "paused": false, "stopped": 0, "members": [], "out": [], "places": 0, "idle": 0, "over": 0, "m": undefined, "round": o.round, "now": 0 };
@@ -2554,7 +2556,12 @@ export const Room = (() => {
       return false;
     }
     let m_2 = r_11.m;
-    if ((w.k === "press")) {
+    if ((w.k === "skip")) {
+      if ((((m_2.stage === "dead") && (m_2.wait > 0.4)) && (Room_2.count(r_11) === 1))) {
+        m_2.wait = 0.4;
+      }
+      return true;
+    } else if ((w.k === "press")) {
       r_11.idle = 0;
       if (!truthy(Match.press(m_2, u_7.seat))) {
         tell(r_11, { "kind": "deny", "to": user_3, "launches": m_2.launches });
@@ -2712,7 +2719,7 @@ export const Room = (() => {
       put(seats_2, i_3, Room_2.describe(s_9));
     }
     let l = m_5.launch;
-    return { "id": r_17.id, "kind": r_17.kind, "venue": r_17.venue, "format": r_17.format, "deuce": r_17.deuce, "pace": m_5.pace, "level": r_17.level, "round": r_17.round, "seats": seats_2, "score": Score.copy(m_5.score), "stage": m_5.stage, "attempt": m_5.attempt, "n": r_17.places, "paused": (r_17.paused === true), "launches": m_5.launches, "launch": (truthy((truthy(L.t = l) ? m_5.ball : L.t)) ? { "id": l.id, "by": l.by, "name": l.name, "pos": l.pos, "vel": l.vel, "spin": l.spin, "ref": l.ref, "time": Room_2.time(r_17) } : undefined) };
+    return { "id": r_17.id, "kind": r_17.kind, "venue": r_17.venue, "format": r_17.format, "deuce": r_17.deuce, "pace": m_5.pace, "level": r_17.level, "round": r_17.round, "seats": seats_2, "score": Score.copy(m_5.score), "stage": m_5.stage, "opening": (((((m_5.points === 0) && (m_5.stage === "dead")) && (m_5.attempt === 1)) && (m_5.launches === 0)) ? m_5.wait : 0), "attempt": m_5.attempt, "n": r_17.places, "paused": (r_17.paused === true), "launches": m_5.launches, "launch": (truthy((truthy(L.t = l) ? m_5.ball : L.t)) ? { "id": l.id, "by": l.by, "name": l.name, "pos": l.pos, "vel": l.vel, "spin": l.spin, "ref": l.ref, "time": Room_2.time(r_17) } : undefined) };
   };
   Room_2.result = function (r_18, user_4) {
     let u_13 = get(r_18.members, user_4), m_6 = r_18.m;

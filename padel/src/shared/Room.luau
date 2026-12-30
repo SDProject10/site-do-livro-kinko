@@ -32,11 +32,12 @@ local function botSeat(r: Room, id: number): any
 	racket.colour, racket.second = colours[dice(r, 6)], colours[dice(r, 6)]
 	racket.pattern = ({ "stripe", "split", "rings", "wave" })[dice(r, 4)]
 	local level = if id <= 2 and r.kind ~= "quick" then math.min(4, r.level + (if r.level < 3 then 1 else 0)) else r.level
-	return Match.seat(id, { level = level, style = Brain.styleOrder[dice(r, 4)], name = NAMES[(r.dice // 7 + id * 3) % #NAMES + 1], look = { face = dice(r, 8), racket = racket } })
+	return Match.seat(id, { level = level, style = Brain.styleOrder[dice(r, 4)], name = NAMES[(r.dice // 7 + id * 3) % #NAMES + 1], look = { face = (r.looks + id * 3) % 8 + 1, racket = racket } })
 end
 
 local function begin(r: Room)
 	r.auto, r.told = nil, false
+	r.looks = r.dice // 64 % 8 -- four different people
 	local seats = {}
 	for id = 1, 4 do seats[id] = botSeat(r, id) end
 	r.m = Match.new({

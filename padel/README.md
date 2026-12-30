@@ -33,6 +33,7 @@ Stand on the ring. Let go when the ball reaches you. Hold longer for more power.
 - 20 training drills, sessions of 5, 10 and 15 minutes, and one picked from your weak points
 - 4 bot levels, 4 bot styles; the full shot list, with glass play, x3, x4 and recoveries through the gates
 - FIP scoring with advantage, golden point and star point; short formats
+- A walk-in before each match, slow-motion replays of the best points and a scene for the winners (tap to skip, or turn them off in Options)
 - Racket workshop, levels, daily goals, badges, ranking, 4 venues, English, Portuguese and Spanish
 
 ## Folders
@@ -42,7 +43,8 @@ Stand on the ring. Let go when the ball reaches you. Hold longer for more power.
 | `src/shared` | The sport: ball, court, rules, shots, bots, coach, online court. No Roblox calls, so it can be tested anywhere |
 | `src/server`, `src/client` | Roblox only: remotes, saving, avatars, drawing, sound, menus |
 | `web` | The browser version. `web/shared.js` is made from `src/shared` by `node tools/luau2js.mjs`. Do not edit it by hand |
-| `models` | `build.py` makes every model in Blender; results in `models/out` (.fbx and .glb) |
+| `models` | Python scripts that make every model and texture in Blender: `build.py` (court, rackets, signs), `worlds.py` (arenas with baked light), `props.py`, `people.py`, `textures.py`. `export.py` writes them to `models/out` |
+| `src/workshop` | The same models packed for the Roblox server. Made by `node tools/models2roblox.mjs`, do not edit |
 | `sounds/out` | All sounds, made by code |
 | `tests` | See below |
 

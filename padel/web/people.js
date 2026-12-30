@@ -37,7 +37,7 @@ const TEAM = { 1: { shirt: '#1c8cc7', trim: '#f6f7f8', shorts: '#14263f', sole: 
 export class Person {
   constructor(look, team, racket, own, n = 7) {
     this.own = own; this.look = look; this.team = team; this.group = new THREE.Group(); this.group.isPerson = true; scene.add(this.group); const bone = () => { const o = new THREE.Group(); this.group.add(o); return o; };
-    this.hips = bone(); this.torso = bone(); this.head = new THREE.Group(); this.torso.add(this.head); this.head.position.set(0, .565, -.005); this.mat = bodyMat((TEAM[team] || TEAM[2]).trim, number(n)); this.blinkAt = 1 + Math.random() * 3;
+    this.hips = bone(); this.torso = bone(); this.head = new THREE.Group(); this.torso.add(this.head); this.head.position.set(0, .565, -.005); this.mat = bodyMat((TEAM[team] || TEAM[2]).trim, number(n)); if (own) this.mat.u.clear.value = .62; this.blinkAt = 1 + Math.random() * 3;
     this.arms = [1, -1].map(s => ({ s, up: bone(), low: bone(), hand: bone() })); this.legs = [1, -1].map(s => ({ s, thigh: bone(), shin: bone(), shoe: bone() })); this.wear(1);
     this.racket = new THREE.Group(); this.group.add(this.racket); this.setRacket(racket);
     this.at = v3(); this.q = new THREE.Quaternion(); this.phase = 0; this.pace = 0; this.last = null; this.time = 9; this.length = 1; this.plan = null; this.twist = 0; this.crouch = .2; this.off = v3(-.2, 1, -.4); this.yaw = 0; this.fresh = true; this.stepped = 0;

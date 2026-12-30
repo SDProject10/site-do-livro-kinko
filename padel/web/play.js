@@ -148,7 +148,7 @@ function events(list) {
 
 export function frame(dt) {
   input.poll?.(dt);
-  if (!game.paused) time += dt; clock += dt; drawWorld(dt, clock); const m0 = game.m; if (!m0) { if (game.stage3d) { Object.assign(film.shot, { open: 0, bars: 0, fade: 0 }); game.stage3d(dt, clock); } cut(); listen(camera); show(); return; }
+  if (!game.paused) time += dt; clock += dt; drawWorld(dt, clock); const m0 = game.m; if (!m0) { if (game.stage3d) { Object.assign(film.shot, { open: 0, bars: 0, fade: 0 }); game.stage3d(dt, clock); } cut(); if (!game.blind) { listen(camera); show(); } return; }
   const me = game.me, demo = game.kind === 'demo', run = (!game.paused || demo) && !(game.scene?.kind === 'intro'); if (demo) game.scene = null;
   if (run && !demo && !game.scene) {
     const [x, z] = wish(dt), side = Match.sideOf(game.m, me.pair), m = game.m, serving = m.stage === 'ready' || m.stage === 'drop', c = game.coach, walk = c ? !['serve', 'ask'].includes(c.state) : !(serving && Score.server(m.score) === me.id) && m.stage !== 'choose';

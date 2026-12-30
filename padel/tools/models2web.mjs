@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 mkdirSync('web/models', { recursive: true });
 const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const b64 = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
-for (const file of readdirSync('models/out').filter(f => f.endsWith('.glb'))) {
+for (const file of readdirSync('models/out').filter(f => /^(racket_\w+|ball|court|wire|windows|signs)\.glb$/.test(f))) {
   const buf = readFileSync('models/out/' + file), jl = buf.readUInt32LE(12), g = JSON.parse(buf.subarray(20, 20 + jl)), bin = buf.subarray(28 + jl);
   const read = i => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], T = TYPES[a.componentType], n = SIZE[a.type], out = new Float64Array(a.count * n), at = (v.byteOffset || 0) + (a.byteOffset || 0), step = v.byteStride || n * T.BYTES_PER_ELEMENT, k = a.normalized ? (T === Uint16Array ? 65535 : 255) : 1; for (let r = 0; r < a.count; r++) { const view = new T(bin.buffer.slice(bin.byteOffset + at + r * step, bin.byteOffset + at + r * step + n * T.BYTES_PER_ELEMENT)); for (let c = 0; c < n; c++) out[r * n + c] = view[c] / k; } return out; };
   const meshes = [], used = {};
