@@ -2872,216 +2872,288 @@ export const Venues = (() => {
   function rgb(hex) {
     return [div((fdiv(hex, 65536)), 255), div((mod((fdiv(hex, 256)), 256)), 255), div((mod(hex, 256)), 255)];
   }
+  let standIn = false;
+  let props = [];
   function builder() {
     let list = [];
+    props = [];
     function add_(kind, x, y, z, w, h, d, yaw, color, material) {
-      list.push([kind, x, y, z, w, h, d, yaw, rgb(color), material]);
+      let s = [kind, x, y, z, w, h, d, yaw, rgb(color), material];
+      if (truthy(standIn)) {
+        s[10] = true;
+      }
+      list.push(s);
     }
-    return [add_, list];
+    return [add_, list, props];
   }
-  function floodlights(add__2, x_2, height, color_2) {
+  function prop(name_, x_2, y_2, z_2, yaw_2, size, color_2, simple) {
+    props.push([name_, x_2, y_2, z_2, yaw_2, size, rgb(color_2)]);
+    if (truthy(simple)) {
+      standIn = true;
+      simple();
+      standIn = false;
+    }
+  }
+  function floodlights(add__2, x_3, height, color_3) {
     for (let $t102 = [(-1), 1], $k102 = listy($t102) ? null : keysOf($t102), $n102 = ($k102 || $t102).length, $i102 = 0; $i102 < $n102; $i102++) { const _ = $k102 ? $k102[$i102] : $i102 + 1, sx = $k102 ? $t102[$k102[$i102]] : $t102[$i102];
       for (let $t103 = [(-1), 1], $k103 = listy($t103) ? null : keysOf($t103), $n103 = ($k103 || $t103).length, $i103 = 0; $i103 < $n103; $i103++) { const __2 = $k103 ? $k103[$i103] : $i103 + 1, sz = $k103 ? $t103[$k103[$i103]] : $t103[$i103];
-        add__2("cyl", mul(sx, x_2), div(height, 2), mul(sz, 6), 0.16, height, 0.16, 0, color_2, "metal");
-        add__2("box", mul(sx, (sub(x_2, 0.5))), add(height, 0.05), mul(sz, 6), 1.1, 0.12, 0.3, 0, color_2, "metal");
-        add__2("box", mul(sx, (sub(x_2, 0.9))), sub(height, 0.05), mul(sz, 6), 0.7, 0.1, 0.9, 0, 16774877, "glow");
+        prop("mast", mul(sx, x_3), 0, mul(sz, 6), ((sx > 0) ? 180 : 0), div(height, 6.4), color_3, function () {
+          add__2("cyl", mul(sx, x_3), div(height, 2), mul(sz, 6), 0.16, height, 0.16, 0, color_3, "metal");
+          add__2("box", mul(sx, (sub(x_3, 0.5))), add(height, 0.05), mul(sz, 6), 1.1, 0.12, 0.3, 0, color_3, "metal");
+          add__2("box", mul(sx, (sub(x_3, 0.9))), sub(height, 0.05), mul(sz, 6), 0.7, 0.1, 0.9, 0, 16774877, "glow");
+        });
       }
     }
   }
-  function plant(add__3, x_3, z_2, size) {
-    add__3("cyl", x_3, mul(0.3, size), z_2, mul(0.55, size), mul(0.6, size), mul(0.55, size), 0, 12146746, "matte");
-    for (let i = 0, $e104 = 4; i <= $e104; i += 1) {
-      let a = add(mul(i, 1.257), x_3);
-      add__3("ball", add(x_3, mul(mul(Math.cos(a), 0.22), size)), mul((add(0.95, mul(0.12, (mod(i, 3))))), size), add(z_2, mul(mul(Math.sin(a), 0.22), size)), mul(0.5, size), mul(0.75, size), mul(0.5, size), 0, ((mod(i, 2) === 0) ? 3112271 : 3970144), "leaf");
-    }
+  function plant(add__3, x_4, z_3, size_2) {
+    prop("plant", x_4, 0, z_3, mod((add(mul(x_4, 53), mul(z_3, 31))), 360), size_2, 12146746, function () {
+      add__3("cyl", x_4, mul(0.3, size_2), z_3, mul(0.55, size_2), mul(0.6, size_2), mul(0.55, size_2), 0, 12146746, "matte");
+      for (let i = 0, $e104 = 4; i <= $e104; i += 1) {
+        let a = add(mul(i, 1.257), x_4);
+        add__3("ball", add(x_4, mul(mul(Math.cos(a), 0.22), size_2)), mul((add(0.95, mul(0.12, (mod(i, 3))))), size_2), add(z_3, mul(mul(Math.sin(a), 0.22), size_2)), mul(0.5, size_2), mul(0.75, size_2), mul(0.5, size_2), 0, ((mod(i, 2) === 0) ? 3112271 : 3970144), "leaf");
+      }
+    });
   }
-  function bench(add__4, x_4, z_3, yaw_2, color_3) {
-    let long = (yaw_2 === 0);
-    add__4("box", x_4, 0.45, z_3, (truthy(long) ? 2.2 : 0.5), 0.09, (truthy(long) ? 0.5 : 2.2), 0, color_3, "wood");
-    for (let $t105 = [(-0.8), 0.8], $k105 = listy($t105) ? null : keysOf($t105), $n105 = ($k105 || $t105).length, $i105 = 0; $i105 < $n105; $i105++) { const __3 = $k105 ? $k105[$i105] : $i105 + 1, e = $k105 ? $t105[$k105[$i105]] : $t105[$i105];
-      add__4("box", add(x_4, ((truthy(long) ? e : 0))), 0.21, add(z_3, ((truthy(long) ? 0 : e))), 0.12, 0.42, 0.12, 0, 2831424, "metal");
-    }
+  function bench(add__4, x_5, z_4, yaw_3, color_4) {
+    let long = (yaw_3 === 0);
+    prop("bench", x_5, 0, z_4, yaw_3, 1, color_4, function () {
+      add__4("box", x_5, 0.45, z_4, (truthy(long) ? 2.2 : 0.5), 0.09, (truthy(long) ? 0.5 : 2.2), 0, color_4, "wood");
+      for (let $t105 = [(-0.8), 0.8], $k105 = listy($t105) ? null : keysOf($t105), $n105 = ($k105 || $t105).length, $i105 = 0; $i105 < $n105; $i105++) { const __3 = $k105 ? $k105[$i105] : $i105 + 1, e = $k105 ? $t105[$k105[$i105]] : $t105[$i105];
+        add__4("box", add(x_5, ((truthy(long) ? e : 0))), 0.21, add(z_4, ((truthy(long) ? 0 : e))), 0.12, 0.42, 0.12, 0, 2831424, "metal");
+      }
+    });
+    prop("bag", add(x_5, ((truthy(long) ? 0.6 : 0))), 0.5, add(z_4, ((truthy(long) ? 0 : 0.6))), add(yaw_3, 8), 1, ((x_5 > 0) ? 14964526 : 1871047));
+    prop("bottle", add(x_5, ((truthy(long) ? (-0.5) : 0.05))), 0.5, add(z_4, ((truthy(long) ? 0 : (-0.5)))), 0, 1, 5883890);
+  }
+  function sofa(add__5, x_6, y_3, z_5, wide, yaw_4, color_5) {
+    prop("sofa", x_6, y_3, z_5, yaw_4, div(wide, 2.6), color_5, function () {
+      let side = (Math.abs(Math.sin(L.math_rad(yaw_4))) > 0.5);
+      let dir = (truthy(side) ? Math.sin(L.math_rad(yaw_4)) : Math.cos(L.math_rad(yaw_4)));
+      add__5("box", x_6, add(y_3, 0.28), z_5, (truthy(side) ? 0.95 : wide), 0.48, (truthy(side) ? wide : 0.95), 0, color_5, "fabric");
+      add__5("box", add(x_6, ((truthy(side) ? mul(dir, 0.42) : 0))), add(y_3, 0.7), add(z_5, ((truthy(side) ? 0 : mul(dir, 0.42)))), (truthy(side) ? 0.24 : wide), 0.62, (truthy(side) ? wide : 0.24), 0, color_5, "fabric");
+    });
+  }
+  function stool(add__6, x_7, z_6, color_6) {
+    prop("stool", x_7, 0, z_6, 0, 1, color_6, function () {
+      add__6("cyl", x_7, 0.38, z_6, 0.4, 0.76, 0.4, 0, color_6, "matte");
+    });
+  }
+  function low(add__7, x_8, z_7, color_7) {
+    prop("table", x_8, 0, z_7, 0, 1, color_7, function () {
+      add__7("cyl", x_8, 0.25, z_7, 0.9, 0.5, 0.9, 0, color_7, "matte");
+    });
   }
   function club() {
-    let [add__5, list_2] = builder();
+    let [add__8, list_2, things] = builder();
     let W = 19, L_ = 17, H = 9;
-    for (let $t106 = [(-1), 1], $k106 = listy($t106) ? null : keysOf($t106), $n106 = ($k106 || $t106).length, $i106 = 0; $i106 < $n106; $i106++) { const __4 = $k106 ? $k106[$i106] : $i106 + 1, s = $k106 ? $t106[$k106[$i106]] : $t106[$i106];
-      add__5("box", mul(s, W), div(H, 2), 0, 0.3, H, mul(L_, 2), 0, 15984595, "matte");
-      add__5("box", mul(s, (sub(W, 0.17))), 1.3, 0, 0.06, 2.6, mul(L_, 2), 0, 14964526, "matte");
-      add__5("box", mul(s, (sub(W, 0.2))), 2.68, 0, 0.08, 0.16, mul(L_, 2), 0, 1192269, "matte");
-      add__5("box", 0, div(H, 2), mul(s, L_), mul(W, 2), H, 0.3, 0, ((s < 0) ? 1192269 : 15984595), "matte");
+    for (let $t106 = [(-1), 1], $k106 = listy($t106) ? null : keysOf($t106), $n106 = ($k106 || $t106).length, $i106 = 0; $i106 < $n106; $i106++) { const __4 = $k106 ? $k106[$i106] : $i106 + 1, s_2 = $k106 ? $t106[$k106[$i106]] : $t106[$i106];
+      add__8("box", mul(s_2, W), div(H, 2), 0, 0.3, H, mul(L_, 2), 0, 15984595, "matte");
+      add__8("box", mul(s_2, (sub(W, 0.17))), 1.3, 0, 0.06, 2.6, mul(L_, 2), 0, 14964526, "matte");
+      add__8("box", mul(s_2, (sub(W, 0.2))), 2.68, 0, 0.08, 0.16, mul(L_, 2), 0, 1192269, "matte");
+      add__8("box", 0, div(H, 2), mul(s_2, L_), mul(W, 2), H, 0.3, 0, ((s_2 < 0) ? 1192269 : 15984595), "matte");
     }
     for (let i_2 = 0, $e107 = 8; i_2 <= $e107; i_2 += 1) {
       let t = div(i_2, 8);
-      add__5("ball", add((-9), mul(18, t)), add(2.2, mul(3.6, Math.abs(Math.sin(mul(t, 7.2))))), add(neg(L_), 0.25), add(0.34, mul(0.5, t)), add(0.34, mul(0.5, t)), 0.12, 0, ((i_2 === 8) ? 14221118 : 16183266), "matte");
+      add__8("ball", add((-9), mul(18, t)), add(2.2, mul(3.6, Math.abs(Math.sin(mul(t, 7.2))))), add(neg(L_), 0.25), add(0.34, mul(0.5, t)), add(0.34, mul(0.5, t)), 0.12, 0, ((i_2 === 8) ? 14221118 : 16183266), "matte");
     }
-    add__5("cyl", 11.5, 5, add(neg(L_), 0.2), 4.6, 0.1, 4.6, 90, 14964526, "disc");
+    add__8("cyl", 11.5, 5, add(neg(L_), 0.2), 4.6, 0.1, 4.6, 90, 14964526, "disc");
     for (let i_3 = (-4), $e108 = 4; i_3 <= $e108; i_3 += 1) {
-      add__5("box", 0, sub(H, 0.25), mul(i_3, 3.9), mul(W, 2), 0.45, 0.3, 0, 12158034, "wood");
+      add__8("box", 0, sub(H, 0.25), mul(i_3, 3.9), mul(W, 2), 0.45, 0.3, 0, 12158034, "wood");
     }
-    add__5("box", 0, add(H, 0.1), 0, mul(W, 2), 0.2, mul(L_, 2), 0, 15325631, "wood");
-    for (let $t109 = [(-6.4), 6.4], $k109 = listy($t109) ? null : keysOf($t109), $n109 = ($k109 || $t109).length, $i109 = 0; $i109 < $n109; $i109++) { const __5 = $k109 ? $k109[$i109] : $i109 + 1, x_5 = $k109 ? $t109[$k109[$i109]] : $t109[$i109];
+    add__8("box", 0, add(H, 0.1), 0, mul(W, 2), 0.2, mul(L_, 2), 0, 15325631, "wood");
+    for (let $t109 = [(-6.4), 6.4], $k109 = listy($t109) ? null : keysOf($t109), $n109 = ($k109 || $t109).length, $i109 = 0; $i109 < $n109; $i109++) { const __5 = $k109 ? $k109[$i109] : $i109 + 1, x_9 = $k109 ? $t109[$k109[$i109]] : $t109[$i109];
       for (let i_4 = (-2), $e110 = 2; i_4 <= $e110; i_4 += 1) {
-        add__5("box", x_5, sub(H, 1.15), mul(i_4, 5.2), 0.35, 0.08, 3.6, 0, 16775920, "glow");
-        add__5("box", x_5, sub(H, 1.06), mul(i_4, 5.2), 0.45, 0.1, 3.7, 0, 2831424, "metal");
+        add__8("box", x_9, sub(H, 1.15), mul(i_4, 5.2), 0.35, 0.08, 3.6, 0, 16775920, "glow");
+        add__8("box", x_9, sub(H, 1.06), mul(i_4, 5.2), 0.45, 0.1, 3.7, 0, 2831424, "metal");
       }
     }
-    add__5("box", 16.6, 0.55, (-8), 1, 1.1, 6, 0, 12158034, "wood");
-    add__5("box", 16.6, 1.13, (-8), 1.2, 0.07, 6.2, 0, 1192269, "matte");
+    add__8("box", 16.6, 0.55, (-8), 1, 1.1, 6, 0, 12158034, "wood");
+    add__8("box", 16.6, 1.13, (-8), 1.2, 0.07, 6.2, 0, 1192269, "matte");
     for (let i_5 = 0, $e111 = 3; i_5 <= $e111; i_5 += 1) {
-      add__5("cyl", 15.4, 0.38, add((-10.2), mul(i_5, 1.45)), 0.4, 0.76, 0.4, 0, 14964526, "matte");
+      stool(add__8, 15.4, add((-10.2), mul(i_5, 1.45)), 14964526);
     }
-    for (let i_6 = 0, $e112 = 5; i_6 <= $e112; i_6 += 1) {
-      add__5("box", 18.3, add(2.2, mul((mod(i_6, 2)), 0.55)), add((-10.4), mul(i_6, 0.95)), 0.35, add(0.36, mul(0.1, (mod(i_6, 3)))), 0.3, 0, get(([14221118, 14964526, 16183266]), add(mod(i_6, 3), 1)), "matte");
+    prop("coffee", 16.7, 1.17, (-6.2), 90, 1, 14212578);
+    for (let i_6 = 0, $e112 = 2; i_6 <= $e112; i_6 += 1) {
+      prop("pendant", 16.4, 5.4, add((-10), mul(i_6, 2)), 0, 1, 1192269);
+      prop("glassware", 16.5, 1.17, add((-10.3), mul(i_6, 0.7)), 0, 1, 5883890);
     }
-    for (let $t113 = [4, 9], $k113 = listy($t113) ? null : keysOf($t113), $n113 = ($k113 || $t113).length, $i113 = 0; $i113 < $n113; $i113++) { const __6 = $k113 ? $k113[$i113] : $i113 + 1, z_4 = $k113 ? $t113[$k113[$i113]] : $t113[$i113];
-      add__5("box", 16.4, 0.3, z_4, 1, 0.45, 2.8, 0, 1871047, "fabric");
-      add__5("box", 16.95, 0.75, z_4, 0.3, 0.7, 2.8, 0, 1871047, "fabric");
-      add__5("cyl", 14.8, 0.25, z_4, 0.9, 0.5, 0.9, 0, 16183266, "matte");
+    for (let i_7 = 0, $e113 = 5; i_7 <= $e113; i_7 += 1) {
+      add__8("box", 18.3, add(2.2, mul((mod(i_7, 2)), 0.55)), add((-10.4), mul(i_7, 0.95)), 0.35, add(0.36, mul(0.1, (mod(i_7, 3)))), 0.3, 0, get(([14221118, 14964526, 16183266]), add(mod(i_7, 3), 1)), "matte");
     }
-    for (let $t114 = [[17.6, 1], [17.6, 12.6], [(-17.6), (-14)], [(-17.6), 14], [17.6, (-14.6)]], $k114 = listy($t114) ? null : keysOf($t114), $n114 = ($k114 || $t114).length, $i114 = 0; $i114 < $n114; $i114++) { const __7 = $k114 ? $k114[$i114] : $i114 + 1, p = $k114 ? $t114[$k114[$i114]] : $t114[$i114];
-      plant(add__5, p[0], p[1], 1.25);
+    for (let $t114 = [4, 9], $k114 = listy($t114) ? null : keysOf($t114), $n114 = ($k114 || $t114).length, $i114 = 0; $i114 < $n114; $i114++) { const __6 = $k114 ? $k114[$i114] : $i114 + 1, z_8 = $k114 ? $t114[$k114[$i114]] : $t114[$i114];
+      sofa(add__8, 16.4, 0, z_8, 2.8, 90, 1871047);
+      low(add__8, 14.8, z_8, 16183266);
     }
-    for (let i_7 = 0, $e115 = 6; i_7 <= $e115; i_7 += 1) {
-      add__5("ball", add(neg(W), 0.35), 4.6, add((-7.5), mul(i_7, 2.5)), 0.1, 1, 0.8, 0, get(([14964526, 1871047, 14221118, 1192269]), add(mod(i_7, 4), 1)), "matte");
-      add__5("box", add(neg(W), 0.35), 3.9, add((-7.5), mul(i_7, 2.5)), 0.08, 0.5, 0.12, 0, 2831424, "matte");
+    for (let $t115 = [[17.6, 1], [17.6, 12.6], [(-17.6), (-14)], [(-17.6), 14], [17.6, (-14.6)]], $k115 = listy($t115) ? null : keysOf($t115), $n115 = ($k115 || $t115).length, $i115 = 0; $i115 < $n115; $i115++) { const __7 = $k115 ? $k115[$i115] : $i115 + 1, p = $k115 ? $t115[$k115[$i115]] : $t115[$i115];
+      plant(add__8, p[0], p[1], 1.25);
     }
-    bench(add__5, (-7.2), 0, 90, 12158034);
-    bench(add__5, 7.2, 3.2, 90, 12158034);
-    return { "id": "club", "shapes": list_2, "turf": rgb(2060210), "floor": rgb(9344925), "frame": rgb(1779251), "sky": rgb(15327958), "horizon": rgb(15985369), "sunAt": [0.25, 1, 0.3], "sun": rgb(16774370), "sunPower": 1.5, "fill": 1.45, "haze": 0.0008, "clock": 13, "lamps": [[(-6.4), 7.6, (-5.2)], [(-6.4), 7.6, 5.2], [6.4, 7.6, (-5.2)], [6.4, 7.6, 5.2]], "indoor": true, "crowd": 0, "sea": false };
+    for (let i_8 = 0, $e116 = 6; i_8 <= $e116; i_8 += 1) {
+      let paint = get(([14964526, 1871047, 14221118, 1192269]), add(mod(i_8, 4), 1));
+      prop("wallracket", add(neg(W), 0.35), 4.4, add((-7.5), mul(i_8, 2.5)), 90, 3.6, paint, function () {
+        add__8("ball", add(neg(W), 0.35), 4.6, add((-7.5), mul(i_8, 2.5)), 0.1, 1, 0.8, 0, paint, "matte");
+        add__8("box", add(neg(W), 0.35), 3.9, add((-7.5), mul(i_8, 2.5)), 0.08, 0.5, 0.12, 0, 2831424, "matte");
+      });
+    }
+    bench(add__8, (-7.2), 0, 90, 12158034);
+    bench(add__8, 7.2, 3.2, 90, 12158034);
+    return { "id": "club", "shapes": list_2, "props": things, "turf": rgb(2060210), "floor": rgb(9344925), "frame": rgb(1779251), "sky": rgb(15327958), "horizon": rgb(15985369), "sunAt": [0.25, 1, 0.3], "sun": rgb(16774370), "sunPower": 1.5, "fill": 1.45, "haze": 0.0008, "clock": 13, "lamps": [[(-6.4), 7.6, (-5.2)], [(-6.4), 7.6, 5.2], [6.4, 7.6, (-5.2)], [6.4, 7.6, 5.2]], "indoor": true, "crowd": 0, "sea": false };
   }
-  function palm(add__6, x_6, z_5, h_2) {
-    for (let i_8 = 0, $e116 = 4; i_8 <= $e116; i_8 += 1) {
-      add__6("cyl", add(x_6, mul(mul(mul(0.12, i_8), i_8), 0.35)), div(mul(h_2, (add(i_8, 0.5))), 5), z_5, sub(0.34, mul(0.03, i_8)), add(div(h_2, 5), 0.08), sub(0.34, mul(0.03, i_8)), 0, ((mod(i_8, 2) === 0) ? 9069122 : 8083001), "wood");
-    }
-    let tx = add(add(x_6, mul(mul(0.12, 16), 0.35)), 0.1);
-    for (let i_9 = 0, $e117 = 8; i_9 <= $e117; i_9 += 1) {
-      let a_2 = mul(i_9, 40);
-      let c = Math.cos(L.math_rad(a_2)), s_2 = Math.sin(L.math_rad(a_2));
-      add__6("ball", add(tx, mul(c, 1)), add(h_2, 0.12), sub(z_5, mul(s_2, 1)), 2.2, 0.16, 0.55, a_2, ((mod(i_9, 2) === 0) ? 4161355 : 3107653), "leaf");
-      add__6("ball", add(tx, mul(c, 2)), sub(h_2, 0.35), sub(z_5, mul(s_2, 2)), 1.3, 0.14, 0.42, a_2, 3634506, "leaf");
-    }
+  function palm(add__9, x_10, z_9, h_2) {
+    prop("palm", x_10, 0, z_9, mod((add(mul(x_10, 71), mul(z_9, 37))), 360), div(h_2, 8), 9069122, function () {
+      for (let i_9 = 0, $e117 = 4; i_9 <= $e117; i_9 += 1) {
+        add__9("cyl", add(x_10, mul(mul(mul(0.12, i_9), i_9), 0.35)), div(mul(h_2, (add(i_9, 0.5))), 5), z_9, sub(0.34, mul(0.03, i_9)), add(div(h_2, 5), 0.08), sub(0.34, mul(0.03, i_9)), 0, ((mod(i_9, 2) === 0) ? 9069122 : 8083001), "wood");
+      }
+      let tx = add(add(x_10, mul(mul(0.12, 16), 0.35)), 0.1);
+      for (let i_10 = 0, $e118 = 8; i_10 <= $e118; i_10 += 1) {
+        let a_2 = mul(i_10, 40);
+        let c = Math.cos(L.math_rad(a_2)), s_3 = Math.sin(L.math_rad(a_2));
+        add__9("ball", add(tx, mul(c, 1)), add(h_2, 0.12), sub(z_9, mul(s_3, 1)), 2.2, 0.16, 0.55, a_2, ((mod(i_10, 2) === 0) ? 4161355 : 3107653), "leaf");
+        add__9("ball", add(tx, mul(c, 2)), sub(h_2, 0.35), sub(z_9, mul(s_3, 2)), 1.3, 0.14, 0.42, a_2, 3634506, "leaf");
+      }
+    });
   }
   function sunset() {
-    let [add__7, list_3] = builder();
-    add__7("box", 0, (-0.22), 0, 34, 0.3, 40, 0, 14267530, "concrete");
-    add__7("box", 0, (-0.7), 0, 60, 0.8, 70, 0, 14925196, "matte");
-    for (let $t118 = [(-1), 1], $k118 = listy($t118) ? null : keysOf($t118), $n118 = ($k118 || $t118).length, $i118 = 0; $i118 < $n118; $i118++) { const __8 = $k118 ? $k118[$i118] : $i118 + 1, s_3 = $k118 ? $t118[$k118[$i118]] : $t118[$i118];
-      add__7("box", mul(s_3, 16.5), 0.45, 0, 0.4, 0.9, 38, 0, 16248804, "matte");
-      add__7("box", mul(s_3, 16.5), 1.15, 0, 0.9, 0.7, 36, 0, 4885074, "leaf");
+    let [add__10, list_3, things_2] = builder();
+    add__10("box", 0, (-0.22), 0, 34, 0.3, 40, 0, 14267530, "concrete");
+    add__10("box", 0, (-0.7), 0, 60, 0.8, 70, 0, 14925196, "matte");
+    for (let $t119 = [(-1), 1], $k119 = listy($t119) ? null : keysOf($t119), $n119 = ($k119 || $t119).length, $i119 = 0; $i119 < $n119; $i119++) { const __8 = $k119 ? $k119[$i119] : $i119 + 1, s_4 = $k119 ? $t119[$k119[$i119]] : $t119[$i119];
+      add__10("box", mul(s_4, 16.5), 0.45, 0, 0.4, 0.9, 38, 0, 16248804, "matte");
+      add__10("box", mul(s_4, 16.5), 1.15, 0, 0.9, 0.7, 36, 0, 4885074, "leaf");
     }
-    add__7("box", 0, 0.45, 19.5, 33, 0.9, 0.4, 0, 16248804, "matte");
-    add__7("box", 0, 2, 25, 20, 4, 6, 0, 16248804, "matte");
-    add__7("box", 0, 4.15, 25, 21.4, 0.3, 7.4, 0, 13000764, "matte");
-    for (let i_10 = (-3), $e119 = 3; i_10 <= $e119; i_10 += 1) {
-      add__7("box", mul(i_10, 2.7), 1.5, 21.95, 1.6, 2.4, 0.08, 0, 16767392, "glow");
-      add__7("box", mul(i_10, 2.7), 2.78, 21.9, 1.9, 0.14, 0.2, 0, 13000764, "matte");
+    add__10("box", 0, 0.45, 19.5, 33, 0.9, 0.4, 0, 16248804, "matte");
+    add__10("box", 0, 2, 25, 20, 4, 6, 0, 16248804, "matte");
+    add__10("box", 0, 4.15, 25, 21.4, 0.3, 7.4, 0, 13000764, "matte");
+    for (let i_11 = (-3), $e120 = 3; i_11 <= $e120; i_11 += 1) {
+      add__10("box", mul(i_11, 2.7), 1.5, 21.95, 1.6, 2.4, 0.08, 0, 16767392, "glow");
+      add__10("box", mul(i_11, 2.7), 2.78, 21.9, 1.9, 0.14, 0.2, 0, 13000764, "matte");
     }
-    for (let $t120 = [[12.6, (-9)], [12.9, (-2)], [12.6, 6], [(-12.6), 9], [(-12.9), 1.5]], $k120 = listy($t120) ? null : keysOf($t120), $n120 = ($k120 || $t120).length, $i120 = 0; $i120 < $n120; $i120++) { const __9 = $k120 ? $k120[$i120] : $i120 + 1, p_2 = $k120 ? $t120[$k120[$i120]] : $t120[$i120];
-      add__7("cyl", p_2[0], 1.2, p_2[1], 0.08, 2.4, 0.08, 0, 16248804, "metal");
-      add__7("cone", p_2[0], 2.55, p_2[1], 2.9, 0.75, 2.9, 0, ((p_2[1] > 0) ? 14964526 : 15906116), "fabric");
-      add__7("cyl", p_2[0], 0.4, p_2[1], 0.9, 0.8, 0.9, 0, 12158034, "wood");
-      for (let $t121 = [(-1), 1], $k121 = listy($t121) ? null : keysOf($t121), $n121 = ($k121 || $t121).length, $i121 = 0; $i121 < $n121; $i121++) { const __10 = $k121 ? $k121[$i121] : $i121 + 1, e_2 = $k121 ? $t121[$k121[$i121]] : $t121[$i121];
-        add__7("cyl", add(p_2[0], mul(e_2, 0.95)), 0.24, add(p_2[1], 0.2), 0.42, 0.48, 0.42, 0, 1871047, "fabric");
+    for (let $t121 = [[12.6, (-9)], [12.9, (-2)], [12.6, 6], [(-12.6), 9], [(-12.9), 1.5]], $k121 = listy($t121) ? null : keysOf($t121), $n121 = ($k121 || $t121).length, $i121 = 0; $i121 < $n121; $i121++) { const __9 = $k121 ? $k121[$i121] : $i121 + 1, p_2 = $k121 ? $t121[$k121[$i121]] : $t121[$i121];
+      let cloth = ((p_2[1] > 0) ? 14964526 : 15906116);
+      prop("umbrella", p_2[0], 0, p_2[1], mul(p_2[1], 20), 1, cloth, function () {
+        add__10("cyl", p_2[0], 1.2, p_2[1], 0.08, 2.4, 0.08, 0, 16248804, "metal");
+        add__10("cone", p_2[0], 2.55, p_2[1], 2.9, 0.75, 2.9, 0, cloth, "fabric");
+        add__10("cyl", p_2[0], 0.4, p_2[1], 0.9, 0.8, 0.9, 0, 12158034, "wood");
+      });
+      for (let $t122 = [(-1), 1], $k122 = listy($t122) ? null : keysOf($t122), $n122 = ($k122 || $t122).length, $i122 = 0; $i122 < $n122; $i122++) { const __10 = $k122 ? $k122[$i122] : $i122 + 1, e_2 = $k122 ? $t122[$k122[$i122]] : $t122[$i122];
+        prop("chair", add(p_2[0], mul(e_2, 0.95)), 0, add(p_2[1], 0.2), add(mul(e_2, 90), 6), 1, 1871047, function () {
+          add__10("cyl", add(p_2[0], mul(e_2, 0.95)), 0.24, add(p_2[1], 0.2), 0.42, 0.48, 0.42, 0, 1871047, "fabric");
+        });
       }
     }
-    for (let $t122 = [[(-14.8), (-15), 7.6], [(-11), (-18), 9], [13.6, (-17), 8.4], [15.2, (-11.5), 7], [9, (-20), 10], [(-15.2), 13, 7.4], [14.8, 13.5, 8]], $k122 = listy($t122) ? null : keysOf($t122), $n122 = ($k122 || $t122).length, $i122 = 0; $i122 < $n122; $i122++) { const __11 = $k122 ? $k122[$i122] : $i122 + 1, p_3 = $k122 ? $t122[$k122[$i122]] : $t122[$i122];
-      palm(add__7, p_3[0], p_3[1], p_3[2]);
+    for (let $t123 = [[(-14.8), (-15), 7.6], [(-11), (-18), 9], [13.6, (-17), 8.4], [15.2, (-11.5), 7], [9, (-20), 10], [(-15.2), 13, 7.4], [14.8, 13.5, 8]], $k123 = listy($t123) ? null : keysOf($t123), $n123 = ($k123 || $t123).length, $i123 = 0; $i123 < $n123; $i123++) { const __11 = $k123 ? $k123[$i123] : $i123 + 1, p_3 = $k123 ? $t123[$k123[$i123]] : $t123[$i123];
+      palm(add__10, p_3[0], p_3[1], p_3[2]);
     }
-    add__7("ball", (-95), (-4), (-150), 130, 34, 60, 0, 10116963, "matte");
-    add__7("ball", (-40), (-5), (-185), 90, 24, 50, 0, 11563114, "matte");
-    add__7("ball", 120, (-5), (-170), 110, 26, 50, 0, 11036778, "matte");
-    for (let $t123 = [[22, (-95)], [38, (-120)], [(-18), (-110)]], $k123 = listy($t123) ? null : keysOf($t123), $n123 = ($k123 || $t123).length, $i123 = 0; $i123 < $n123; $i123++) { const __12 = $k123 ? $k123[$i123] : $i123 + 1, p_4 = $k123 ? $t123[$k123[$i123]] : $t123[$i123];
-      add__7("ball", p_4[0], (-0.2), p_4[1], 5, 1.1, 1.7, 0, 16248804, "matte");
-      add__7("cone", add(p_4[0], 0.3), 3.4, p_4[1], 2.8, 6.4, 0.2, 0, 16774370, "matte");
+    add__10("ball", (-95), (-4), (-150), 130, 34, 60, 0, 10116963, "matte");
+    add__10("ball", (-40), (-5), (-185), 90, 24, 50, 0, 11563114, "matte");
+    add__10("ball", 120, (-5), (-170), 110, 26, 50, 0, 11036778, "matte");
+    for (let $t124 = [[22, (-95)], [38, (-120)], [(-18), (-110)]], $k124 = listy($t124) ? null : keysOf($t124), $n124 = ($k124 || $t124).length, $i124 = 0; $i124 < $n124; $i124++) { const __12 = $k124 ? $k124[$i124] : $i124 + 1, p_4 = $k124 ? $t124[$k124[$i124]] : $t124[$i124];
+      prop("boat", p_4[0], (-0.5), p_4[1], mod(mul(p_4[0], 9), 40), 1, 16248804, function () {
+        add__10("ball", p_4[0], (-0.2), p_4[1], 5, 1.1, 1.7, 0, 16248804, "matte");
+        add__10("cone", add(p_4[0], 0.3), 3.4, p_4[1], 2.8, 6.4, 0.2, 0, 16774370, "matte");
+      });
     }
-    floodlights(add__7, 6.6, 6.4, 2831424);
-    bench(add__7, 7.4, 0, 90, 12158034);
-    bench(add__7, (-7.4), 3, 90, 12158034);
-    return { "id": "sunset", "shapes": list_3, "turf": rgb(2785208), "floor": rgb(13608572), "frame": rgb(2308170), "sky": rgb(5926832), "horizon": rgb(16757626), "sunAt": [(-0.55), 0.3, (-0.85)], "sun": rgb(16760710), "sunPower": 2.6, "fill": 1.15, "haze": 0.0022, "clock": 17.7, "lamps": [], "indoor": false, "crowd": 0, "sea": true };
+    floodlights(add__10, 6.6, 6.4, 2831424);
+    bench(add__10, 7.4, 0, 90, 12158034);
+    bench(add__10, (-7.4), 3, 90, 12158034);
+    return { "id": "sunset", "shapes": list_3, "props": things_2, "turf": rgb(2785208), "floor": rgb(13608572), "frame": rgb(2308170), "sky": rgb(5926832), "horizon": rgb(16757626), "sunAt": [(-0.55), 0.3, (-0.85)], "sun": rgb(16760710), "sunPower": 2.6, "fill": 1.15, "haze": 0.0022, "clock": 17.7, "lamps": [], "indoor": false, "crowd": 0, "sea": true };
   }
   function rooftop() {
-    let [add__8, list_4] = builder();
-    add__8("box", 0, (-0.35), 0, 30, 0.6, 32, 0, 4869987, "concrete");
-    add__8("box", 0, (-30.6), 0, 30, 60, 32, 0, 3752026, "concrete");
-    for (let i_11 = (-7), $e124 = 7; i_11 <= $e124; i_11 += 1) {
-      add__8("box", mul(i_11, 2), (-0.04), 12.6, 1.94, 0.06, 6.6, 0, ((mod(i_11, 2) === 0) ? 10251077 : 11040336), "wood");
+    let [add__11, list_4, things_3] = builder();
+    add__11("box", 0, (-0.35), 0, 30, 0.6, 32, 0, 4869987, "concrete");
+    add__11("box", 0, (-30.6), 0, 30, 60, 32, 0, 3752026, "concrete");
+    for (let i_12 = (-7), $e125 = 7; i_12 <= $e125; i_12 += 1) {
+      add__11("box", mul(i_12, 2), (-0.04), 12.6, 1.94, 0.06, 6.6, 0, ((mod(i_12, 2) === 0) ? 10251077 : 11040336), "wood");
     }
-    for (let $t125 = [(-1), 1], $k125 = listy($t125) ? null : keysOf($t125), $n125 = ($k125 || $t125).length, $i125 = 0; $i125 < $n125; $i125++) { const __13 = $k125 ? $k125[$i125] : $i125 + 1, s_4 = $k125 ? $t125[$k125[$i125]] : $t125[$i125];
-      add__8("box", mul(s_4, 14.8), 0.3, 0, 0.4, 0.7, 32, 0, 5988728, "concrete");
-      add__8("box", mul(s_4, 14.6), 0.7, 0, 0.05, 0.05, 31, 0, 16758629, "glow");
-      add__8("box", 0, 0.3, mul(s_4, 15.8), 30, 0.7, 0.4, 0, 5988728, "concrete");
-      add__8("box", 0, 0.7, mul(s_4, 15.6), 29, 0.05, 0.05, 0, 16758629, "glow");
+    for (let $t126 = [(-1), 1], $k126 = listy($t126) ? null : keysOf($t126), $n126 = ($k126 || $t126).length, $i126 = 0; $i126 < $n126; $i126++) { const __13 = $k126 ? $k126[$i126] : $i126 + 1, s_5 = $k126 ? $t126[$k126[$i126]] : $t126[$i126];
+      add__11("box", mul(s_5, 14.8), 0.3, 0, 0.4, 0.7, 32, 0, 5988728, "concrete");
+      add__11("box", mul(s_5, 14.6), 0.7, 0, 0.05, 0.05, 31, 0, 16758629, "glow");
+      add__11("box", 0, 0.3, mul(s_5, 15.8), 30, 0.7, 0.4, 0, 5988728, "concrete");
+      add__11("box", 0, 0.7, mul(s_5, 15.6), 29, 0.05, 0.05, 0, 16758629, "glow");
     }
-    for (let $t126 = [(-11), 11], $k126 = listy($t126) ? null : keysOf($t126), $n126 = ($k126 || $t126).length, $i126 = 0; $i126 < $n126; $i126++) { const __14 = $k126 ? $k126[$i126] : $i126 + 1, x_7 = $k126 ? $t126[$k126[$i126]] : $t126[$i126];
-      for (let i_12 = 0, $e127 = 1; i_12 <= $e127; i_12 += 1) {
-        add__8("cyl", x_7, 1.9, add((-13), mul(i_12, 26)), 0.09, 3.8, 0.09, 0, 2831424, "metal");
+    for (let $t127 = [(-11), 11], $k127 = listy($t127) ? null : keysOf($t127), $n127 = ($k127 || $t127).length, $i127 = 0; $i127 < $n127; $i127++) { const __14 = $k127 ? $k127[$i127] : $i127 + 1, x_11 = $k127 ? $t127[$k127[$i127]] : $t127[$i127];
+      for (let i_13 = 0, $e128 = 1; i_13 <= $e128; i_13 += 1) {
+        add__11("cyl", x_11, 1.9, add((-13), mul(i_13, 26)), 0.09, 3.8, 0.09, 0, 2831424, "metal");
       }
-      for (let i_13 = 0, $e128 = 18; i_13 <= $e128; i_13 += 1) {
-        let t_2 = div(i_13, 18);
-        add__8("ball", x_7, sub(3.75, mul(mul(mul(1.1, 4), t_2), (sub(1, t_2)))), add((-13), mul(26, t_2)), 0.16, 0.2, 0.16, 0, 16765834, "glow");
+      for (let i_14 = 0, $e129 = 18; i_14 <= $e129; i_14 += 1) {
+        let t_2 = div(i_14, 18);
+        add__11("ball", x_11, sub(3.75, mul(mul(mul(1.1, 4), t_2), (sub(1, t_2)))), add((-13), mul(26, t_2)), 0.16, 0.2, 0.16, 0, 16765834, "glow");
       }
+      prop("cable", x_11, 3.85, 0, 0, 1, 2106940);
     }
-    for (let $t129 = [11, 14], $k129 = listy($t129) ? null : keysOf($t129), $n129 = ($k129 || $t129).length, $i129 = 0; $i129 < $n129; $i129++) { const __15 = $k129 ? $k129[$i129] : $i129 + 1, z_6 = $k129 ? $t129[$k129[$i129]] : $t129[$i129];
-      for (let $t130 = [(-8), (-4.6), 4.6, 8], $k130 = listy($t130) ? null : keysOf($t130), $n130 = ($k130 || $t130).length, $i130 = 0; $i130 < $n130; $i130++) { const __16 = $k130 ? $k130[$i130] : $i130 + 1, x_8 = $k130 ? $t130[$k130[$i130]] : $t130[$i130];
-        add__8("box", x_8, 0.28, z_6, 2.6, 0.5, 0.9, 0, 8011629, "fabric");
-        add__8("box", x_8, 0.7, add(z_6, 0.42), 2.6, 0.6, 0.2, 0, 8011629, "fabric");
-      }
-    }
-    add__8("box", 0, 0.55, 14.4, 4, 1.1, 0.9, 0, 11040336, "wood");
-    add__8("box", 0, 1.14, 14.4, 4.2, 0.07, 1.1, 0, 2106940, "matte");
-    add__8("box", 0, 0.4, 13.93, 3.8, 0.05, 0.04, 0, 16740193, "glow");
-    for (let $t131 = [[13, (-10)], [(-13), (-6)], [13, 5], [(-13), 8]], $k131 = listy($t131) ? null : keysOf($t131), $n131 = ($k131 || $t131).length, $i131 = 0; $i131 < $n131; $i131++) { const __17 = $k131 ? $k131[$i131] : $i131 + 1, p_5 = $k131 ? $t131[$k131[$i131]] : $t131[$i131];
-      add__8("box", p_5[0], 0.35, p_5[1], 1.4, 0.7, 3.4, 0, 3094094, "concrete");
-      for (let i_14 = (-1), $e132 = 1; i_14 <= $e132; i_14 += 1) {
-        add__8("ball", p_5[0], 0.95, add(p_5[1], i_14), 1.2, 0.8, 1.2, 0, ((i_14 === 0) ? 4164194 : 3110224), "leaf");
+    for (let $t130 = [11, 14], $k130 = listy($t130) ? null : keysOf($t130), $n130 = ($k130 || $t130).length, $i130 = 0; $i130 < $n130; $i130++) { const __15 = $k130 ? $k130[$i130] : $i130 + 1, z_10 = $k130 ? $t130[$k130[$i130]] : $t130[$i130];
+      for (let $t131 = [(-8), (-4.6), 4.6, 8], $k131 = listy($t131) ? null : keysOf($t131), $n131 = ($k131 || $t131).length, $i131 = 0; $i131 < $n131; $i131++) { const __16 = $k131 ? $k131[$i131] : $i131 + 1, x_12 = $k131 ? $t131[$k131[$i131]] : $t131[$i131];
+        sofa(add__11, x_12, 0, z_10, 2.6, 0, 8011629);
       }
     }
-    for (let $t133 = [[(-11), (-13.4)], [10.5, (-13.6)]], $k133 = listy($t133) ? null : keysOf($t133), $n133 = ($k133 || $t133).length, $i133 = 0; $i133 < $n133; $i133++) { const __18 = $k133 ? $k133[$i133] : $i133 + 1, p_6 = $k133 ? $t133[$k133[$i133]] : $t133[$i133];
-      add__8("box", p_6[0], 0.7, p_6[1], 2.4, 1.4, 1.6, 0, 7173260, "metal");
-      add__8("cyl", p_6[0], 1.5, p_6[1], 1, 0.16, 1, 0, 4869987, "metal");
+    for (let $t132 = [(-6.3), 6.3], $k132 = listy($t132) ? null : keysOf($t132), $n132 = ($k132 || $t132).length, $i132 = 0; $i132 < $n132; $i132++) { const __17 = $k132 ? $k132[$i132] : $i132 + 1, x_13 = $k132 ? $t132[$k132[$i132]] : $t132[$i132];
+      low(add__11, x_13, 12.6, 16183266);
+    }
+    for (let i_15 = (-1), $e133 = 1; i_15 <= $e133; i_15 += 1) {
+      stool(add__11, mul(i_15, 1.2), 13.3, 16740193);
+      prop("glassware", mul(i_15, 1.1), 1.18, 14.4, 0, 1, 16758629);
+    }
+    add__11("box", 0, 0.55, 14.4, 4, 1.1, 0.9, 0, 11040336, "wood");
+    add__11("box", 0, 1.14, 14.4, 4.2, 0.07, 1.1, 0, 2106940, "matte");
+    add__11("box", 0, 0.4, 13.93, 3.8, 0.05, 0.04, 0, 16740193, "glow");
+    for (let $t134 = [[13, (-10)], [(-13), (-6)], [13, 5], [(-13), 8]], $k134 = listy($t134) ? null : keysOf($t134), $n134 = ($k134 || $t134).length, $i134 = 0; $i134 < $n134; $i134++) { const __18 = $k134 ? $k134[$i134] : $i134 + 1, p_5 = $k134 ? $t134[$k134[$i134]] : $t134[$i134];
+      add__11("box", p_5[0], 0.35, p_5[1], 1.4, 0.7, 3.4, 0, 3094094, "concrete");
+      for (let i_16 = (-1), $e135 = 1; i_16 <= $e135; i_16 += 1) {
+        prop("shrub", p_5[0], 0.62, add(p_5[1], i_16), add(mul(i_16, 77), mul(p_5[1], 20)), 1, 4164194, function () {
+          add__11("ball", p_5[0], 0.95, add(p_5[1], i_16), 1.2, 0.8, 1.2, 0, ((i_16 === 0) ? 4164194 : 3110224), "leaf");
+        });
+      }
+    }
+    for (let $t136 = [[(-11), (-13.4)], [10.5, (-13.6)]], $k136 = listy($t136) ? null : keysOf($t136), $n136 = ($k136 || $t136).length, $i136 = 0; $i136 < $n136; $i136++) { const __19 = $k136 ? $k136[$i136] : $i136 + 1, p_6 = $k136 ? $t136[$k136[$i136]] : $t136[$i136];
+      prop("vent", p_6[0], 0, p_6[1], 0, 1, 7173260, function () {
+        add__11("box", p_6[0], 0.7, p_6[1], 2.4, 1.4, 1.6, 0, 7173260, "metal");
+        add__11("cyl", p_6[0], 1.5, p_6[1], 1, 0.16, 1, 0, 4869987, "metal");
+      });
     }
     rng = 91;
-    for (let ring = 0, $e134 = 2; ring <= $e134; ring += 1) {
+    for (let ring = 0, $e137 = 2; ring <= $e137; ring += 1) {
       let count = add(14, mul(ring, 6));
-      for (let i_15 = 0, $e135 = sub(count, 1); i_15 <= $e135; i_15 += 1) {
-        let a_3 = mul(mul(div((add(i_15, mul(0.35, r()))), count), 2), Math.PI);
+      for (let i_17 = 0, $e138 = sub(count, 1); i_17 <= $e138; i_17 += 1) {
+        let a_3 = mul(mul(div((add(i_17, mul(0.35, r()))), count), 2), Math.PI);
         let far = add(add(48, mul(ring, 38)), mul(r(), 14));
         let w_2 = add(11, mul(r(), 9)), d_2 = add(11, mul(r(), 9)), h_3 = add(38, mul(r(), (add(30, mul(ring, 26)))));
-        let x_9 = mul(Math.cos(a_3), far), z_7 = mul(Math.sin(a_3), far), yaw_3 = mul(Math.floor(mul(r(), 4)), 15);
+        let x_14 = mul(Math.cos(a_3), far), z_11 = mul(Math.sin(a_3), far), yaw_5 = mul(Math.floor(mul(r(), 4)), 15);
         let shade = get(([2896466, 3422814, 2567498, 4014440]), add(Math.floor(mul(r(), 4)), 1));
-        add__8("box", x_9, sub(div(h_3, 2), 34), z_7, w_2, h_3, d_2, yaw_3, shade, "city");
+        add__11("box", x_14, sub(div(h_3, 2), 34), z_11, w_2, h_3, d_2, yaw_5, shade, "city");
         if ((r() < 0.4)) {
-          add__8("box", x_9, add(sub(h_3, 34), 1.4), z_7, mul(w_2, 0.45), 2.8, mul(d_2, 0.45), yaw_3, shade, "matte");
+          add__11("box", x_14, add(sub(h_3, 34), 1.4), z_11, mul(w_2, 0.45), 2.8, mul(d_2, 0.45), yaw_5, shade, "matte");
         }
         if ((r() < 0.25)) {
-          add__8("cyl", x_9, add(sub(h_3, 34), 5), z_7, 0.3, 8, 0.3, 0, 9146541, "metal");
-          add__8("ball", x_9, add(sub(h_3, 34), 9.2), z_7, 0.7, 0.7, 0.7, 0, 16732487, "glow");
+          add__11("cyl", x_14, add(sub(h_3, 34), 5), z_11, 0.3, 8, 0.3, 0, 9146541, "metal");
+          add__11("ball", x_14, add(sub(h_3, 34), 9.2), z_11, 0.7, 0.7, 0.7, 0, 16732487, "glow");
         }
       }
     }
-    floodlights(add__8, 6.6, 6.2, 2106940);
-    bench(add__8, 7.4, 0, 90, 11040336);
-    bench(add__8, (-7.4), (-3), 90, 11040336);
-    return { "id": "rooftop", "shapes": list_4, "turf": rgb(6963104), "floor": rgb(5067368), "frame": rgb(1317422), "sky": rgb(1317440), "horizon": rgb(14117752), "sunAt": [0.5, 0.75, 0.25], "sun": rgb(16771535), "sunPower": 1.7, "fill": 1.05, "haze": 0.0035, "clock": 18.6, "lamps": [[(-5.7), 6.1, (-6)], [(-5.7), 6.1, 6], [5.7, 6.1, (-6)], [5.7, 6.1, 6]], "indoor": false, "crowd": 0, "sea": false };
+    floodlights(add__11, 6.6, 6.2, 2106940);
+    bench(add__11, 7.4, 0, 90, 11040336);
+    bench(add__11, (-7.4), (-3), 90, 11040336);
+    return { "id": "rooftop", "shapes": list_4, "props": things_3, "turf": rgb(6963104), "floor": rgb(5067368), "frame": rgb(1317422), "sky": rgb(1317440), "horizon": rgb(14117752), "sunAt": [0.5, 0.75, 0.25], "sun": rgb(16771535), "sunPower": 1.7, "fill": 1.05, "haze": 0.0035, "clock": 18.6, "lamps": [[(-5.7), 6.1, (-6)], [(-5.7), 6.1, 6], [5.7, 6.1, (-6)], [5.7, 6.1, 6]], "indoor": false, "crowd": 0, "sea": false };
   }
   function arena() {
-    let [add__9, list_5] = builder();
+    let [add__12, list_5, things_4] = builder();
     rng = 33;
     let crowd = 0;
     let shirts = [14964526, 15906116, 1871047, 16183266, 3122810, 14045050, 8019920];
-    function stand(x_10, z_8, along, length_, rows, dir) {
-      for (let row = 0, $e136 = sub(rows, 1); row <= $e136; row += 1) {
-        let out = mul(row, 0.95), y_2 = add(0.5, mul(row, 0.5));
-        let px = ((along === "z") ? add(x_10, mul(dir, out)) : x_10), pz = ((along === "z") ? z_8 : add(z_8, mul(dir, out)));
-        add__9("box", px, div(y_2, 2), pz, ((along === "z") ? 0.95 : length_), y_2, ((along === "z") ? length_ : 0.95), 0, ((mod(row, 2) === 0) ? 1845832 : 2175573), "concrete");
+    function stand(x_15, z_12, along, length_, rows, dir_2) {
+      for (let row = 0, $e139 = sub(rows, 1); row <= $e139; row += 1) {
+        let out = mul(row, 0.95), y_4 = add(0.5, mul(row, 0.5));
+        let px = ((along === "z") ? add(x_15, mul(dir_2, out)) : x_15), pz = ((along === "z") ? z_12 : add(z_12, mul(dir_2, out)));
+        add__12("box", px, div(y_4, 2), pz, ((along === "z") ? 0.95 : length_), y_4, ((along === "z") ? length_ : 0.95), 0, ((mod(row, 2) === 0) ? 1845832 : 2175573), "concrete");
         let n = Math.floor(div(length_, 0.85));
-        for (let i_16 = 0, $e137 = sub(n, 1); i_16 <= $e137; i_16 += 1) {
-          let at = add(add(div(neg(length_), 2), 0.5), mul(i_16, 0.85));
-          let sx_2 = ((along === "z") ? px : add(x_10, at)), sz_2 = ((along === "z") ? add(z_8, at) : pz);
+        for (let i_18 = 0, $e140 = sub(n, 1); i_18 <= $e140; i_18 += 1) {
+          let at = add(add(div(neg(length_), 2), 0.5), mul(i_18, 0.85));
+          let sx_2 = ((along === "z") ? px : add(x_15, at)), sz_2 = ((along === "z") ? add(z_12, at) : pz);
+          let face = ((along === "z") ? mul(dir_2, 90) : (((dir_2 > 0) ? 0 : 180)));
+          if ((mod(Math.abs(at), 7) > 0.7)) {
+            prop("seat", sx_2, y_4, sz_2, face, 1, ((mod(row, 2) === 0) ? 1858216 : 1591692));
+          }
           if (((r() < 0.8) && (mod(Math.abs(at), 7) > 0.7))) {
             crowd = add(crowd, 1);
-            add__9("person", sx_2, y_2, sz_2, 0.42, add(0.95, mul(r(), 0.15)), 0.3, ((along === "z") ? mul(dir, 90) : (((dir > 0) ? 0 : 180))), get(shirts, add(Math.floor(mul(r(), 7)), 1)), "crowd");
+            add__12("person", sx_2, y_4, sz_2, 0.42, add(0.95, mul(r(), 0.15)), 0.3, face, get(shirts, add(Math.floor(mul(r(), 7)), 1)), "crowd");
           }
         }
       }
@@ -3090,36 +3162,53 @@ export const Venues = (() => {
     stand((-9.6), 0, "z", 26, 6, (-1));
     stand(0, (-14.4), "x", 16, 5, (-1));
     stand(0, 14.4, "x", 16, 5, 1);
-    for (let $t138 = [(-1), 1], $k138 = listy($t138) ? null : keysOf($t138), $n138 = ($k138 || $t138).length, $i138 = 0; $i138 < $n138; $i138++) { const __19 = $k138 ? $k138[$i138] : $i138 + 1, s_5 = $k138 ? $t138[$k138[$i138]] : $t138[$i138];
-      add__9("box", mul(s_5, 8.7), 0.45, 0, 0.16, 0.9, 25, 0, 990264, "matte");
-      add__9("box", mul(s_5, 8.6), 0.45, 0, 0.04, 0.62, 24.6, 0, 14964526, "board");
-      add__9("box", 0, 0.45, mul(s_5, 13.5), 15, 0.9, 0.16, 0, 990264, "matte");
-      add__9("box", 0, 0.45, mul(s_5, 13.4), 14.6, 0.62, 0.04, 0, 14964526, "board");
+    for (let $t141 = [(-1), 1], $k141 = listy($t141) ? null : keysOf($t141), $n141 = ($k141 || $t141).length, $i141 = 0; $i141 < $n141; $i141++) { const __20 = $k141 ? $k141[$i141] : $i141 + 1, s_6 = $k141 ? $t141[$k141[$i141]] : $t141[$i141];
+      add__12("box", mul(s_6, 8.7), 0.45, 0, 0.16, 0.9, 25, 0, 990264, "matte");
+      add__12("box", mul(s_6, 8.6), 0.45, 0, 0.04, 0.62, 24.6, 0, 14964526, "board");
+      add__12("box", 0, 0.45, mul(s_6, 13.5), 15, 0.9, 0.16, 0, 990264, "matte");
+      add__12("box", 0, 0.45, mul(s_6, 13.4), 14.6, 0.62, 0.04, 0, 14964526, "board");
     }
-    for (let $t139 = [(-1), 1], $k139 = listy($t139) ? null : keysOf($t139), $n139 = ($k139 || $t139).length, $i139 = 0; $i139 < $n139; $i139++) { const __20 = $k139 ? $k139[$i139] : $i139 + 1, s_6 = $k139 ? $t139[$k139[$i139]] : $t139[$i139];
-      add__9("box", mul(s_6, 6.2), 9.4, 0, 0.35, 0.35, 26, 0, 3753567, "metal");
-      add__9("box", 0, 9.4, mul(s_6, 12.8), 12.8, 0.35, 0.35, 0, 3753567, "metal");
-      for (let i_17 = (-3), $e140 = 3; i_17 <= $e140; i_17 += 1) {
-        add__9("box", mul(s_6, 6.2), 9.12, mul(i_17, 3.6), 0.6, 0.22, 0.6, 0, 16777215, "glow");
+    for (let $t142 = [(-1), 1], $k142 = listy($t142) ? null : keysOf($t142), $n142 = ($k142 || $t142).length, $i142 = 0; $i142 < $n142; $i142++) { const __21 = $k142 ? $k142[$i142] : $i142 + 1, s_7 = $k142 ? $t142[$k142[$i142]] : $t142[$i142];
+      add__12("box", mul(s_7, 6.2), 9.4, 0, 0.35, 0.35, 26, 0, 3753567, "metal");
+      add__12("box", 0, 9.4, mul(s_7, 12.8), 12.8, 0.35, 0.35, 0, 3753567, "metal");
+      for (let i_19 = (-3), $e143 = 3; i_19 <= $e143; i_19 += 1) {
+        prop("spot", mul(s_7, 6.2), 9.2, mul(i_19, 3.6), ((s_7 > 0) ? 90 : (-90)), 1, 2106940, function () {
+          add__12("box", mul(s_7, 6.2), 9.12, mul(i_19, 3.6), 0.6, 0.22, 0.6, 0, 16777215, "glow");
+        });
+      }
+      for (let i_20 = (-1), $e144 = 1; i_20 <= $e144; i_20 += 2) {
+        prop("speaker", mul(s_7, 6.2), 9, mul(i_20, 12.6), ((i_20 > 0) ? 0 : 180), 1, 988453);
+        prop("tvcamera", mul(s_7, 7.6), 0, mul(i_20, 11.6), mul(s_7, (sub(90, mul(i_20, 45)))), 1, 2106940, function () {
+          add__12("box", mul(s_7, 7.6), 1.4, mul(i_20, 11.6), 0.35, 0.35, 0.6, mul(mul(s_7, i_20), 45), 2106940, "metal");
+          add__12("cyl", mul(s_7, 7.6), 0.6, mul(i_20, 11.6), 0.1, 1.2, 0.1, 0, 2106940, "metal");
+        });
       }
     }
-    add__9("box", 0, 10.9, 0, 4.4, 2, 4.4, 0, 1055280, "metal");
-    for (let $t141 = [(-1), 1], $k141 = listy($t141) ? null : keysOf($t141), $n141 = ($k141 || $t141).length, $i141 = 0; $i141 < $n141; $i141++) { const __21 = $k141 ? $k141[$i141] : $i141 + 1, s_7 = $k141 ? $t141[$k141[$i141]] : $t141[$i141];
-      add__9("box", mul(s_7, 2.23), 10.9, 0, 0.04, 1.7, 4.1, 0, 1871047, "board");
-      add__9("box", 0, 10.9, mul(s_7, 2.23), 4.1, 1.7, 0.04, 0, 1871047, "board");
+    add__12("box", 0, 10.9, 0, 4.4, 2, 4.4, 0, 1055280, "metal");
+    for (let $t145 = [(-1), 1], $k145 = listy($t145) ? null : keysOf($t145), $n145 = ($k145 || $t145).length, $i145 = 0; $i145 < $n145; $i145++) { const __22 = $k145 ? $k145[$i145] : $i145 + 1, s_8 = $k145 ? $t145[$k145[$i145]] : $t145[$i145];
+      add__12("box", mul(s_8, 2.23), 10.9, 0, 0.04, 1.7, 4.1, 0, 1871047, "board");
+      add__12("box", 0, 10.9, mul(s_8, 2.23), 4.1, 1.7, 0.04, 0, 1871047, "board");
     }
-    for (let $t142 = [(-1), 1], $k142 = listy($t142) ? null : keysOf($t142), $n142 = ($k142 || $t142).length, $i142 = 0; $i142 < $n142; $i142++) { const __22 = $k142 ? $k142[$i142] : $i142 + 1, s_8 = $k142 ? $t142[$k142[$i142]] : $t142[$i142];
-      add__9("box", mul(s_8, 24), 7, 0, 0.4, 15, 56, 0, 791856, "matte");
-      add__9("box", 0, 7, mul(s_8, 27), 48, 15, 0.4, 0, 791856, "matte");
+    for (let $t146 = [(-1), 1], $k146 = listy($t146) ? null : keysOf($t146), $n146 = ($k146 || $t146).length, $i146 = 0; $i146 < $n146; $i146++) { const __23 = $k146 ? $k146[$i146] : $i146 + 1, s_9 = $k146 ? $t146[$k146[$i146]] : $t146[$i146];
+      add__12("box", mul(s_9, 24), 7, 0, 0.4, 15, 56, 0, 791856, "matte");
+      add__12("box", 0, 7, mul(s_9, 27), 48, 15, 0.4, 0, 791856, "matte");
     }
-    add__9("box", 0, 14.4, 0, 48, 0.3, 54, 0, 659752, "matte");
-    for (let i_18 = 0, $e143 = 5; i_18 <= $e143; i_18 += 1) {
-      add__9("box", (-23.7), 9.6, add((-15), mul(i_18, 6)), 0.1, 4.6, 1.5, 0, ((mod(i_18, 2) === 0) ? 14964526 : 15906116), "fabric");
-      add__9("box", 23.7, 9.6, add((-15), mul(i_18, 6)), 0.1, 4.6, 1.5, 0, ((mod(i_18, 2) === 0) ? 1871047 : 16183266), "fabric");
+    add__12("box", 0, 14.4, 0, 48, 0.3, 54, 0, 659752, "matte");
+    for (let i_21 = 0, $e147 = 5; i_21 <= $e147; i_21 += 1) {
+      add__12("box", (-23.7), 9.6, add((-15), mul(i_21, 6)), 0.1, 4.6, 1.5, 0, ((mod(i_21, 2) === 0) ? 14964526 : 15906116), "fabric");
+      add__12("box", 23.7, 9.6, add((-15), mul(i_21, 6)), 0.1, 4.6, 1.5, 0, ((mod(i_21, 2) === 0) ? 1871047 : 16183266), "fabric");
     }
-    bench(add__9, 7.3, 2.6, 90, 1871047);
-    bench(add__9, 7.3, (-2.6), 90, 14964526);
-    return { "id": "arena", "shapes": list_5, "turf": rgb(1533616), "floor": rgb(2241628), "frame": rgb(4018312), "sky": rgb(659752), "horizon": rgb(1450570), "sunAt": [0.15, 1, 0.2], "sun": rgb(16777215), "sunPower": 2.3, "fill": 1, "haze": 0.0015, "clock": 0, "lamps": [[(-6.2), 9, (-7)], [(-6.2), 9, 7], [6.2, 9, (-7)], [6.2, 9, 7]], "indoor": true, "crowd": crowd, "sea": false };
+    prop("umpire", (-7.8), 0, 0, (-90), 1, 1871047, function () {
+      add__12("box", (-7.8), 1.5, 0, 0.6, 0.1, 0.6, 0, 1871047, "fabric");
+      for (let $t148 = [(-0.25), 0.25], $k148 = listy($t148) ? null : keysOf($t148), $n148 = ($k148 || $t148).length, $i148 = 0; $i148 < $n148; $i148++) { const __24 = $k148 ? $k148[$i148] : $i148 + 1, a_4 = $k148 ? $t148[$k148[$i148]] : $t148[$i148];
+        for (let $t149 = [(-0.25), 0.25], $k149 = listy($t149) ? null : keysOf($t149), $n149 = ($k149 || $t149).length, $i149 = 0; $i149 < $n149; $i149++) { const __25 = $k149 ? $k149[$i149] : $i149 + 1, b = $k149 ? $t149[$k149[$i149]] : $t149[$i149];
+          add__12("cyl", add((-7.8), a_4), 0.75, b, 0.05, 1.5, 0.05, 0, 12174540, "metal");
+        }
+      }
+    });
+    bench(add__12, 7.3, 2.6, 90, 1871047);
+    bench(add__12, 7.3, (-2.6), 90, 14964526);
+    return { "id": "arena", "shapes": list_5, "props": things_4, "turf": rgb(1533616), "floor": rgb(2241628), "frame": rgb(4018312), "sky": rgb(659752), "horizon": rgb(1450570), "sunAt": [0.15, 1, 0.2], "sun": rgb(16777215), "sunPower": 2.3, "fill": 1, "haze": 0.0015, "clock": 0, "lamps": [[(-6.2), 9, (-7)], [(-6.2), 9, 7], [6.2, 9, (-7)], [6.2, 9, 7]], "indoor": true, "crowd": crowd, "sea": false };
   }
   Venues_2.order = ["club", "sunset", "rooftop", "arena"];
   let made = [];
@@ -3163,7 +3252,7 @@ export const Lobby = (() => {
   }
   function close(l_3, r) {
     put(l_3.rooms, r.id, undefined);
-    for (let $t144 = l_3.people, $k144 = listy($t144) ? null : keysOf($t144), $n144 = ($k144 || $t144).length, $i144 = 0; $i144 < $n144; $i144++) { const _ = $k144 ? $k144[$i144] : $i144 + 1, u_2 = $k144 ? $t144[$k144[$i144]] : $t144[$i144];
+    for (let $t150 = l_3.people, $k150 = listy($t150) ? null : keysOf($t150), $n150 = ($k150 || $t150).length, $i150 = 0; $i150 < $n150; $i150++) { const _ = $k150 ? $k150[$i150] : $i150 + 1, u_2 = $k150 ? $t150[$k150[$i150]] : $t150[$i150];
       if (same(u_2.watch, r)) {
         u_2.watch = undefined;
         l_3.out(u_2.id, { "k": "gone" });
@@ -3199,7 +3288,7 @@ export const Lobby = (() => {
   }
   function open(l_7, u_6, o) {
     let n = 0;
-    for (let $t145 = l_7.rooms, $k145 = listy($t145) ? null : keysOf($t145), $n145 = ($k145 || $t145).length, $i145 = 0; $i145 < $n145; $i145++) { const __2 = $k145 ? $k145[$i145] : $i145 + 1;
+    for (let $t151 = l_7.rooms, $k151 = listy($t151) ? null : keysOf($t151), $n151 = ($k151 || $t151).length, $i151 = 0; $i151 < $n151; $i151++) { const __2 = $k151 ? $k151[$i151] : $i151 + 1;
       n = add(n, 1);
     }
     if ((n >= Lobby_2.MOST)) {
@@ -3214,12 +3303,12 @@ export const Lobby = (() => {
     return sit(l_7, u_6, r_4);
   }
   Lobby_2.courts = function (l_8) {
-    for (let $t146 = l_8.people, $k146 = listy($t146) ? null : keysOf($t146), $n146 = ($k146 || $t146).length, $i146 = 0; $i146 < $n146; $i146++) { const __3 = $k146 ? $k146[$i146] : $i146 + 1, u_7 = $k146 ? $t146[$k146[$i146]] : $t146[$i146];
+    for (let $t152 = l_8.people, $k152 = listy($t152) ? null : keysOf($t152), $n152 = ($k152 || $t152).length, $i152 = 0; $i152 < $n152; $i152++) { const __3 = $k152 ? $k152[$i152] : $i152 + 1, u_7 = $k152 ? $t152[$k152[$i152]] : $t152[$i152];
       if (!truthy(u_7.room)) {
         let list = [];
-        for (let $t147 = l_8.rooms, $k147 = listy($t147) ? null : keysOf($t147), $n147 = ($k147 || $t147).length, $i147 = 0; $i147 < $n147; $i147++) { const __4 = $k147 ? $k147[$i147] : $i147 + 1, r_5 = $k147 ? $t147[$k147[$i147]] : $t147[$i147];
+        for (let $t153 = l_8.rooms, $k153 = listy($t153) ? null : keysOf($t153), $n153 = ($k153 || $t153).length, $i153 = 0; $i153 < $n153; $i153++) { const __4 = $k153 ? $k153[$i153] : $i153 + 1, r_5 = $k153 ? $t153[$k153[$i153]] : $t153[$i153];
           let names = [];
-          for (let $t148 = r_5.members, $k148 = listy($t148) ? null : keysOf($t148), $n148 = ($k148 || $t148).length, $i148 = 0; $i148 < $n148; $i148++) { const __5 = $k148 ? $k148[$i148] : $i148 + 1, x = $k148 ? $t148[$k148[$i148]] : $t148[$i148];
+          for (let $t154 = r_5.members, $k154 = listy($t154) ? null : keysOf($t154), $n154 = ($k154 || $t154).length, $i154 = 0; $i154 < $n154; $i154++) { const __5 = $k154 ? $k154[$i154] : $i154 + 1, x = $k154 ? $t154[$k154[$i154]] : $t154[$i154];
             names.push(x.name);
           }
           let room = (truthy(L.t = (((r_5.kind === "quick") || (((r_5.kind === "friends") && l_8.friends(u_7.id, r_5.owner)))))) ? (len(names) < 4) : L.t);
@@ -3235,7 +3324,7 @@ export const Lobby = (() => {
   let ask = { "quick": function (l_9, u_8, w) {
     u_8.side = ((w.seat === 2) ? 2 : 1);
     let best = undefined, most = 0;
-    for (let $t149 = l_9.rooms, $k149 = listy($t149) ? null : keysOf($t149), $n149 = ($k149 || $t149).length, $i149 = 0; $i149 < $n149; $i149++) { const __6 = $k149 ? $k149[$i149] : $i149 + 1, r_6 = $k149 ? $t149[$k149[$i149]] : $t149[$i149];
+    for (let $t155 = l_9.rooms, $k155 = listy($t155) ? null : keysOf($t155), $n155 = ($k155 || $t155).length, $i155 = 0; $i155 < $n155; $i155++) { const __6 = $k155 ? $k155[$i155] : $i155 + 1, r_6 = $k155 ? $t155[$k155[$i155]] : $t155[$i155];
       let n_2 = Room.count(r_6);
       if (((((r_6.kind === "quick") && (r_6.assisted === ((u_8.p.settings.mode === "assisted")))) && (n_2 < 4)) && (n_2 > most))) {
         { const $r = [r_6, n_2]; best = $r[0]; most = $r[1]; }
@@ -3302,9 +3391,9 @@ export const Lobby = (() => {
       u_14.p.racket = Racket.clean(w_7.build, ...Profile.level(u_14.p.xp));
       u_14.dirty = true;
     } else if ((k === "set")) {
-      for (let $t150 = Profile.settings, $k150 = listy($t150) ? null : keysOf($t150), $n150 = ($k150 || $t150).length, $i150 = 0; $i150 < $n150; $i150++) { const __7 = $k150 ? $k150[$i150] : $i150 + 1, s_2 = $k150 ? $t150[$k150[$i150]] : $t150[$i150];
+      for (let $t156 = Profile.settings, $k156 = listy($t156) ? null : keysOf($t156), $n156 = ($k156 || $t156).length, $i156 = 0; $i156 < $n156; $i156++) { const __7 = $k156 ? $k156[$i156] : $i156 + 1, s_2 = $k156 ? $t156[$k156[$i156]] : $t156[$i156];
         if (same(s_2.id, w_7.id)) {
-          for (let $t151 = s_2.options, $k151 = listy($t151) ? null : keysOf($t151), $n151 = ($k151 || $t151).length, $i151 = 0; $i151 < $n151; $i151++) { const __8 = $k151 ? $k151[$i151] : $i151 + 1, o_2 = $k151 ? $t151[$k151[$i151]] : $t151[$i151];
+          for (let $t157 = s_2.options, $k157 = listy($t157) ? null : keysOf($t157), $n157 = ($k157 || $t157).length, $i157 = 0; $i157 < $n157; $i157++) { const __8 = $k157 ? $k157[$i157] : $i157 + 1, o_2 = $k157 ? $t157[$k157[$i157]] : $t157[$i157];
             if (same(o_2, w_7.value)) {
               put(u_14.p.settings, s_2.id, o_2);
               u_14.dirty = true;
@@ -3323,7 +3412,7 @@ export const Lobby = (() => {
         u_14.dirty = true;
       }
     } else if ((k === "drill")) {
-      for (let $t152 = Drills.list, $k152 = listy($t152) ? null : keysOf($t152), $n152 = ($k152 || $t152).length, $i152 = 0; $i152 < $n152; $i152++) { const __9 = $k152 ? $k152[$i152] : $i152 + 1, d = $k152 ? $t152[$k152[$i152]] : $t152[$i152];
+      for (let $t158 = Drills.list, $k158 = listy($t158) ? null : keysOf($t158), $n158 = ($k158 || $t158).length, $i158 = 0; $i158 < $n158; $i158++) { const __9 = $k158 ? $k158[$i158] : $i158 + 1, d = $k158 ? $t158[$k158[$i158]] : $t158[$i158];
         if (same(d.id, w_7.id)) {
           Lobby_2.out(l_15, u_14);
           u_14.drill = { "d": d, "at": l_15.now };
@@ -3360,7 +3449,7 @@ export const Lobby = (() => {
     }
   };
   function results(l_17, r_9) {
-    for (let $t153 = r_9.members, $k153 = listy($t153) ? null : keysOf($t153), $n153 = ($k153 || $t153).length, $i153 = 0; $i153 < $n153; $i153++) { const id_5 = $k153 ? $k153[$i153] : $i153 + 1;
+    for (let $t159 = r_9.members, $k159 = listy($t159) ? null : keysOf($t159), $n159 = ($k159 || $t159).length, $i159 = 0; $i159 < $n159; $i159++) { const id_5 = $k159 ? $k159[$i159] : $i159 + 1;
       let u_16 = get(l_17.people, id_5);
       let [s_4, o_3] = Room.result(r_9, id_5);
       if (truthy((truthy(L.t = u_16) ? s_4 : L.t))) {
@@ -3382,22 +3471,22 @@ export const Lobby = (() => {
   Lobby_2.step = function (l_18, dt, now, near) {
     l_18.now = now;
     l_18.ticks = add(l_18.ticks, 1);
-    for (let $t154 = l_18.people, $k154 = listy($t154) ? null : keysOf($t154), $n154 = ($k154 || $t154).length, $i154 = 0; $i154 < $n154; $i154++) { const __10 = $k154 ? $k154[$i154] : $i154 + 1, u_17 = $k154 ? $t154[$k154[$i154]] : $t154[$i154];
+    for (let $t160 = l_18.people, $k160 = listy($t160) ? null : keysOf($t160), $n160 = ($k160 || $t160).length, $i160 = 0; $i160 < $n160; $i160++) { const __10 = $k160 ? $k160[$i160] : $i160 + 1, u_17 = $k160 ? $t160[$k160[$i160]] : $t160[$i160];
       u_17.tokens = Math.min(60, add(u_17.tokens, mul(dt, 30)));
     }
-    for (let $t155 = l_18.rooms, $k155 = listy($t155) ? null : keysOf($t155), $n155 = ($k155 || $t155).length, $i155 = 0; $i155 < $n155; $i155++) { const __11 = $k155 ? $k155[$i155] : $i155 + 1, r_10 = $k155 ? $t155[$k155[$i155]] : $t155[$i155];
+    for (let $t161 = l_18.rooms, $k161 = listy($t161) ? null : keysOf($t161), $n161 = ($k161 || $t161).length, $i161 = 0; $i161 < $n161; $i161++) { const __11 = $k161 ? $k161[$i161] : $i161 + 1, r_10 = $k161 ? $t161[$k161[$i161]] : $t161[$i161];
       let news_3 = Room.step(r_10, dt, now);
       let users = [];
-      for (let $t156 = r_10.members, $k156 = listy($t156) ? null : keysOf($t156), $n156 = ($k156 || $t156).length, $i156 = 0; $i156 < $n156; $i156++) { const id_6 = $k156 ? $k156[$i156] : $i156 + 1;
+      for (let $t162 = r_10.members, $k162 = listy($t162) ? null : keysOf($t162), $n162 = ($k162 || $t162).length, $i162 = 0; $i162 < $n162; $i162++) { const id_6 = $k162 ? $k162[$i162] : $i162 + 1;
         users.push(id_6);
       }
-      for (let $t157 = l_18.people, $k157 = listy($t157) ? null : keysOf($t157), $n157 = ($k157 || $t157).length, $i157 = 0; $i157 < $n157; $i157++) { const id_7 = $k157 ? $k157[$i157] : $i157 + 1, u_18 = $k157 ? $t157[$k157[$i157]] : $t157[$i157];
+      for (let $t163 = l_18.people, $k163 = listy($t163) ? null : keysOf($t163), $n163 = ($k163 || $t163).length, $i163 = 0; $i163 < $n163; $i163++) { const id_7 = $k163 ? $k163[$i163] : $i163 + 1, u_18 = $k163 ? $t163[$k163[$i163]] : $t163[$i163];
         if (same(u_18.watch, r_10)) {
           users.push(id_7);
         }
       }
       if ((len(news_3) > 0)) {
-        for (let $t158 = users, $k158 = listy($t158) ? null : keysOf($t158), $n158 = ($k158 || $t158).length, $i158 = 0; $i158 < $n158; $i158++) { const __12 = $k158 ? $k158[$i158] : $i158 + 1, id_8 = $k158 ? $t158[$k158[$i158]] : $t158[$i158];
+        for (let $t164 = users, $k164 = listy($t164) ? null : keysOf($t164), $n164 = ($k164 || $t164).length, $i164 = 0; $i164 < $n164; $i164++) { const __12 = $k164 ? $k164[$i164] : $i164 + 1, id_8 = $k164 ? $t164[$k164[$i164]] : $t164[$i164];
           l_18.out(id_8, { "k": "news", "list": news_3 });
         }
       }
@@ -3431,7 +3520,7 @@ export const Mirror = (() => {
   }
   Mirror_2.new = function (state, me, now) {
     let seats = [];
-    for (let $t159 = state.seats, $k159 = listy($t159) ? null : keysOf($t159), $n159 = ($k159 || $t159).length, $i159 = 0; $i159 < $n159; $i159++) { const i = $k159 ? $k159[$i159] : $i159 + 1, d_2 = $k159 ? $t159[$k159[$i159]] : $t159[$i159];
+    for (let $t165 = state.seats, $k165 = listy($t165) ? null : keysOf($t165), $n165 = ($k165 || $t165).length, $i165 = 0; $i165 < $n165; $i165++) { const i = $k165 ? $k165[$i165] : $i165 + 1, d_2 = $k165 ? $t165[$k165[$i165]] : $t165[$i165];
       put(seats, i, seat(d_2));
     }
     let m_2 = Match.new({ "seats": seats, "format": state.format, "deuce": state.deuce, "pace": state.pace, "strict": false });
@@ -3442,7 +3531,7 @@ export const Mirror = (() => {
     m_2.paused = (state.paused === true);
     m_2.guess = false;
     m_2.me = 0;
-    for (let $t160 = seats, $k160 = listy($t160) ? null : keysOf($t160), $n160 = ($k160 || $t160).length, $i160 = 0; $i160 < $n160; $i160++) { const _ = $k160 ? $k160[$i160] : $i160 + 1, s_2 = $k160 ? $t160[$k160[$i160]] : $t160[$i160];
+    for (let $t166 = seats, $k166 = listy($t166) ? null : keysOf($t166), $n166 = ($k166 || $t166).length, $i166 = 0; $i166 < $n166; $i166++) { const _ = $k166 ? $k166[$i166] : $i166 + 1, s_2 = $k166 ? $t166[$k166[$i166]] : $t166[$i166];
       if (same(s_2.user, me)) {
         m_2.me = s_2.id;
       }
@@ -3526,7 +3615,7 @@ export const Mirror = (() => {
   };
   function clear(m_9) {
     { const $r = [undefined, undefined, undefined, false, L.zero]; m_9.ball = $r[0]; m_9.launch = $r[1]; m_9.next = $r[2]; m_9.guess = $r[3]; m_9.slide = $r[4]; }
-    for (let $t161 = m_9.seats, $k161 = listy($t161) ? null : keysOf($t161), $n161 = ($k161 || $t161).length, $i161 = 0; $i161 < $n161; $i161++) { const __2 = $k161 ? $k161[$i161] : $i161 + 1, s_6 = $k161 ? $t161[$k161[$i161]] : $t161[$i161];
+    for (let $t167 = m_9.seats, $k167 = listy($t167) ? null : keysOf($t167), $n167 = ($k167 || $t167).length, $i167 = 0; $i167 < $n167; $i167++) { const __2 = $k167 ? $k167[$i167] : $i167 + 1, s_6 = $k167 ? $t167[$k167[$i167]] : $t167[$i167];
       s_6.hit = undefined;
     }
   }
@@ -3593,20 +3682,20 @@ export const Mirror = (() => {
     clear(m_15);
     { const $r = [e_7.launches, e_7.launches, e_7.launches]; m_15.launches = $r[0]; m_15.shown = $r[1]; m_15.hits = $r[2]; }
     { const $r = [undefined, "ready", e_7.score, e_7.attempt, e_7.n]; m_15.ref = $r[0]; m_15.stage = $r[1]; m_15.score = $r[2]; m_15.attempt = $r[3]; m_15.n = $r[4]; }
-    for (let $t162 = e_7.at, $k162 = listy($t162) ? null : keysOf($t162), $n162 = ($k162 || $t162).length, $i162 = 0; $i162 < $n162; $i162++) { const i_2 = $k162 ? $k162[$i162] : $i162 + 1, at_3 = $k162 ? $t162[$k162[$i162]] : $t162[$i162];
+    for (let $t168 = e_7.at, $k168 = listy($t168) ? null : keysOf($t168), $n168 = ($k168 || $t168).length, $i168 = 0; $i168 < $n168; $i168++) { const i_2 = $k168 ? $k168[$i168] : $i168 + 1, at_3 = $k168 ? $t168[$k168[$i168]] : $t168[$i168];
       let s_9 = get(m_15.seats, i_2);
       s_9.pos = V(at_3[0], 0, at_3[1]);
       { const $r = [s_9.pos, 0]; s_9.goal = $r[0]; s_9.busy = $r[1]; }
     }
     emit(m_15, e_7);
   }, "seat": function (m_16, e_8, __8) {
-    for (let $t163 = m_16.seats, $k163 = listy($t163) ? null : keysOf($t163), $n163 = ($k163 || $t163).length, $i163 = 0; $i163 < $n163; $i163++) { const i_3 = $k163 ? $k163[$i163] : $i163 + 1, s_10 = $k163 ? $t163[$k163[$i163]] : $t163[$i163];
+    for (let $t169 = m_16.seats, $k169 = listy($t169) ? null : keysOf($t169), $n169 = ($k169 || $t169).length, $i169 = 0; $i169 < $n169; $i169++) { const i_3 = $k169 ? $k169[$i169] : $i169 + 1, s_10 = $k169 ? $t169[$k169[$i169]] : $t169[$i169];
       if (same(s_10.id, e_8.seat.id)) {
         put(m_16.seats, i_3, seat(e_8.seat));
       }
     }
     m_16.me = 0;
-    for (let $t164 = m_16.seats, $k164 = listy($t164) ? null : keysOf($t164), $n164 = ($k164 || $t164).length, $i164 = 0; $i164 < $n164; $i164++) { const __9 = $k164 ? $k164[$i164] : $i164 + 1, s_11 = $k164 ? $t164[$k164[$i164]] : $t164[$i164];
+    for (let $t170 = m_16.seats, $k170 = listy($t170) ? null : keysOf($t170), $n170 = ($k170 || $t170).length, $i170 = 0; $i170 < $n170; $i170++) { const __9 = $k170 ? $k170[$i170] : $i170 + 1, s_11 = $k170 ? $t170[$k170[$i170]] : $t170[$i170];
       if (same(s_11.user, m_16.user)) {
         m_16.me = s_11.id;
       }
@@ -3648,7 +3737,7 @@ export const Mirror = (() => {
     emit(m_25, e_17);
   } };
   Mirror_2.receive = function (m_26, news, now_4) {
-    for (let $t165 = news, $k165 = listy($t165) ? null : keysOf($t165), $n165 = ($k165 || $t165).length, $i165 = 0; $i165 < $n165; $i165++) { const __19 = $k165 ? $k165[$i165] : $i165 + 1, e_18 = $k165 ? $t165[$k165[$i165]] : $t165[$i165];
+    for (let $t171 = news, $k171 = listy($t171) ? null : keysOf($t171), $n171 = ($k171 || $t171).length, $i171 = 0; $i171 < $n171; $i171++) { const __19 = $k171 ? $k171[$i171] : $i171 + 1, e_18 = $k171 ? $t171[$k171[$i171]] : $t171[$i171];
       let f_2 = get(take, e_18.kind);
       if (truthy(f_2)) {
         f_2(m_26, e_18, now_4);
@@ -3661,7 +3750,7 @@ export const Mirror = (() => {
     if (!same(list[0], m_27.n)) {
       return;
     }
-    for (let $t166 = m_27.seats, $k166 = listy($t166) ? null : keysOf($t166), $n166 = ($k166 || $t166).length, $i166 = 0; $i166 < $n166; $i166++) { const i_4 = $k166 ? $k166[$i166] : $i166 + 1, s_12 = $k166 ? $t166[$k166[$i166]] : $t166[$i166];
+    for (let $t172 = m_27.seats, $k172 = listy($t172) ? null : keysOf($t172), $n172 = ($k172 || $t172).length, $i172 = 0; $i172 < $n172; $i172++) { const i_4 = $k172 ? $k172[$i172] : $i172 + 1, s_12 = $k172 ? $t172[$k172[$i172]] : $t172[$i172];
       s_12.brain.plan = ((same(list[9], s_12.id) || same(list[10], s_12.id)) ? { "far": true } : undefined);
       if (truthy((same(s_12.id, m_27.me) && get(list, add(mul(i_4, 2), 1))))) {
         let gap_2 = sub(V(get(list, mul(i_4, 2)), 0, get(list, add(mul(i_4, 2), 1))), s_12.pos);
@@ -3678,7 +3767,7 @@ export const Mirror = (() => {
     if (truthy(m_28.paused)) {
       return;
     }
-    for (let $t167 = m_28.seats, $k167 = listy($t167) ? null : keysOf($t167), $n167 = ($k167 || $t167).length, $i167 = 0; $i167 < $n167; $i167++) { const __20 = $k167 ? $k167[$i167] : $i167 + 1, s_13 = $k167 ? $t167[$k167[$i167]] : $t167[$i167];
+    for (let $t173 = m_28.seats, $k173 = listy($t173) ? null : keysOf($t173), $n173 = ($k173 || $t173).length, $i173 = 0; $i173 < $n173; $i173++) { const __20 = $k173 ? $k173[$i173] : $i173 + 1, s_13 = $k173 ? $t173[$k173[$i173]] : $t173[$i173];
       if ((s_13.busy > 0)) {
         s_13.busy = sub(s_13.busy, dt);
       }
@@ -3718,7 +3807,7 @@ export const Mirror = (() => {
       BallSim.step(m_28.ball, STEP, hits);
       m_28.tick = add(m_28.tick, 1);
       m_28.flight.since = add(m_28.flight.since, STEP);
-      for (let $t168 = hits, $k168 = listy($t168) ? null : keysOf($t168), $n168 = ($k168 || $t168).length, $i168 = 0; $i168 < $n168; $i168++) { const __21 = $k168 ? $k168[$i168] : $i168 + 1, c = $k168 ? $t168[$k168[$i168]] : $t168[$i168];
+      for (let $t174 = hits, $k174 = listy($t174) ? null : keysOf($t174), $n174 = ($k174 || $t174).length, $i174 = 0; $i174 < $n174; $i174++) { const __21 = $k174 ? $k174[$i174] : $i174 + 1, c = $k174 ? $t174[$k174[$i174]] : $t174[$i174];
         Swing.note(m_28.flight, c);
         if (truthy(m_28.ref)) {
           Referee.ball(m_28.ref, c);
@@ -3803,7 +3892,7 @@ export const Vault = (() => {
   Vault_2.LOCK = 600;
   Vault_2.EVERY = 150;
   Vault_2.load = function (store, key, job, now, wait) {
-    for (let try_ = 1, $e169 = 6; try_ <= $e169; try_ += 1) {
+    for (let try_ = 1, $e175 = 6; try_ <= $e175; try_ += 1) {
       let mine = false, found = undefined;
       let ok = undefined(function () {
         store.update(key, function (old) {
@@ -3825,7 +3914,7 @@ export const Vault = (() => {
     return [Profile.new(), false];
   };
   Vault_2.save = function (store_2, key_2, job_2, profile, now_2, last, wait_2) {
-    for (let try__2 = 1, $e170 = 3; try__2 <= $e170; try__2 += 1) {
+    for (let try__2 = 1, $e176 = 3; try__2 <= $e176; try__2 += 1) {
       let mine_2 = false;
       let ok_2 = undefined(function () {
         store_2.update(key_2, function (old_2) {

@@ -1,11 +1,11 @@
-// Players: rigid Blender parts moved by code. The racket goes where shared Moves says, and two-bone arms follow it. The same body
+// Players: one smooth body sculpted in Blender, bent by bones that this code moves. The racket goes where shared Moves says, and two-bone arms follow it. The same body
 // serves the bots (whole) and you (arms and legs only).
-import { THREE, v3, clamp, rgb, model, faceTexture } from './assets.js';
-import { std, scene } from './world.js';
+import { THREE, v3, clamp, rgb, model, faceTexture, sculpted, paint } from './assets.js';
+import { std, scene, bodyMat } from './world.js';
 import { Moves, Racket } from './shared.js';
 const EYE = 1.62, X = v3(1, 0, 0), Y = v3(0, 1, 0), Z = v3(0, 0, 1), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-let parts = null; const shapes = {};
-export async function loadPeople() { const p = await model('player'); parts = {}; for (const m of p.meshes) (parts[m.name] ||= []).push(m); for (const s of ['round', 'teardrop', 'diamond']) shapes[s] = await model('racket_' + s); }
+let body = null, rest = null; const shapes = {};
+export async function loadPeople() { body = await sculpted('people'); rest = body.rest.map(({ q, p }) => new THREE.Matrix4().set(q[0][0], q[0][1], q[0][2], p[0], q[1][0], q[1][1], q[1][2], p[1], q[2][0], q[2][1], q[2][2], p[2], 0, 0, 0, 1).invert()); for (const s of ['round', 'teardrop', 'diamond']) shapes[s] = await model('racket_' + s); }
 
 export function makeRacket(b) {
   const g = new THREE.Group(), c = id => rgb(Racket.colours[id] || Racket.colours.ink), shine = { matt: [.62, 0], gloss: [.18, 0], metal: [.28, .75] }[b.finish];
@@ -18,24 +18,41 @@ export const LOOKS = [
   { skin: 1, hair: 0, style: 1, cap: false }, { skin: 0, hair: 4, style: 2, cap: false }, { skin: 4, hair: 3, style: 3, cap: false }, { skin: 2, hair: 3, style: 4, cap: false }, { skin: 5, hair: 2, style: 2, cap: true }, { skin: 3, hair: 0, style: 1, cap: true }, { skin: 0, hair: 1, style: 3, cap: false }, { skin: 2, hair: 5, style: 2, cap: false },
 ];
 
+// what each dye number is: roughness, weave, kind (see bodyMat)
+const SURF = [[.52, 0, 1], [.92, 1, 2], [.85, 1, 0], [.92, 1, 0], [.95, 1, 0], [.45, 0, 0], [.6, 0, 0], [.55, 0, 4], [.12, 0, 0], [.14, 0, 0], [.42, 0, 0], [.4, 0, 0], [.1, 0, 0]], IRIS = ['#5b3a1e', '#3f6b8c', '#4c6b3a', '#2d1c12'], bodies = new Map(), numbers = {};
+const number = n => numbers[n] ||= paint(128, 160, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '800 170px "Barlow Condensed",Barlow,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h / 2 + 10); }, false);
+function dress(look, team, own, hand) { // one geometry with every colour in it, kept for the next player who looks the same
+  const key = [LOOKS.indexOf(look), team, own, hand].join(); let g = bodies.get(key); if (g) return g;
+  const t = TEAM[team] || TEAM[2], skin = new THREE.Color(SKIN[look.skin]), C = a => new THREE.Color(a), dye = [skin, C(t.shirt), C(t.trim), C(t.shorts), C('#f6f7f8'), C('#eef0f2'), C(t.sole), C(HAIR[look.hair]), C('#0d0b0b'), C('#f4f2ee'), skin.clone().lerp(C('#a03a34'), .42).multiplyScalar(.92), C(t.accent), C(IRIS[(look.hair + look.skin) % 4])];
+  const on = m => own ? /^(Arm|Band|Hand|Leg|Sock|Shoe|Shirt|Shorts)/.test(m.name) : m.name === 'Cap' ? look.cap : m.name.startsWith('Hair') ? m.name === (look.cap && look.style !== 2 ? 'Hair4' : 'Hair' + look.style) : true;
+  const P = [], N = [], K = [], S = [], B = [], W = [], I = []; const capped = look.cap;
+  for (const m of body.parts) { if (!on(m)) continue; const at = P.length / 3, lid = m.name === 'Lids' || m.name === 'Lashes';
+    for (let i = 0; i < m.n; i++) { const k = m.info[i * 4], ao = m.info[i * 4 + 1] / 255, blush = m.info[i * 4 + 2] / 255, w = m.info[i * 4 + 3] / 255, c = dye[k], f = .5 + .5 * ao; let y = m.pos[i * 3 + 1], x = m.pos[i * 3], z = m.pos[i * 3 + 2]; if (capped && m.name.startsWith('Hair') && y > 1.688 && z < .10) { const s = .93; x *= s; y = 1.688 + (y - 1.688) * .55; z *= s; }
+      P.push(x, y, z); N.push(m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]); K.push(c.r * f * (k ? 1 : 1 + .06 * blush), c.g * f * (k ? 1 : 1 - .24 * blush) * (k > 0 ? 1 : .94 + .06 * ao), c.b * f * (k ? 1 : 1 - .26 * blush) * (k > 0 ? 1 : .9 + .1 * ao)); const s = SURF[k]; S.push(s[0], s[1], lid ? 3 : s[2]); B.push(m.bones[i * 2], m.bones[i * 2 + 1], 0, 0); W.push(1 - w, w, 0, 0); }
+    for (let i = 0; i < m.index.length; i += 3) { const a = m.index[i], b = m.index[i + 1], c = m.index[i + 2]; if (own && /^Sh(irt|orts)/.test(m.name) && Math.min(m.info[a * 4 + 3], m.info[b * 4 + 3], m.info[c * 4 + 3]) < 150) continue; I.push(at + a, at + (hand < 0 ? c : b), at + (hand < 0 ? b : c)); } }
+  g = new THREE.BufferGeometry(); const F = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), k)); F('position', P, 3); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 3, true)); F('color', K, 3); F('surf', S, 3); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(B), 4)); F('skinWeight', W, 4); g.setIndex(I); bodies.set(key, g); return g;
+}
+const TEAM = { 1: { shirt: '#1c8cc7', trim: '#f6f7f8', shorts: '#14263f', sole: '#d8ff3e', accent: '#1c8cc7' }, 2: { shirt: '#e4572e', trim: '#fff1dc', shorts: '#3a1f2b', sole: '#f2b544', accent: '#e4572e' } };
+
 export class Person {
-  constructor(look, team, racket, own) {
-    this.own = own; this.group = new THREE.Group(); scene.add(this.group); this.own_ = own;
-    const t = team === 1 ? { shirt: '#1c8cc7', trim: '#f6f7f8', shorts: '#14263f', sole: '#d8ff3e' } : { shirt: '#e4572e', trim: '#fff1dc', shorts: '#3a1f2b', sole: '#f2b544' };
-    const mats = { skin: std(SKIN[look.skin], { roughness: .65 }), shirt: std(t.shirt), trim: std(t.trim), shorts: std(t.shorts), sock: std('#f6f7f8'), shoe: std('#f3f4f5', { roughness: .5 }), sole: std(t.sole), hair: std(HAIR[look.hair], { roughness: .8 }), eye: std('#120f0f', { roughness: .15 }), white: std('#fff', { roughness: .3 }), lip: std(new THREE.Color(SKIN[look.skin]).multiplyScalar(.7)) }; this.mats = mats;
-    const put = (name, parent) => { const g = new THREE.Group(); for (const p of parts[name]) { const o = new THREE.Mesh(p.geometry, mats[p.material]); o.castShadow = true; o.receiveShadow = !own; g.add(o); } parent.add(g); return g; };
-    this.hips = new THREE.Group(); this.torso = new THREE.Group(); this.head = new THREE.Group(); this.group.add(this.hips, this.torso); this.torso.add(this.head); this.head.position.set(0, .565, -.005);
-    if (!own) { put('Hips', this.hips); put('Torso', this.torso); put('Head', this.head); put(look.cap ? 'Cap' : 'Hair' + look.style, this.head); if (look.cap && look.style === 2) put('Hair2', this.head).scale.setScalar(.97); }
-    this.arms = [1, -1].map(s => ({ s, up: put('UpperArm', this.group), low: put('Forearm', this.group), hand: put(s === 1 ? 'Grip' : 'Open', this.group) }));
-    this.legs = [1, -1].map(s => ({ s, thigh: put('Thigh', this.group), shin: put('Shin', this.group), shoe: put('Shoe', this.group) }));
+  constructor(look, team, racket, own, n = 7) {
+    this.own = own; this.look = look; this.team = team; this.group = new THREE.Group(); this.group.isPerson = true; scene.add(this.group); const bone = () => { const o = new THREE.Group(); this.group.add(o); return o; };
+    this.hips = bone(); this.torso = bone(); this.head = new THREE.Group(); this.torso.add(this.head); this.head.position.set(0, .565, -.005); this.mat = bodyMat((TEAM[team] || TEAM[2]).trim, number(n)); this.blinkAt = 1 + Math.random() * 3;
+    this.arms = [1, -1].map(s => ({ s, up: bone(), low: bone(), hand: bone() })); this.legs = [1, -1].map(s => ({ s, thigh: bone(), shin: bone(), shoe: bone() })); this.wear(1);
     this.racket = new THREE.Group(); this.group.add(this.racket); this.setRacket(racket);
     this.at = v3(); this.q = new THREE.Quaternion(); this.phase = 0; this.pace = 0; this.last = null; this.time = 9; this.length = 1; this.plan = null; this.twist = 0; this.crouch = .2; this.off = v3(-.2, 1, -.4); this.yaw = 0; this.fresh = true; this.stepped = 0;
+  }
+  wear(hand) { // left-handers are the mirror image
+    if (hand === this.side) return; this.side = hand; if (this.skin) { this.group.remove(this.skin); this.skin.skeleton.dispose(); }
+    const R = this.legs[hand > 0 ? 0 : 1], L = this.legs[hand > 0 ? 1 : 0], [a, b] = this.arms, bones = [this.hips, this.torso, this.head, a.up, a.low, a.hand, b.up, b.low, b.hand, R.thigh, R.shin, R.shoe, L.thigh, L.shin, L.shoe], flip = new THREE.Matrix4().makeScale(hand, 1, 1);
+    this.skin = new THREE.SkinnedMesh(dress(this.look, this.team, this.own, hand), this.mat); this.skin.bind(new THREE.Skeleton(bones, rest.map(m => m.clone().premultiply(flip))), new THREE.Matrix4()); this.skin.frustumCulled = false; this.skin.castShadow = true; this.skin.receiveShadow = !this.own; this.group.add(this.skin);
   }
   setRacket(b) { this.racket.clear(); this.racket.add(makeRacket(b)); }
   swing(name, time, at, side) { this.time = 0; this.length = Math.max(.05, time); this.plan = { name, at: v3(at.x, at.y, at.z), side: side < 0 ? -1 : 1 }; }
   whiff(side) { this.swing('forehand', .1, this.group.position.clone().add(v3(.7 * side, 1, -.5).applyAxisAngle(Y, this.yaw)), 1); }
   // pos: feet. yaw: where the chest points. prep: 0..1 held button and its shot. ball: what the head follows.
   update(dt, pos, yaw, hand, prep, ball) {
+    this.wear(hand < 0 ? -1 : 1); this.blinkAt -= dt; if (this.blinkAt < -.16) this.blinkAt = 1.5 + Math.random() * 3.5; this.mat.u.blink.value = this.blinkAt < 0 ? Math.sin(Math.min(1, -this.blinkAt / .16) * Math.PI) : 0;
     const before = this.last || pos, moved = v3(pos.x - before.x, 0, pos.z - before.z), far = moved.length(); this.last = v3(pos.x, 0, pos.z); if (far > 1) { this.fresh = true; this.phase = 0; }
     const speed = far > 1 ? 0 : far / Math.max(dt, .001); this.pace += (clamp(speed / 4.5, 0, 1) - this.pace) * Math.min(1, dt * 12); this.yaw = yaw; this.time += dt;
     const local = moved.clone().applyAxisAngle(Y, -yaw), forward = -local.z; const was = Math.floor(this.phase / Math.PI); this.phase += far > 1 ? 0 : far * 3.9 * (forward < -far * .5 ? -1 : 1); this.stepped = Math.floor(this.phase / Math.PI) !== was && speed > 1 ? speed : 0;
@@ -67,15 +84,15 @@ export class Person {
       const s = a.s * hand, from = shoulder(s), to = a.s === 1 ? wrist : this.off, d = to.clone().sub(from), l = Math.max(d.length(), .05), stretch = Math.max(1, l / .515), up = .28 * stretch, low = .25 * stretch, c = clamp((up * up + l * l - low * low) / (2 * up * l), -1, 1), n = d.clone().divideScalar(l);
       const pole = v3(.55 * s, -1, .55); pole.addScaledVector(n, -pole.dot(n)).normalize(); const elbow = from.clone().addScaledVector(n, up * c).addScaledVector(pole, up * Math.sqrt(1 - c * c));
       limb(a.up, from, elbow, stretch, pole); limb(a.low, elbow, to, stretch, pole);
-      if (a.s === 1) { a.hand.position.copy(this.at).add(v3(0, -.285, 0).applyQuaternion(this.q)); a.hand.quaternion.copy(this.q); a.hand.scale.x = hand; } else { limb(a.hand, to, p.off === 'throat' ? to.clone().add(v3(.08 * hand, .02, -.05).applyQuaternion(this.q)) : to.clone().addScaledVector(to.clone().sub(elbow).normalize(), .1), 1, pole); a.hand.scale.x = hand; }
+      if (a.s === 1) { a.hand.position.copy(this.at).add(v3(0, -.285, 0).applyQuaternion(this.q)); a.hand.quaternion.copy(this.q); } else { limb(a.hand, to, p.off === 'throat' ? to.clone().add(v3(.08 * hand, .02, -.05).applyQuaternion(this.q)) : to.clone().addScaledVector(to.clone().sub(elbow).normalize(), .1), 1, pole); }
     }
     // feet
     const base = v3(0, high, .02), spread = .1 + this.crouch * .13;
-    this.legs.forEach((g, i) => { const h = i ? h2 : h1, n = i ? k2 : k1, out = g.s * spread, r = (a, y) => v3(0, -y, 0).applyAxisAngle(X, a).applyAxisAngle(Y, this.legTurn), hip = base.clone().add(v3(g.s * .085, -.05, 0).applyAxisAngle(Y, this.legTurn * .6)), knee = hip.clone().add(r(h, .42)).add(v3(out * .5, 0, 0)), foot = knee.clone().add(r(h - n, .42)).add(v3(out * .5, 0, 0)); if (foot.y < .078) foot.y = .078; limb(g.thigh, hip, knee, 1, Z); limb(g.shin, knee, foot, 1, Z); g.shoe.position.copy(foot); const lift = clamp((foot.y - .09) * 2.2, 0, .9); g.shoe.rotation.set(-lift, this.legTurn - g.s * .12, 0, 'YXZ'); g.shoe.scale.x = g.s; });
+    this.legs.forEach((g, i) => { const h = i ? h2 : h1, n = i ? k2 : k1, out = g.s * spread, r = (a, y) => v3(0, -y, 0).applyAxisAngle(X, a).applyAxisAngle(Y, this.legTurn), hip = base.clone().add(v3(g.s * .085, -.05, 0).applyAxisAngle(Y, this.legTurn * .6)), knee = hip.clone().add(r(h, .42)).add(v3(out * .5, 0, 0)), foot = knee.clone().add(r(h - n, .42)).add(v3(out * .5, 0, 0)); if (foot.y < .078) foot.y = .078; limb(g.thigh, hip, knee, 1, Z); limb(g.shin, knee, foot, 1, Z); g.shoe.position.copy(foot); const lift = clamp((foot.y - .09) * 2.2, 0, .9); g.shoe.rotation.set(-lift, this.legTurn - g.s * .12, 0, 'YXZ'); });
     this.fresh = false;
   }
   show(on) { this.group.visible = on; }
-  remove() { scene.remove(this.group); this.group.traverse(o => { if (o.isMesh) o.material.map?.dispose(), o.material.dispose(); }); }
+  remove() { scene.remove(this.group); this.skin.skeleton.dispose(); this.mat.dispose(); this.racket.traverse(o => { if (o.isMesh) o.material.map?.dispose(), o.material.dispose(); }); }
 }
 const B = new THREE.Matrix4(); function limb(o, from, to, stretch, back) { // hangs from `from` towards `to`; `back` is where its rear faces
   const y = from.clone().sub(to).normalize(), z = back.clone().addScaledVector(y, -back.dot(y)); if (z.lengthSq() < 1e-6) z.set(1, 0, 0); z.normalize(); o.position.copy(from); o.quaternion.setFromRotationMatrix(B.makeBasis(v3().crossVectors(y, z), y, z)); o.scale.set(1, stretch, 1);

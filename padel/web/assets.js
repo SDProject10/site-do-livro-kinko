@@ -8,13 +8,14 @@ export const rgb = c => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBCol
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, kept = {};
 export async function model(name) {
   return kept[name] ||= fetch(`models/${name}.json`).then(r => { if (!r.ok) throw Error(name); return r.json(); }).then(d => ({
-    materials: d.materials,
+    ...d, materials: d.materials,
     meshes: d.meshes.map(m => {
       const g = new THREE.BufferGeometry(), q = new Int16Array(bytes(m.pos)), p = new Float32Array(q.length), n = q.length / 3;
       for (let i = 0; i < q.length; i++) p[i] = q[i] * m.scale;
       g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(m.nor)), 3, true));
       if (m.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bytes(m.uv)), 2));
-      if (m.color) { const c = new Uint8Array(bytes(m.color)), f = new Float32Array(c.length); for (let i = 0; i < c.length; i++) f[i] = (c[i] / 255) ** 2.2; g.setAttribute('color', new THREE.BufferAttribute(f, 3)); }
+      if (m.color) { const ch = m.channels || 3, c = new Uint8Array(bytes(m.color)), f = new Float32Array(c.length); for (let i = 0; i < c.length; i++) f[i] = i % ch === 3 ? c[i] / 255 : (c[i] / 255) ** 2.2; g.setAttribute('color', new THREE.BufferAttribute(f, ch)); }
+      if (m.light) { const c = new Uint8Array(bytes(m.light)), f = new Float32Array(c.length); for (let i = 0; i < c.length; i++) f[i] = (c[i] / 255) ** 2 * d.range; g.setAttribute('light', new THREE.BufferAttribute(f, 3)); }
       const ind = bytes(m.index); g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(ind) : new Uint32Array(ind), 1));
       return { name: m.name, material: m.material, geometry: g };
     }),
@@ -25,18 +26,10 @@ export function paint(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-let seed = 5; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
-// fibres of artificial grass with sand between them; white on average, so the venue's colour tints it
-export const turfTexture = () => paint(512, 512, (g, w, h) => { g.fillStyle = '#d4d4d4'; g.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { const k = 178 + rnd() * 77 | 0; g.fillStyle = rnd() < .05 ? '#fff3d6' : `rgb(${k},${k},${k})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd(), 2 + rnd() * 3); } }, true);
-export const grainTexture = () => paint(256, 256, (g, w, h) => { g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { const k = 205 + rnd() * 50 | 0; g.fillStyle = `rgb(${k},${k},${k})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); } }, true);
+// pictures rendered in Blender (models/textures.py, models/worlds.py)
+const pics = {}, pic = new THREE.TextureLoader();
+export function texture(name, colour, edge) { return pics[name] ||= Object.assign(pic.load(`textures/${name}.webp`), { wrapS: edge ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping, wrapT: edge ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping, anisotropy: 8, colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace }); }
 export const wireTexture = (color, thick) => paint(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = color; g.lineWidth = thick; g.strokeRect(0, 0, w, h); }, true);
-// glass must always be seen: a cool tint, brighter edges and two soft streaks of light on every pane
-export const glassTexture = () => paint(256, 384, (g, w, h) => {
-  g.fillStyle = 'rgba(196,232,240,.13)'; g.fillRect(0, 0, w, h);
-  g.fillStyle = 'rgba(255,255,255,.12)'; for (const [x, k] of [[20, 46], [92, 13]]) { g.beginPath(); g.moveTo(x + 150, 0); g.lineTo(x + 150 + k, 0); g.lineTo(x + k - 40, h); g.lineTo(x - 40, h); g.fill(); }
-  g.strokeStyle = 'rgba(226,250,255,.62)'; g.lineWidth = 5; g.strokeRect(1, 1, w - 2, h - 2);
-});
-export const cityTexture = () => paint(256, 256, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (rnd() < .4) { g.fillStyle = ['#ffd48a', '#ffe7bd', '#ffbe6b', '#b9d7ff'][rnd() * 4 | 0]; g.globalAlpha = .35 + rnd() * .65; g.fillRect(x * 32 + 7, y * 32 + 8, 17, 15); } g.globalAlpha = 1; }, true);
 export const glowTexture = () => paint(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 
 // ---- the racket's face, painted from the workshop's choices
@@ -89,4 +82,10 @@ function startLoop(n) { const s = ctx.createBufferSource(), g = ctx.createGain()
 export function ambience(list) { // { name: gain }
   for (const n in loops) if (!list[n]) { try { loops[n].node?.stop(); } catch {} delete loops[n]; }
   for (const n in list) if (!loops[n]) { loops[n] = { gain: list[n] }; if (ctx && files[n]) startLoop(n); }
+}
+
+// sculpted people (models/people.py): every corner carries its dye number, its soft shadow, a blush and two bones
+const people = {};
+export async function sculpted(name) {
+  return people[name] ||= fetch(`models/${name}.json`).then(r => { if (!r.ok) throw Error(name); return r.json(); }).then(d => ({ ...d, parts: d.parts.map(m => { const q = new Int16Array(bytes(m.pos)), pos = new Float32Array(q.length); for (let i = 0; i < q.length; i++) pos[i] = q[i] * m.scale; return { name: m.name, n: m.n, pos, nor: new Int8Array(bytes(m.nor)), info: new Uint8Array(bytes(m.info)), bones: m.bones && new Uint8Array(bytes(m.bones)), index: new Uint16Array(bytes(m.index)) }; }) }));
 }

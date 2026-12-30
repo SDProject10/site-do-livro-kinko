@@ -1,13 +1,13 @@
 // One session on court: a match, a drill, or the bots playing behind the menu. The rules, physics, bots and coach are the shared
 // modules, the same code as in Roblox. This file reads the controls, moves you, follows the ball with your eyes, and draws.
 import { THREE, v3, clamp, sound, listen, wake } from './assets.js';
-import { scene, camera, renderer, marks, zones, drawBall, cutTrail, drawWorld, ringAt, puff, cheer, setTrail, venueName } from './world.js';
+import { scene, camera, renderer, show, marks, zones, drawBall, cutTrail, drawWorld, ringAt, puff, cheer, setTrail, venueName } from './world.js';
 import { Person, LOOKS } from './people.js';
 import { V } from './luau.js';
 import { Config, Match, Coach, Score, Brain, Swing, Walk, CameraMath, Racket, Shots, Drills } from './shared.js';
 const P = Config.Player, C = Config.Court, STEP = Config.Sim.step, $ = s => document.querySelector(s);
 export const game = { plan: null, kind: 'none', m: null, coach: null, me: null, paused: true, settings: {}, on: {}, order: { aimX: 0, aimZ: .55 }, log: null };
-let time = 0, clock = 0; const people = new Map(); let looks = {};
+let time = 0, clock = 0; export const people = new Map(); let looks = {};
 const emit = (k, ...a) => game.on[k]?.(...a);
 
 // ---- controls: touch, mouse and keyboard, controller. Hold to prepare, let go to hit
@@ -54,7 +54,7 @@ export function setLooks(l) { looks = l; }
 function clearPeople() { for (const p of people.values()) p.remove(); people.clear(); }
 function person(s) {
   let p = people.get(s.id); if (p && p.seat === s) return p; if (p) p.remove();
-  const own = s === game.me && game.kind !== 'demo', racket = s.look?.racket || Racket.standard; p = new Person(LOOKS[(s.look?.face ?? s.id * 3) % LOOKS.length], s.pair, racket, own); p.seat = s; people.set(s.id, p); return p;
+  const own = s === game.me && game.kind !== 'demo', racket = s.look?.racket || Racket.standard; p = new Person(LOOKS[(s.look?.face ?? s.id * 3) % LOOKS.length], s.pair, racket, own, [7, 11, 23, 4][s.id % 4]); p.seat = s; people.set(s.id, p); return p;
 }
 
 // ---- the eyes: follow the ball, also when it goes behind you and comes back off the glass
@@ -126,7 +126,7 @@ function events(list) {
 
 export function frame(dt) {
   input.poll?.(dt);
-  if (!game.paused) time += dt; clock += dt; drawWorld(dt, clock); const m0 = game.m; if (!m0) { if (game.stage3d) game.stage3d(dt, clock); listen(camera); renderer.render(scene, camera); return; }
+  if (!game.paused) time += dt; clock += dt; drawWorld(dt, clock); const m0 = game.m; if (!m0) { if (game.stage3d) game.stage3d(dt, clock); listen(camera); show(); return; }
   const me = game.me, demo = game.kind === 'demo', run = !game.paused || demo;
   if (run && !demo) {
     const [x, z] = wish(dt), side = Match.sideOf(game.m, me.pair), m = game.m, serving = m.stage === 'ready' || m.stage === 'drop', c = game.coach, walk = c ? !['serve', 'ask'].includes(c.state) : !(serving && Score.server(m.score) === me.id) && m.stage !== 'choose';
@@ -160,5 +160,5 @@ export function frame(dt) {
     $('#shade').style.opacity = game.settings.vignette === 'on' ? clamp((view.rate - 1.5) / 4, 0, .78) : 0;
     let w = ''; if (seen && !hidden && m.stage === 'live') { const l = camera.worldToLocal(at3(seen)), q = at3(seen).project(camera); if (l.z > 0 || Math.abs(q.x) > 1) w = l.x > 0 ? 'r' : 'l'; } $('#where').className = w;
   }
-  emit('frame', dt); if (game.blind) return; listen(camera); renderer.render(scene, camera);
+  emit('frame', dt); if (game.blind) return; listen(camera); show();
 }

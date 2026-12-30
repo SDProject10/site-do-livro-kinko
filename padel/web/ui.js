@@ -1,6 +1,6 @@
 // Menus (never more than two levels deep), scoreboard, cards at the end, and what is kept on this device.
 import { THREE, v3, clamp, wake, sound, setVolume, ambience, rgb } from './assets.js';
-import { scene, camera, setVenue, venueName, quality, marks, cheer } from './world.js';
+import { scene, camera, setVenue, venueName, setQuality, marks, cheer } from './world.js';
 import { makeRacket } from './people.js';
 import { game, input, startMatch, startDrill, stop, press } from './play.js';
 import { plain } from './luau.js';
@@ -21,11 +21,11 @@ const touchy = () => !input.pad && matchMedia('(pointer:coarse)').matches, howTo
 
 // ---- settings reach every part of the game from here
 export function apply() {
-  const s = me.settings; game.settings = s; document.documentElement.dataset.colours = s.colours; document.documentElement.lang = s.language; setVolume({ on: 1, low_: .35, off: 0 }[s.sound]); quality(s.quality === 'low'); $('#dot').hidden = s.dot !== 'on'; $('#lob').textContent = W('lobKey'); $('#touch').textContent = W('touchKey'); $('#look').textContent = W('lookKey'); $('#hint').innerHTML = `<i class="x"></i>${T('pick')}<i class="o"></i>${T('back')}`;
+  const s = me.settings; game.settings = s; document.documentElement.dataset.colours = s.colours; document.documentElement.lang = s.language; setVolume({ on: 1, low_: .35, off: 0 }[s.sound]); setQuality(s.quality); $('#dot').hidden = s.dot !== 'on'; $('#lob').textContent = W('lobKey'); $('#touch').textContent = W('touchKey'); $('#look').textContent = W('lookKey'); $('#hint').innerHTML = `<i class="x"></i>${T('pick')}<i class="o"></i>${T('back')}`;
   const c = { normal: ['#d8ff3e', '#ff7a4d'], redgreen: ['#7fd6ff', '#ffb347'], blueyellow: ['#ff9fc4', '#6ff0c8'], contrast: ['#ffff00', '#ffffff'] }[s.colours]; marks.target.material.color.set(c[0]); marks.aim.material.color.set(c[1]); marks.aimDot.material.color.set(c[1]);
 }
 const AMB = { club: { hall: 1 }, sunset: { sea: 1 }, rooftop: { city: 1 }, arena: { crowd: 1, hall: .5 } };
-async function venue(id) { if (venueName() !== id) await setVenue(id, me.settings.quality === 'low'); ambience(AMB[id]); }
+async function venue(id) { if (venueName() !== id) await setVenue(id); ambience(AMB[id]); }
 
 // ---- screens
 let screen = 'home', stage = null; const show = (html, cls) => { menu.className = 'safe ' + (cls || 'full'); menu.innerHTML = html; menu.hidden = false; menu.scrollTop = 0; $('#hud').hidden = true; $('#ask').hidden = true; game.paused = true; if (document.pointerLockElement) document.exitPointerLock(); }, head = (t, to = 'home') => `<div class="head"><button class="back" data-go="${to}" aria-label="${T('back')}"></button><h2>${T(t)}</h2></div>`;
