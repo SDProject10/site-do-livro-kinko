@@ -46,7 +46,7 @@ def club(w):
             w.b((s * (W - .24), (H - 2.4) / 2, z), (.22, H - 2.4, .42), "plaster", shade(white, .95) if abs(z) > .1 else shade(white, .95), .02)
         w.pipe([(-W + 2, H - 1.02, z), (W - 2, H - 1.02, z)], .03, "metal", INK, 8)
         for k in range(-4, 5): w.pipe([(k * 3.6, H - 1.02, z), (k * 3.6, H - .45, z)], .022, "metal", INK, 6)
-    for s in (-1, 1):  # skylights along the roof, a long air duct with rings and vents
+    for s in (-1, 1):  # skylights along the roof, a long smooth air duct with vents (no rings: lit from the skylights they looked like loops of wire)
         for i in range(-3, 4):
             z = i * 3.9 + 1.95 if i < 3 else None
             if z is None: continue
@@ -54,7 +54,6 @@ def club(w):
             for e in (-1, 1): w.b((s * 12.2 + e * 1.75, H - .12, z), (.1, .2, 2.6), "gloss", WHITE, .01); w.b((s * 12.2, H - .12, z + e * 1.25), (3.6, .2, .1), "gloss", WHITE, .01)
             w.b((s * 12.2, H - .09, z), (.05, .1, 2.4), "gloss", WHITE, 0)
         w.pipe([(s * 9.3, H - 1.5, -L + .3), (s * 9.3, H - 1.5, L - .3)], .34, "metal", c(0xc7d0d6), 20)
-        for i in range(-8, 9): w.pipe([(s * 9.3, H - 1.5, i * 1.95 - .03), (s * 9.3, H - 1.5, i * 1.95 + .03)], .36, "metal", c(0x9aa6ae), 20)
         for i in range(-3, 4): w.b((s * 9.3, H - 1.87, i * 3.9 + .9), (.42, .08, .9), "metal", c(0x8a969e), .01)
         w.b((s * (W - .22), .09, 0), (.1, .18, 2 * L - .4), "gloss", navy, .01); w.b((0, .09, s * (L - .2)), (2 * W - .4, .18, .08), "gloss", navy, .01)
     for i in range(38): w.b((-W + .5 + i * 1.0, 1.35, L - .19), (.92, 2.4, .05), "wood", shade(timber, .86 + .22 * R.random()), .012)  # timber wall behind you

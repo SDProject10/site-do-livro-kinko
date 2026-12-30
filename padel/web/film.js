@@ -7,13 +7,14 @@ const VERT = 'varying vec2 u; void main(){ u = position.xy * .5 + .5; gl_Positio
 const pass = (uniforms, code, more = {}) => new THREE.ShaderMaterial({ uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])), vertexShader: VERT, fragmentShader: 'varying vec2 u;\n' + code, depthTest: false, depthWrite: false, toneMapped: false, ...more });
 const DEPTH = 'uniform float near, far; float lin(float d){ float z = d * 2. - 1.; return 2. * near * far / (far + near - z * (far - near)); }\n';
 // contact shadows: how much of the space in front of a point is filled by things close by
-const aoMat = pass({ depth: null, near: .04, far: 420, px: v2(), k: v2() }, `uniform sampler2D depth; uniform vec2 px, k; ${DEPTH}
+const aoMat = pass({ depth: null, near: .04, far: 420, px: v2(), k: v2(), up: new THREE.Vector4(), roof: 0 }, `uniform sampler2D depth; uniform vec2 px, k; uniform vec4 up; uniform float roof; ${DEPTH}
   vec3 at(vec2 p){ float z = lin(texture2D(depth, p).x); return vec3((p * 2. - 1.) * k * z, -z); }
   void main(){ vec3 p = at(u); if (-p.z > 60.) { gl_FragColor = vec4(1., -p.z, 0., 1.); return; }
     vec3 r = at(u + vec2(px.x, 0.)), l = at(u - vec2(px.x, 0.)), t = at(u + vec2(0., px.y)), b = at(u - vec2(0., px.y));
     vec3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l, dy = abs(t.z - p.z) < abs(p.z - b.z) ? t - p : p - b, n = normalize(cross(dx, dy));
     float R = .42, s = R / (k.y * -p.z) * .5, a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, o = 0.; s = min(s, .22);
     for (int i = 0; i < 9; i++) { float f = (float(i) + .5) / 9., w = a + float(i) * 2.399963; vec3 q = at(u + vec2(cos(w) * k.y / k.x, sin(w)) * s * f) - p; float d = dot(q, q); o += max(0., dot(q, n) - .012 * -p.z * .25 - .006) / (d + .02) * max(0., 1. - d / (R * R)); }
+    o *= 1. - roof * smoothstep(4.4, 5.6, dot(up.xyz, p) + up.w); // under a roof: no shade from the lamp rig, it would show as dark wire on top of the light beams
     gl_FragColor = vec4(clamp(1. - o * .23, 0., 1.), -p.z, 0., 1.); }`);
 const blurMat = pass({ map: null, dir: v2() }, `uniform sampler2D map; uniform vec2 dir; void main(){ vec4 c = texture2D(map, u); float s = c.x, w = 1.; for (int i = 1; i <= 3; i++) for (int j = -1; j <= 1; j += 2) { vec4 q = texture2D(map, u + dir * float(i * j)); float k = exp(-abs(q.y - c.y) * 5. / (c.y * .1 + .2)) * (1. - float(i) * .2); s += q.x * k; w += k; } gl_FragColor = vec4(s / w, c.y, 0., 1.); }`);
 // glow: bright light spreads over five ever smaller pictures and is added back
@@ -34,7 +35,7 @@ const endMat = pass({ map: null, ao: null, bloom: null, depth: null, near: .04, 
     c = pow(c, vec3(1. / 2.2)); float g = dot(c, vec3(.25, .6, .15)); c = mix(vec3(g), c, sat); c = mix(c, c * c * (3. - 2. * c), contrast); c += low * (1. - g) * (1. - g); c += (r(gl_FragCoord.xy) - .5) * grain * (1.2 - g);
     c *= 1. - fade; if (abs(m.y) > .5 - bars) c = vec3(0.); gl_FragColor = vec4(c, 1.); }`);
 
-export const grade = { exposure: 1, tint: [1, 1, 1], low: [0, 0, 0], sat: 1.06, contrast: .35, vig: .28, bloom: .1, cut: 1.1, ao: 1, sun: null, shaft: '#000', shaftK: 0 }; // set by the arena
+export const grade = { exposure: 1, tint: [1, 1, 1], low: [0, 0, 0], sat: 1.06, contrast: .35, vig: .28, bloom: .1, cut: 1.1, ao: 1, sun: null, shaft: '#000', shaftK: 0, roof: 0 }; // set by the arena
 export const shot = { open: 0, focus: 8, bars: 0, fade: 0 }; // set by the film shots
 let level = 2, main = null, ao = [], bloom = [], dof = null, W = 0, H = 0; const P = new THREE.Vector3();
 export const levelNow = () => level;
@@ -49,7 +50,7 @@ export function render(r, scene, camera, t = 0) {
   if (!level) { r.toneMappingExposure = grade.exposure * 1.05; r.setRenderTarget(null); r.render(scene, camera); return; }
   const s = r.getDrawingBufferSize(v2()); sizes(s.x, s.y); r.setRenderTarget(main); r.render(scene, camera); const auto = r.autoClear, sh = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
   const D = main.depthTexture, n = camera.near, f = camera.far; for (const m of [aoMat, dofMat, endMat]) { m.uniforms.depth.value = D; m.uniforms.near.value = n; m.uniforms.far.value = f; }
-  const a = aoMat.uniforms, h = Math.tan(camera.fov * Math.PI / 360); a.k.value.set(h * camera.aspect, h); a.px.value.set(1 / ao[0].width, 1 / ao[0].height); draw(r, aoMat, ao[0]); const b = blurMat.uniforms; b.map.value = ao[0].texture; b.dir.value.set(1 / ao[0].width, 0); draw(r, blurMat, ao[1]); b.map.value = ao[1].texture; b.dir.value.set(0, 1 / ao[0].height); draw(r, blurMat, ao[0]);
+  const a = aoMat.uniforms, h = Math.tan(camera.fov * Math.PI / 360); a.k.value.set(h * camera.aspect, h); { const e = camera.matrixWorld.elements; a.up.value.set(e[1], e[5], e[9], e[13]); a.roof.value = grade.roof; } a.px.value.set(1 / ao[0].width, 1 / ao[0].height); draw(r, aoMat, ao[0]); const b = blurMat.uniforms; b.map.value = ao[0].texture; b.dir.value.set(1 / ao[0].width, 0); draw(r, blurMat, ao[1]); b.map.value = ao[1].texture; b.dir.value.set(0, 1 / ao[0].height); draw(r, blurMat, ao[0]);
   let from = main.texture; if (shot.open > .05) { dof ||= new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false }); const d = dofMat.uniforms; d.map.value = from; d.focus.value = shot.focus; d.open.value = shot.open * H / 900; d.px.value.set(1 / W, 1 / H); draw(r, dofMat, dof); from = dof.texture; }
   const d = downMat.uniforms; d.cut.value = grade.cut; for (let i = 0; i < bloom.length; i++) { const src = i ? bloom[i - 1] : null; d.map.value = src ? src.texture : from; d.first.value = i ? 0 : 1; d.px.value.set(1 / (src ? src.width : W), 1 / (src ? src.height : H)); draw(r, downMat, bloom[i]); }
   const q = upMat.uniforms; for (let i = bloom.length - 1; i > 0; i--) { q.map.value = bloom[i].texture; q.k.value = 1.05; q.px.value.set(1 / bloom[i].width, 1 / bloom[i].height); draw(r, upMat, bloom[i - 1]); }
