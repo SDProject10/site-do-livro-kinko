@@ -1,103 +1,146 @@
 --!strict
--- One set of actions for mouse and keyboard, touch, and controller. Hold to prepare, let go to hit.
-local Players = game:GetService("Players")
+-- One set of actions for touch, mouse and keyboard, and controller. Hold to prepare, let go to hit.
+-- The game has its own thumbstick, so it does not depend on Roblox's movement scripts.
 local UserInputService = game:GetService("UserInputService")
+local HapticService = game:GetService("HapticService")
 
 local Controls = {}
-Controls.move = Vector3.zero -- x: right, z: back, as seen when facing the net
-Controls.look = Vector2.zero -- this frame's aim movement, in radians-ish units
-Controls.slice = false
+Controls.x, Controls.z = 0, 0 -- thumbstick, right and back
+Controls.look = Vector2.zero -- aim movement since the last frame
+Controls.soft = false -- the touch key is down
 Controls.lookBack = false
-Controls.holding = nil :: string? -- "swing" or "lob" while a shot is being prepared
-Controls.menuOpen = false
-Controls.onPress = nil :: ((string) -> ())?
-Controls.onRelease = nil :: ((string) -> ())?
-Controls.onAction = nil :: ((string) -> ())?
+Controls.holding = nil :: string? -- "hit", "lob" or "touch" while a shot is being prepared
+Controls.blocked = true -- a menu is open
+Controls.touch = false -- the last thing used was a finger
+Controls.press = nil :: ((string) -> ())?
+Controls.release = nil :: ((string) -> ())?
+Controls.act = nil :: ((string) -> ())? -- "menu", "1".."4"
+Controls.stick = nil :: ((boolean, Vector2, Vector2) -> ())? -- tells the screen where to draw the thumbstick
 
-local KEYS: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.F] = "ball", [Enum.KeyCode.R] = "drill", [Enum.KeyCode.B] = "serve", [Enum.KeyCode.M] = "menu",
-	[Enum.KeyCode.ButtonY] = "ball", [Enum.KeyCode.ButtonX] = "drill", [Enum.KeyCode.ButtonB] = "serve", [Enum.KeyCode.DPadUp] = "menu",
-}
-local HOLD: { [Enum.KeyCode]: string } = { [Enum.KeyCode.ButtonR2] = "swing", [Enum.KeyCode.ButtonR1] = "lob" }
+local K = Enum.KeyCode
+local HOLD: { [Enum.KeyCode]: string } = { [K.Space] = "hit", [K.E] = "lob", [K.ButtonR2] = "hit", [K.ButtonR1] = "lob" }
+local ACT: { [Enum.KeyCode]: string } = { [K.P] = "menu", [K.M] = "menu", [K.ButtonStart] = "menu", [K.One] = "1", [K.Two] = "2", [K.Three] = "3", [K.Four] = "4" }
 
-function Controls.press(kind: string)
-	if Controls.holding or Controls.menuOpen then return end
+function Controls.down(kind: string)
+	if Controls.holding or Controls.blocked then return end
 	Controls.holding = kind
-	if Controls.onPress then Controls.onPress(kind) end
+	if Controls.press then Controls.press(kind) end
 end
-function Controls.release(kind: string)
-	if not Controls.holding then return end
+function Controls.up(kind: string?)
+	local was = Controls.holding
+	if not was then return end
 	Controls.holding = nil
-	if Controls.onRelease then Controls.onRelease(kind) end
+	if not Controls.blocked and Controls.release then Controls.release(kind or was) end
 end
-function Controls.act(name: string)
-	if Controls.onAction then Controls.onAction(name) end
-end
+function Controls.drop() Controls.holding, Controls.x, Controls.z, Controls.soft, Controls.lookBack = nil, 0, 0, false, false end
 
-local stick = Vector2.zero
+local thumb: InputObject? = nil
+local thumbAt = Vector2.zero
 local finger: InputObject? = nil
 local fingerAt, fingerFrom, fingerTime = Vector2.zero, Vector2.zero, 0
+local right = Vector2.zero
+local left = Vector2.zero
+local function flat(p: Vector3): Vector2 return Vector2.new(p.X, p.Y) end
+
+-- a finger on one of the keys of the screen; sliding it still aims
+function Controls.key(kind: string, input: InputObject)
+	if input.UserInputType ~= Enum.UserInputType.Touch then Controls.down(kind); return end
+	if finger then return end
+	finger, fingerTime, fingerAt, fingerFrom = input, os.clock(), flat(input.Position), flat(input.Position)
+	Controls.down(kind)
+end
 
 function Controls.start()
 	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
-		if input.UserInputType == Enum.UserInputType.Touch then
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.Touch then
+			Controls.touch = true
+			if taken or Controls.blocked then return end
 			local camera = workspace.CurrentCamera
-			if not taken and not finger and camera and input.Position.X > camera.ViewportSize.X * 0.45 then
-				finger, fingerTime = input, os.clock()
-				fingerAt = Vector2.new(input.Position.X, input.Position.Y)
-				fingerFrom = fingerAt
-				Controls.press("swing")
+			local at = flat(input.Position)
+			if at.X < camera.ViewportSize.X * 0.42 then
+				if not thumb then
+					thumb, thumbAt = input, at
+					if Controls.stick then Controls.stick(true, at, at) end
+				end
+			elseif not finger then
+				finger, fingerTime, fingerAt, fingerFrom = input, os.clock(), at, at
+				Controls.down("hit")
 			end
 			return
 		end
+		if kind ~= Enum.UserInputType.Focus and kind ~= Enum.UserInputType.None then Controls.touch = false end
+		if ACT[input.KeyCode] and (not taken or input.KeyCode == K.ButtonStart) then
+			if Controls.act then Controls.act(ACT[input.KeyCode]) end
+			return
+		end
 		if taken then return end
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then Controls.press("swing")
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then Controls.press("lob")
-		elseif HOLD[input.KeyCode] then Controls.press(HOLD[input.KeyCode])
-		elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonL2 then Controls.slice = true
-		elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then Controls.lookBack = true
-		elseif KEYS[input.KeyCode] then Controls.act(KEYS[input.KeyCode]) end
+		if kind == Enum.UserInputType.MouseButton1 then Controls.down("hit")
+		elseif kind == Enum.UserInputType.MouseButton2 then Controls.down("lob")
+		elseif HOLD[input.KeyCode] then Controls.down(HOLD[input.KeyCode])
+		elseif input.KeyCode == K.LeftShift or input.KeyCode == K.RightShift or input.KeyCode == K.ButtonL2 then Controls.soft = true
+		elseif input.KeyCode == K.Q or input.KeyCode == K.ButtonL1 then Controls.lookBack = true end
 	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject)
-		if input == finger then
-			local at = Vector2.new(input.Position.X, input.Position.Y)
-			Controls.look += (at - fingerAt) * 0.008
+		if input == thumb then
+			local d = flat(input.Position) - thumbAt
+			local far = d.Magnitude
+			if far > 46 then d = d.Unit * 46 end
+			if far < 7 then Controls.x, Controls.z = 0, 0 else Controls.x, Controls.z = d.X / 46, d.Y / 46 end
+			if Controls.stick then Controls.stick(true, thumbAt, thumbAt + d) end
+		elseif input == finger then
+			local at = flat(input.Position)
+			Controls.look += (at - fingerAt) * 0.0085
 			fingerAt = at
-		elseif input.UserInputType == Enum.UserInputType.MouseMovement and not Controls.menuOpen then
-			Controls.look += Vector2.new(input.Delta.X, input.Delta.Y) * 0.0035
-		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+		elseif input.UserInputType == Enum.UserInputType.MouseMovement and not Controls.blocked then
+			Controls.look += Vector2.new(input.Delta.X, input.Delta.Y) * 0.0032
+		elseif input.KeyCode == K.Thumbstick2 then
 			local p = Vector2.new(input.Position.X, -input.Position.Y)
-			stick = if p.Magnitude > 0.15 then p else Vector2.zero
+			right = if p.Magnitude > 0.16 then p else Vector2.zero
+		elseif input.KeyCode == K.Thumbstick1 then
+			local p = Vector2.new(input.Position.X, -input.Position.Y)
+			left = if p.Magnitude > 0.16 then p else Vector2.zero
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if input == finger then
+		if input == thumb then
+			thumb, Controls.x, Controls.z = nil, 0, 0
+			if Controls.stick then Controls.stick(false, thumbAt, thumbAt) end
+		elseif input == finger then
 			finger = nil
 			local rise = fingerFrom.Y - fingerAt.Y
-			local quick = os.clock() - fingerTime < 0.35
-			Controls.release(if quick and rise > 60 and rise > math.abs(fingerAt.X - fingerFrom.X) * 1.5 then "lob" else "swing")
-		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2 then Controls.release("swing")
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.ButtonR1 then Controls.release("lob")
-		elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonL2 then Controls.slice = false
-		elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then Controls.lookBack = false end
+			local flick = Controls.holding == "hit" and os.clock() - fingerTime < 0.33 and rise > 60 and rise > math.abs(fingerAt.X - fingerFrom.X) * 1.4
+			Controls.up(if flick then "lob" else nil)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton2 or HOLD[input.KeyCode] then Controls.up()
+		elseif input.KeyCode == K.LeftShift or input.KeyCode == K.RightShift or input.KeyCode == K.ButtonL2 then Controls.soft = false
+		elseif input.KeyCode == K.Q or input.KeyCode == K.ButtonL1 then Controls.lookBack = false end
 	end)
+	UserInputService.WindowFocusReleased:Connect(Controls.drop)
 end
 
-local standard: any = nil
--- Reads Roblox's own movement controls (keys, thumbstick, controller stick) without letting them steer by the camera.
-function Controls.readMove()
-	if not standard then
-		local scripts = Players.LocalPlayer:FindFirstChildOfClass("PlayerScripts")
-		local module = scripts and scripts:FindFirstChild("PlayerModule")
-		if module then standard = (require(module :: ModuleScript) :: any):GetControls() end
+local WAYS = { { K.A, K.Left, -1, 0 }, { K.D, K.Right, 1, 0 }, { K.W, K.Up, 0, -1 }, { K.S, K.Down, 0, 1 } }
+-- where the player wants to run: right and back, at most 1 long
+function Controls.wish(): (number, number)
+	local w = Vector2.new(Controls.x, Controls.z) + left
+	for _, k in WAYS do
+		if UserInputService:IsKeyDown(k[1] :: any) or UserInputService:IsKeyDown(k[2] :: any) then w += Vector2.new(k[3] :: any, k[4] :: any) end
 	end
-	Controls.move = if standard and not Controls.menuOpen then standard:GetMoveVector() else Vector3.zero
+	if w.Magnitude > 1 then w = w.Unit end
+	return w.X, w.Y
 end
 
 function Controls.takeLook(dt: number): Vector2
-	local out = Controls.look + stick * (1.8 * dt)
+	local out = Controls.look + right * (1.9 * dt)
 	Controls.look = Vector2.zero
 	return out
+end
+
+-- a short knock in the hand when the ball is hit
+function Controls.knock(strength: number)
+	pcall(function()
+		HapticService:SetMotor(Enum.UserInputType.Gamepad1, Enum.VibrationMotor.Large, strength)
+		task.delay(0.07, function() HapticService:SetMotor(Enum.UserInputType.Gamepad1, Enum.VibrationMotor.Large, 0) end)
+	end)
 end
 
 return Controls

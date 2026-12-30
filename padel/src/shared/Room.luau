@@ -13,6 +13,7 @@ local BallSim = require("./BallSim")
 export type Room = any
 local Room = {}
 Room.GRACE = 0.25 -- seconds a late swing may reach back
+Room.AGAIN = 15 -- on open courts the next match starts by itself
 Room.SERVE_TIME = 20 -- the rules allow 20 seconds between points; after that a bot serves for you
 local NAMES = { "Nia", "Tomás", "Aiko", "Leo", "Marta", "Sami", "Vera", "Hugo", "Inês", "Karim", "Lena", "Rui" }
 local PRIVATE = { touch = true, leaves = true, idle = true, start = true } -- clients work these out themselves
@@ -34,6 +35,7 @@ local function botSeat(r: Room, id: number): any
 end
 
 local function begin(r: Room)
+	r.auto, r.told = nil, false
 	local seats = {}
 	for id = 1, 4 do seats[id] = botSeat(r, id) end
 	r.m = Match.new({
@@ -49,7 +51,7 @@ end
 function Room.new(o: any): Room
 	local r: Room = {
 		id = o.id, kind = o.kind, assisted = o.assisted ~= false, format = o.format or "tiebreak", deuce = o.deuce or "star", venue = o.venue or "sunset", level = o.level or 2,
-		owner = o.owner, dice = o.seed or 4242, members = {}, out = {}, places = 0, idle = 0, over = 0, m = nil, round = o.round, now = 0,
+		owner = o.owner, dice = o.seed or 4242, paused = false, stopped = 0, members = {}, out = {}, places = 0, idle = 0, over = 0, m = nil, round = o.round, now = 0,
 	}
 	begin(r)
 	return r
@@ -176,6 +178,11 @@ end
 function Room.step(r: Room, dt: number, now: number): { any }
 	local m = r.m
 	r.now = now
+	if r.paused then
+		local waiting = r.out
+		r.out = {}
+		return waiting
+	end
 	for _, u in r.members do
 		local s = Match.find(m, u.seat)
 		if s then u.budget = math.min(0.9, u.budget + dt * Config.Player.speed * s.feel.reach * 1.2) end
@@ -189,6 +196,10 @@ function Room.step(r: Room, dt: number, now: number): { any }
 	Match.step(m, dt)
 	for _, e in Match.drain(m) do
 		notes(r, e)
+		if e.shot then
+			local x = e.shot
+			e.shot = { name = x.name, pos = x.pos, vel = x.vel, spin = x.spin, timing = x.timing, stretch = x.stretch, side = x.side }
+		end
 		if e.kind == "launch" then
 			e.time = r.now - (m.tick * BallSim.STEP + m.acc) / m.pace
 			if r.auto and e.name ~= "drop" then
@@ -208,7 +219,8 @@ function Room.step(r: Room, dt: number, now: number): { any }
 		r.over += dt
 		local all, n = true, 0
 		for _, u in r.members do n += 1; if not u.again then all = false end end
-		if n > 0 and all and r.over > 1 and r.kind ~= "cup" then
+		local open = r.kind == "quick" or r.kind == "friends"
+		if n > 0 and r.kind ~= "cup" and ((all and r.over > 1) or (open and r.over > Room.AGAIN)) then
 			for _, u in r.members do u.again = nil end
 			begin(r)
 			tell(r, { kind = "state", state = Room.state(r) })
@@ -223,10 +235,19 @@ function Room.step(r: Room, dt: number, now: number): { any }
 	return out
 end
 
--- Twenty times a second: where everybody stands. It may get lost on the way without harm.
+-- Only somebody who plays alone with bots may stop the clock.
+function Room.pause(r: Room, on: boolean)
+	if (r.kind ~= "solo" and r.kind ~= "cup") or r.paused == on then return end
+	r.paused = on
+	if on then r.stopped = r.now; tell(r, { kind = "pause" }) else tell(r, { kind = "resume", gap = r.now - r.stopped }) end
+end
+
+-- Twenty times a second: where everybody stands, and who is going for the ball in each pair. It may get lost on the way without harm.
 function Room.near(r: Room): { number }
-	local list = { r.places }
-	for _, s in r.m.seats do table.insert(list, math.round(s.pos.x * 100) / 100); table.insert(list, math.round(s.pos.z * 100) / 100) end
+	local list, goes = { r.places }, { 0, 0 }
+	for _, s in r.m.seats do table.insert(list, math.round(s.pos.x * 100) / 100); table.insert(list, math.round(s.pos.z * 100) / 100); if s.brain.plan and not s.human then goes[s.pair] = s.id end end
+	table.insert(list, goes[1])
+	table.insert(list, goes[2])
 	return list
 end
 
@@ -236,7 +257,7 @@ function Room.state(r: Room): any
 	for i, s in m.seats do seats[i] = Room.describe(s) end
 	local l = m.launch
 	return {
-		id = r.id, kind = r.kind, venue = r.venue, format = r.format, deuce = r.deuce, pace = m.pace, level = r.level, round = r.round, seats = seats, score = Score.copy(m.score), stage = m.stage, attempt = m.attempt, n = r.places,
+		id = r.id, kind = r.kind, venue = r.venue, format = r.format, deuce = r.deuce, pace = m.pace, level = r.level, round = r.round, seats = seats, score = Score.copy(m.score), stage = m.stage, attempt = m.attempt, n = r.places, paused = r.paused == true,
 		launches = m.launches, launch = if l and m.ball then { id = l.id, by = l.by, name = l.name, pos = l.pos, vel = l.vel, spin = l.spin, ref = l.ref, time = Room.time(r) } else nil,
 	}
 end

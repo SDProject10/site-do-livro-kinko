@@ -6,7 +6,6 @@ local Match = require("./Match")
 local BallSim = require("./BallSim")
 local Referee = require("./Referee")
 local Swing = require("./Swing")
-local Walk = require("./Walk")
 local Score = require("./Score")
 local STEP = BallSim.STEP
 
@@ -31,6 +30,7 @@ function Mirror.new(state: any, me: number, now: number?): Mirror
 	m.score, m.stage, m.attempt, m.launches = state.score, state.stage, state.attempt, state.launches
 	m.slide, m.shown, m.started, m.before = vector.zero, -1, 0, nil
 	m.next = nil -- a contact that is on its way: { tick, launch, shot, by }
+	m.paused = state.paused == true
 	m.guess = false -- the ball in the air is this device's own idea, not confirmed yet
 	m.me = 0
 	for _, s in seats do if s.user == me then m.me = s.id end end
@@ -162,10 +162,12 @@ local take: { [string]: (Mirror, any, number) -> () } = {
 		emit(m, e)
 	end,
 	again = function(m, e, _) clear(m); m.stage, m.launches, m.shown, m.hits = "ready", e.launches, e.launches, e.launches; emit(m, e) end,
-	point = function(m, e, _) m.stage, m.score, m.points = "dead", e.score, m.points + 1; m.longest = math.max(m.longest, e.shots); emit(m, e) end,
+	point = function(m, e, _) m.wait = 2.3; m.stage, m.score, m.points = "dead", e.score, m.points + 1; m.longest = math.max(m.longest, e.shots); emit(m, e) end,
 	fault = function(m, e, _) m.stage = "dead"; emit(m, e) end,
 	let = function(m, e, _) m.stage = "dead"; emit(m, e) end,
 	choose = function(m, e, _) clear(m); m.stage, m.score = "choose", e.score; emit(m, e) end,
+	pause = function(m, e, _) m.paused = true; emit(m, e) end,
+	resume = function(m, e, _) m.paused = false; m.started += e.gap; if m.before then m.before.time += e.gap end; emit(m, e) end,
 	match = function(m, e, _) m.stage, m.score = "over", e.score; emit(m, e) end,
 	ends = function(m, e, _) emit(m, e) end, -- the new sides come with the next "place"
 }
@@ -181,12 +183,18 @@ end
 function Mirror.near(m: Mirror, list: { number })
 	if list[1] ~= m.n then return end
 	for i, s in m.seats do
+		s.brain.plan = if list[10] == s.id or list[11] == s.id then { far = true } else nil
+		if s.id == m.me and list[i * 2 + 1] then -- the server's view of us lags a little; only a big gap means it stopped us
+			local gap = vector.create(list[i * 2], 0, list[i * 2 + 1]) - s.pos
+			if vector.magnitude(gap) > 1.6 then s.pos += gap * 0.25 end
+		end
 		if s.id ~= m.me and list[i * 2 + 1] then s.goal = vector.create(list[i * 2], 0, list[i * 2 + 1]) end
 	end
 end
 
 -- dt: real seconds. now: the server's clock as this device knows it
 function Mirror.step(m: Mirror, dt: number, now: number)
+	if m.paused then return end
 	for _, s in m.seats do
 		if s.busy > 0 then s.busy -= dt end
 		if s.id ~= m.me and s.goal then
@@ -194,6 +202,7 @@ function Mirror.step(m: Mirror, dt: number, now: number)
 			if vector.magnitude(gap) > 3 then s.pos = s.goal else s.pos += gap * (1 - math.exp(-dt * 14)) end
 		end
 	end
+	if m.wait > 0 then m.wait -= dt end
 	m.slide *= math.exp(-dt * 9)
 	if not m.ball then return end
 	local usual = dt * m.pace / STEP

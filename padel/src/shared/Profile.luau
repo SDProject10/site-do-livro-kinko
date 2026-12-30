@@ -25,7 +25,7 @@ function Profile.new(): Profile
 	local settings: any = {}
 	for _, s in Profile.settings do settings[s.id] = s.options[1] end
 	return {
-		v = Profile.VERSION, xp = 0, matches = 0, wins = 0, points = 0, winners = 0, errors = 0, glass = 0, longest = 0, fastest = 0, cups = 0,
+		v = Profile.VERSION, xp = 0, matches = 0, wins = 0, points = 0, winners = 0, errors = 0, glass = 0, longest = 0, fastest = 0, cups = 0, cup = 0,
 		stars = {}, scores = {}, skills = {}, badges = {}, racket = table.clone(Racket.standard), settings = settings,
 		day = 0, counts = {}, claimed = {}, week = 0, weekDays = {}, seen = {},
 	}
@@ -66,6 +66,7 @@ function Profile.clean(raw: any): Profile
 	if type(raw) ~= "table" then return p end
 	local r: any = raw
 	for _, k in { "xp", "matches", "wins", "points", "winners", "errors", "glass", "longest", "fastest", "cups", "day", "week" } do p[k] = math.floor(number(r[k], 1e8)) end
+	p.cup = math.min(2, math.floor(number(r.cup, 2)))
 	p.stars, p.scores, p.skills, p.counts = numbers(r.stars, 3), numbers(r.scores, 1e5), numbers(r.skills, 100), numbers(r.counts, 1e5)
 	p.badges, p.claimed, p.weekDays, p.seen = flags(r.badges), flags(r.claimed), flags(r.weekDays), flags(r.seen)
 	for _, s in Profile.settings do

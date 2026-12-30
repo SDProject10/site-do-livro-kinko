@@ -24,7 +24,7 @@ Racket.parts = {
 	{ id = "grip", look = false, options = { o("thin", 1, 0, -1, 1, 0, 0), o("standard", 1, 0, 0, 0, 0, 0), o("thick", 2, 0, 1, -1, 0, 0) } },
 	{ id = "colour", look = true, options = { l("clay", 1), l("sea", 1), l("lime", 1), l("night", 2), l("coral", 3), l("snow", 4), l("grape", 6), l("gold", 12) } },
 	{ id = "second", look = true, options = { l("ink", 1), l("snow", 1), l("clay", 2), l("sea", 2), l("lime", 3), l("coral", 5), l("gold", 14) } },
-	{ id = "pattern", look = true, options = { l("plain", 1), l("stripe", 2), l("split", 3), l("rings", 5), l("wave", 8), l("glassLines", 10) } },
+	{ id = "pattern", look = true, options = { l("plain", 1), l("stripe", 1), l("split", 3), l("rings", 5), l("wave", 8), l("glassLines", 10) } },
 	{ id = "finish", look = true, options = { l("matt", 1), l("gloss", 2), l("metal", 9) } },
 	{ id = "guard", look = true, options = { l("ink", 1), l("snow", 1), l("same", 2), l("gold", 11) } },
 	{ id = "cord", look = true, options = { l("ink", 1), l("snow", 1), l("clay", 3), l("lime", 4) } },

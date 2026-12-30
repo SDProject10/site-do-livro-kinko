@@ -1,87 +1,197 @@
 --!strict
--- Milestone 1: builds the grey-box court when the game starts. The Blender models of Milestone 4 replace this file's parts,
--- not the measurements: those stay in Shared/Config and Shared/Court.
+-- The server: remotes, courts, saving, badges, ranking. The rules of the club house are in Shared/Lobby, a court is Shared/Room.
+local BadgeService = game:GetService("BadgeService")
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config") :: ModuleScript) :: any
-local Court = require(Shared:WaitForChild("Court") :: ModuleScript) :: any
-local S: number, C = Config.METERS_TO_STUDS, Config.Court
+local function lib(name: string): any return (require :: any)(Shared:WaitForChild(name)) end
+local Lobby, Vault = lib("Lobby"), lib("Vault")
+local Ids: any = require("./Ids")
 
-local model = Instance.new("Model")
-model.Name = "Court"
+local wires = Instance.new("Folder")
+wires.Name = "Wires"
+local wish, news, near = Instance.new("RemoteEvent"), Instance.new("RemoteEvent"), Instance.new("UnreliableRemoteEvent")
+wish.Name, news.Name, near.Name = "Wish", "News", "Near"
+wish.Parent, news.Parent, near.Parent = wires, wires, wires
+local avatars = Instance.new("Folder")
+avatars.Name = "Avatars"
+avatars.Parent = ReplicatedStorage
+Players.CharacterAutoLoads = false -- nobody walks around: each device draws the players on its own court
 
-local function part(name: string, lo: Vector3, hi: Vector3, color: Color3, props: { [string]: any }?): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p.Size = (hi - lo) * S
-	p.CFrame = CFrame.new((lo + hi) * 0.5 * S)
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	for k, v in props or {} do (p :: any)[k] = v end
-	p.Parent = model
-	return p
+local store: any, ranking: any = nil, nil
+pcall(function()
+	store = DataStoreService:GetDataStore("PadelPlayers1")
+	ranking = DataStoreService:GetOrderedDataStore("PadelWins1")
+end)
+local safe = {
+	update = function(key: string, change: (any) -> any)
+		if not store then error("no DataStore") end
+		store:UpdateAsync(key, change)
+	end,
+}
+local JOB = if game.JobId ~= "" then game.JobId else "studio"
+local function now(): number return os.time() end
+local function pause(s: number) task.wait(s) end
+
+local function to(id: number, w: any)
+	local player = Players:GetPlayerByUserId(id)
+	if player then news:FireClient(player, w) end
 end
-local v = Vector3.new
-local W, L: number = C.halfWidth, C.halfLength
-local STEEL, WIRE = Color3.fromRGB(58, 64, 72), Color3.fromRGB(96, 104, 114)
-local SOFT = { CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false }
+local lobby = Lobby.new(to, os.time() % 2000000000 + 1)
+lobby.day = os.time() // 86400
+local ready: { [number]: { may: boolean, leaving: boolean } } = {}
 
-part("Floor", v(-W - C.outArea, -0.5, -L - C.outArea), v(W + C.outArea, -0.01, L + C.outArea), Color3.fromRGB(150, 155, 160))
-part("Turf", v(-W, -0.2, -L), v(W, 0, L), Color3.fromRGB(44, 104, 168))
-for i, r in Court.lines do part("Line" .. i, v(r[1], -0.01, r[2]), v(r[3], 0.004, r[4]), Color3.new(1, 1, 1), SOFT) end
-
-for _, p in Court.panels do
-	local lo, hi = v(p.min.x, p.min.y, p.min.z), v(p.max.x, p.max.y, p.max.z)
-	local across = hi.X - lo.X > 1 -- a back wall; otherwise a side wall
-	if p.surface == "glass" then
-		part(p.name, lo, hi, Color3.fromRGB(176, 216, 232), { Transparency = 0.74, Reflectance = 0.12, Material = Enum.Material.Glass, CastShadow = false })
-	else
-		part(p.name, lo, hi, WIRE, { Transparency = 0.86, CastShadow = false })
-	end
-	-- a dark frame around every panel keeps glass easy to see on any graphics setting
-	local f = 0.03
-	local out = if across then v(0, 0, if lo.Z > 0 then f else -f) else v(if lo.X > 0 then f else -f, 0, 0)
-	local a, b = lo + out, hi + out
-	part("Rail", v(a.X, b.Y - f, a.Z), v(b.X, b.Y + f, b.Z), STEEL, SOFT)
-	if across then
-		for x = -W, W, 2 do part("Post", v(x - f, lo.Y, a.Z), v(x + f, hi.Y, b.Z), STEEL, SOFT) end
-	else
-		part("Post", v(a.X, lo.Y, lo.Z - f), v(b.X, hi.Y, lo.Z + f), STEEL, SOFT)
-		part("Post", v(a.X, lo.Y, hi.Z - f), v(b.X, hi.Y, hi.Z + f), STEEL, SOFT)
-	end
-	if p.surface == "mesh" then
-		local w = 0.006
-		for y = math.ceil(lo.Y / 0.5) * 0.5 + 0.25, hi.Y, 0.5 do part("Wire", v(lo.X, y - w, lo.Z), v(hi.X, y + w, hi.Z), WIRE, SOFT) end
-		if across then
-			for x = -W + 0.5, W - 0.5, 0.5 do part("Wire", v(x - w, lo.Y, lo.Z), v(x + w, hi.Y, hi.Z), WIRE, SOFT) end
-		else
-			for z = lo.Z + 0.5, hi.Z - 0.1, 0.5 do part("Wire", v(lo.X, lo.Y, z - w), v(hi.X, hi.Y, z + w), WIRE, SOFT) end
+local friends: { [string]: boolean } = {}
+lobby.friends = function(a: number, b: number): boolean return friends[a .. "/" .. b] == true end
+local function askFriends(player: Player)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			local ok, yes = pcall(function() return player:IsFriendsWithAsync(other.UserId) end)
+			if ok and yes then friends[player.UserId .. "/" .. other.UserId], friends[other.UserId .. "/" .. player.UserId] = true, true end
 		end
 	end
 end
 
--- the net sags from the posts to the centre, so each half is one slightly tilted panel
-for _, s in { -1, 1 } do
-	local run, drop = W, C.netEnd - C.netCentre
-	local tilt = math.atan2(drop, run) * s
-	local mid = (C.netEnd + C.netCentre) / 2
-	local function half(name: string, height: number, y: number, thick: number, color: Color3, transparency: number)
-		local p = part(name, v(-run / 2, -height / 2, -thick / 2), v(run / 2, height / 2, thick / 2), color, SOFT)
-		p.Transparency = transparency
-		p.CFrame = CFrame.new(s * run / 2 * S, y * S, 0) * CFrame.Angles(0, 0, tilt)
+lobby.onNews = function(id: number, list: { any })
+	for _, n in list do
+		local badge = if n.kind == "badge" then Ids.badges[n.id] else nil
+		if badge and badge > 0 then task.spawn(function() pcall(function() BadgeService:AwardBadgeAsync(id, badge) end) end) end
 	end
-	half("Net", mid - 0.05, (mid - 0.05) / 2, 0.012, Color3.fromRGB(24, 28, 34), 0.4)
-	half("NetTape", 0.05, mid - 0.025, 0.02, Color3.new(1, 1, 1), 0)
 end
-part("NetBlocker", v(-W, 0, -0.05), v(W, 3, 0.05), STEEL, { Transparency = 1, CastShadow = false, CanQuery = false }) -- players cannot climb over
-model.Parent = Workspace
 
-local spawnPad = Instance.new("SpawnLocation")
-spawnPad.Name = "Spawn"
-spawnPad.Anchored, spawnPad.CanCollide, spawnPad.Transparency, spawnPad.Neutral, spawnPad.Duration = true, false, 1, true, 0
-spawnPad.Size = Vector3.new(4, 0.2, 4)
-spawnPad.CFrame = CFrame.new(0.6 * S, 0.1, 7.2 * S)
-spawnPad.Parent = Workspace
+-- A copy of the player's avatar without joints. Each device poses it by itself, so no animations have to be uploaded.
+local function avatar(player: Player)
+	local ok, model = pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end)
+	if not ok or not model then return end -- the game draws its own simple body instead
+	if not model:FindFirstChild("UpperTorso") then model:Destroy(); return end
+	for _, o in model:GetDescendants() do
+		if o:IsA("BasePart") then o.CanCollide, o.CanTouch, o.CanQuery = false, false, false; if not o:FindFirstAncestorOfClass("Accessory") then o.Anchored = true end
+		elseif o:IsA("Motor6D") or o:IsA("AnimationConstraint") or o:IsA("BallSocketConstraint") or o:IsA("LuaSourceContainer") or o:IsA("Animator") then o:Destroy() end
+	end
+	local h = model:FindFirstChildOfClass("Humanoid")
+	if h then
+		h.RequiresNeck, h.BreakJointsOnDeath, h.EvaluateStateMachine = false, false, false
+		h.DisplayDistanceType, h.HealthDisplayType = Enum.HumanoidDisplayDistanceType.None, Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+	model.Name = tostring(player.UserId)
+	if player.Parent then model.Parent = avatars else model:Destroy() end
+end
+
+local function save(player: Player, last: boolean): boolean
+	local u, r = lobby.people[player.UserId], ready[player.UserId]
+	if not u or not r or not r.may then return false end
+	if not last and not u.dirty then return true end
+	u.dirty = false
+	local ok = Vault.save(safe, "u" .. player.UserId, JOB, u.p, now, last, pause)
+	if not ok then u.dirty = true end
+	if ok and ranking and u.p.wins > 0 then pcall(function() ranking:SetAsync(tostring(player.UserId), u.p.wins) end) end
+	return ok
+end
+
+local function join(player: Player)
+	task.spawn(avatar, player)
+	local p, may = Vault.load(safe, "u" .. player.UserId, JOB, now, pause)
+	if not player.Parent then
+		if may then Vault.save(safe, "u" .. player.UserId, JOB, p, now, true, pause) end
+		return
+	end
+	if p.matches == 0 and p.xp == 0 then -- first visit: speak the player's language
+		local code = string.sub(player.LocaleId, 1, 2)
+		if code == "pt" or code == "es" then p.settings.language = code end
+	end
+	ready[player.UserId] = { may = may, leaving = false }
+	Lobby.enter(lobby, player.UserId, player.DisplayName, p)
+	to(player.UserId, { k = "profile", p = p, saved = may })
+	askFriends(player)
+	Lobby.courts(lobby)
+end
+Players.PlayerAdded:Connect(join)
+for _, player in Players:GetPlayers() do task.spawn(join, player) end
+
+local function leave(player: Player)
+	local r = ready[player.UserId]
+	if r and r.leaving then return end
+	if r then r.leaving = true end
+	local u = lobby.people[player.UserId]
+	Lobby.exit(lobby, player.UserId)
+	lobby.people[player.UserId] = u -- the profile is still needed for the last save
+	if u then u.room, u.watch = nil, nil end
+	save(player, true)
+	lobby.people[player.UserId], ready[player.UserId] = nil, nil
+	local a = avatars:FindFirstChild(tostring(player.UserId))
+	if a then a:Destroy() end
+end
+Players.PlayerRemoving:Connect(leave)
+game:BindToClose(function()
+	local left = 0
+	for _, player in Players:GetPlayers() do
+		left += 1
+		task.spawn(function() leave(player); left -= 1 end)
+	end
+	local stop = os.clock() + 25
+	while left > 0 and os.clock() < stop do task.wait(0.2) end
+end)
+
+-- ---- the ranking of match wins, all servers together
+local top: { any } = {}
+local names: { [string]: string } = {}
+local function readRanking()
+	if not ranking then return end
+	pcall(function()
+		local list = {}
+		for _, x in ranking:GetSortedAsync(false, 20):GetCurrentPage() do
+			if not names[x.key] then
+				local ok, name = pcall(function() return Players:GetNameFromUserIdAsync(tonumber(x.key) :: number) end)
+				names[x.key] = if ok then name else "?"
+			end
+			table.insert(list, { names[x.key], x.value })
+		end
+		top = list
+	end)
+end
+
+local count: { [number]: number } = {}
+wish.OnServerEvent:Connect(function(player: Player, w: any)
+	local id = player.UserId
+	if type(w) ~= "table" then return end
+	if w.k == "hello" then
+		local u = lobby.people[id]
+		if u then to(id, { k = "profile", p = u.p, saved = ready[id] ~= nil and ready[id].may }); Lobby.courts(lobby) end
+	elseif w.k == "ranking" then
+		local t = os.time()
+		if (count[id] or 0) < t then count[id] = t; to(id, { k = "ranking", list = top }) end
+	else
+		local ok, problem = pcall(Lobby.wish, lobby, id, w) -- a strange message must never stop the server
+		if not ok then warn("padel: " .. tostring(problem)) end
+	end
+end)
+near.OnServerEvent:Connect(function(player: Player, x: any, z: any, n: any) Lobby.move(lobby, player.UserId, x, z, n) end)
+
+local function send(users: { number }, list: { number })
+	for _, id in users do
+		local player = Players:GetPlayerByUserId(id)
+		if player then near:FireClient(player, list) end
+	end
+end
+RunService.Heartbeat:Connect(function(dt: number)
+	Lobby.step(lobby, math.min(dt, 0.1), workspace:GetServerTimeNow(), send)
+end)
+
+wires.Parent = ReplicatedStorage
+
+task.spawn(function()
+	while true do
+		readRanking()
+		for _ = 1, 5 do
+			task.wait(Vault.EVERY / 5)
+			lobby.day = os.time() // 86400
+		end
+		for _, player in Players:GetPlayers() do
+			local u = lobby.people[player.UserId]
+			if u then u.dirty = true end -- also refreshes the lock
+			if ready[player.UserId] and not ready[player.UserId].leaving then task.spawn(save, player, false) end
+		end
+	end
+end)

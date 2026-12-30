@@ -236,7 +236,8 @@ end
 
 Venues.order = { "club", "sunset", "rooftop", "arena" }
 local made: { [string]: Venue } = {}
-function Venues.get(id: string): Venue
+function Venues.get(want: any): Venue
+	local id = if want == "sunset" or want == "rooftop" or want == "arena" then want else "club"
 	if not made[id] then
 		made[id] = if id == "sunset" then sunset() elseif id == "rooftop" then rooftop() elseif id == "arena" then arena() else club()
 	end
