@@ -7,7 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local S = ((require :: any)(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))).METERS_TO_STUDS :: number
 local Workshop = { how = "waiting", meshes = 0, triangles = 0 }
-Workshop.order = { "racket_teardrop", "racket_round", "racket_diamond", "player", "props", "fans", "world_club", "world_sunset", "world_rooftop", "world_arena" }
+Workshop.order = { "court", "racket_teardrop", "racket_round", "racket_diamond", "player", "props", "fans", "world_club", "world_sunset", "world_rooftop", "world_arena" }
 
 local value = table.create(256, 0)
 for i = 1, 64 do value[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i) + 1] = i - 1 end

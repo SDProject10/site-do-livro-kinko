@@ -31,7 +31,23 @@ end
 
 -- ---- court
 local tinted: { [string]: { BasePart } } = { frame = {}, wire = {}, turf = {}, floor = {}, glass = {} }
+World.fine = false -- is the court the Blender one?
 local function buildCourt()
+	court:ClearAllChildren()
+	for _, list in tinted do table.clear(list) end
+	local pack = Models.pack("court")
+	World.fine = pack ~= nil
+	if pack then
+		local look: any = { frame = { M.Metal, Color3.fromRGB(58, 64, 72) }, clamp = { M.Metal, Color3.fromRGB(196, 204, 212) }, tape = { M.Fabric, Color3.new(1, 1, 1) }, fence = { SMOOTH, Color3.fromRGB(96, 104, 114) }, cord = { SMOOTH, Color3.fromRGB(16, 24, 31) } }
+		for _, x in pack:GetChildren() do
+			local mat = x:GetAttribute("mat") :: string
+			local p = (x :: BasePart):Clone()
+			p.Name, p.Material, p.Color, p.CFrame, p.Parent = mat, look[mat][1], look[mat][2], CFrame.new(x:GetAttribute("mid") :: Vector3), court
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, mat == "frame" or mat == "tape"
+			if mat == "clamp" then p.Reflectance = 0.25 end
+			if mat == "frame" then table.insert(tinted.frame, p) elseif mat == "fence" then table.insert(tinted.wire, p) end
+		end
+	end
 	local W, L: number = C.halfWidth, C.halfLength
 	local steel, wire = Color3.fromRGB(58, 64, 72), Color3.fromRGB(96, 104, 114)
 	local out = 30
@@ -46,11 +62,11 @@ local function buildCourt()
 		local s = if across then math.sign(lo.Z + hi.Z) else math.sign(lo.X + hi.X)
 		local off = if across then v(0, 0, s * 0.03) else v(s * 0.03, 0, 0) -- the frame stands outside
 		local a, b = lo + off, hi + off
-		local function rod(x0: Vector3, x1: Vector3, thick: number, name: string, list: string, color: Color3): Part
+		local function rod(x0: Vector3, x1: Vector3, thick: number, name: string, list: string, color: Color3)
+			if pack then return end
 			local half = v(if x1.X == x0.X then thick else 0, if x1.Y == x0.Y then thick else 0, if x1.Z == x0.Z then thick else 0)
 			local q = box(name, x0 - half, x1 + half, color, if list == "frame" then M.Metal else SMOOTH, court)
 			table.insert(tinted[list], q)
-			return q
 		end
 		local mid = if across then v(0, 0, (a.Z + b.Z) / 2) else v((a.X + b.X) / 2, 0, 0)
 		local function on(u: number, y: number): Vector3 return if across then v(u, y, mid.Z) else v(mid.X, y, u) end
@@ -81,7 +97,7 @@ local function buildCourt()
 				streak.Transparency = 0.88
 			end
 		else
-			local net = box("Mesh", lo, hi, wire, SMOOTH, court, 0.93)
+			local net = box("Mesh", lo, hi, wire, SMOOTH, court, if pack then 0.95 else 0.93)
 			table.insert(tinted.wire, net)
 			for y = math.ceil((lo.Y + 0.05) / 0.25) * 0.25, hi.Y - 0.05, 0.25 do rod(on(from, y), on(to, y), t, "Wire", "wire", wire) end
 			for u = from + 0.25, to - 0.05, 0.25 do rod(on(u, lo.Y), on(u, hi.Y), t, "Wire", "wire", wire) end
@@ -97,6 +113,7 @@ local function buildCourt()
 			p.CFrame, p.Transparency = CFrame.new(s * W / 2 * S, y * S, 0) * tilt, clear
 		end
 		half("Net", mid - 0.05, (mid - 0.05) / 2, 0.01, Color3.fromRGB(16, 24, 31), 0.62)
+		if pack then continue end
 		half("Tape", 0.05, mid - 0.025, 0.02, Color3.new(1, 1, 1), 0)
 		for i = 1, 24 do
 			local x = i * W / 24.5
@@ -104,7 +121,7 @@ local function buildCourt()
 		end
 		for y = 0.1, 0.8, 0.1 do half("NetCord", 0.006, y, 0.008, Color3.fromRGB(16, 24, 31), 0.15) end
 	end
-	box("NetStrap", v(-0.025, 0, -0.012), v(0.025, C.netCentre, 0.012), Color3.new(1, 1, 1), SMOOTH, court)
+	if not pack then box("NetStrap", v(-0.025, 0, -0.012), v(0.025, C.netCentre, 0.012), Color3.new(1, 1, 1), SMOOTH, court) end
 end
 buildCourt()
 
@@ -238,6 +255,12 @@ local function shaft(lamp: BasePart, into: Folder, l: any)
 end
 
 World.how = "parts"
+World.board = "FOUR WALLS\nPADEL"
+local cube: { TextLabel } = {}
+function World.score(text: string)
+	World.board = text
+	for _, t in cube do t.Text = text end
+end
 World.medium = false
 local built = false -- how much was left out of the venue that stands there now
 local function build(spec: any, low: boolean, into: Folder)
@@ -311,13 +334,25 @@ local function build(spec: any, low: boolean, into: Folder)
 end
 
 function World.venue(id: string, low: boolean)
-	if World.id == id and World.low == low and built == World.medium and (World.how == "blender" or not Models.pack("world_" .. id)) then return end
+	if World.id == id and World.low == low and built == World.medium and (World.how == "blender" or not Models.pack("world_" .. id)) and (World.fine or not Models.pack("court")) then return end
 	built = World.medium
+	if not World.fine and Models.pack("court") then buildCourt() end
 	local spec = Venues.get(id)
 	World.id, World.low = spec.id, low
 	if props then props:Destroy() end
 	props = holder("Venue")
 	build(spec, low, props :: Folder)
+	table.clear(cube)
+	if id == "arena" and World.how == "blender" then -- the live score on the four sides of the cube over the court
+		for i = 0, 3 do
+			local p = Models.part("Part", "Cube", v(4, 1.6, 0.02), Color3.new(), SMOOTH, props)
+			p.CFrame, p.Transparency = CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 10.9 * S, 2.27 * S), 1
+			local g, t = Instance.new("SurfaceGui"), Instance.new("TextLabel")
+			g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.Brightness, g.Parent = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 40, 0, 1.6, p
+			t.Size, t.BackgroundTransparency, t.Font, t.TextScaled, t.RichText, t.TextColor3, t.Text, t.Parent = UDim2.fromScale(1, 1), 1, Enum.Font.GothamBlack, true, true, Color3.fromRGB(238, 246, 255), World.board, g
+			table.insert(cube, t)
+		end
+	end
 	local sky, horizon, sun = Space.color(spec.sky), Space.color(spec.horizon), Space.color(spec.sun)
 	local night = spec.id == "rooftop" or spec.id == "arena"
 	Lighting.ClockTime, Lighting.GeographicLatitude = spec.clock, if spec.id == "sunset" then 12 else 35
@@ -329,6 +364,11 @@ function World.venue(id: string, low: boolean)
 	air.Density, air.Offset, air.Color, air.Decay, air.Haze, air.Glare = if spec.indoor then 0 else 0.26, 0.1, horizon, sun, if spec.indoor then 0 else 1.1, if spec.sea then 0.35 else 0
 	bloom.Enabled, bloom.Intensity, bloom.Size, bloom.Threshold = not low, 0.35, 20, 1.6
 	grade.Contrast, grade.Saturation, grade.TintColor = 0.06, 0.08, Color3.new(1, 1, 1):Lerp(sun, 0.06)
+	pcall(function() -- soft clouds over the outdoor courts
+		local sheet = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+		sheet.Enabled, sheet.Cover, sheet.Density = not spec.indoor and not low, if night then 0.42 else 0.55, if night then 0.25 else 0.4
+		sheet.Color, sheet.Parent = horizon:Lerp(Color3.new(1, 1, 1), if night then 0.1 else 0.55), workspace.Terrain
+	end)
 	rays.Enabled, rays.Intensity = not low and spec.sea, 0.06
 	local turf, frame, floor = Space.color(spec.turf), Space.color(spec.frame), Space.color(spec.floor)
 	for _, p in tinted.turf do p.Color = turf end

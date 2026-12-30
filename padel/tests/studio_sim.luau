@@ -220,7 +220,7 @@ local function visit(uid, name, locale, screen, touch)
 	w.Parent = r.place:GetService("ReplicatedStorage")
 	r.wires = w
 	local models = server.place:GetService("ReplicatedStorage"):FindFirstChild("Models")
-	if models then models:Clone().Parent = r.place:GetService("ReplicatedStorage") end
+	if models then task.delay(if uid == 101 then 2 else 0, function() models:Clone().Parent = r.place:GetService("ReplicatedStorage") end) end -- the first player comes before the models are ready
 	table.insert(players.list, player)
 	players.PlayerAdded:Fire(player)
 	r.open = true
@@ -342,6 +342,8 @@ local a = visit(101, "Ana", "pt-br", Vector2.new(1280, 720), false)
 table.insert(all, a)
 run(3)
 T.check("a new player gets a profile and sees the first screen, in their own language", a.mod("Menu").screen == "home" and a.mod("Hud").language == "pt", a.mod("Menu").screen)
+run(3)
+T.check("models that arrive late replace the simple shapes", a.mod("World").how == "blender" and a.mod("World").fine and a.workspace.OnCourt:GetDescendants()[1] ~= nil and a.workspace.OnCourt:FindFirstChild("Piece", true) ~= nil)
 T.check("four bots play behind the menu", a.mod("Play").kind == "demo" and #a.workspace.OnCourt:GetChildren() == 4)
 T.check("the avatar service may fail: simple bodies are used", a.workspace.OnCourt:GetChildren()[1]:FindFirstChild("Head") ~= nil)
 run(4); photo(a, "home")
@@ -403,6 +405,15 @@ do -- a pretend controller: selection in the menus, a drill, the pause menu, bac
 	a.input.InputBegan:Fire({ KeyCode = K.LeftControl, UserInputType = Enum.UserInputType.Keyboard, Position = Vector3.zero }, false); run(0.1)
 	T.check("controller: a key gives the screen back", not C.pad and G.SelectedObject == nil)
 end
+end
+
+if part("pages") then -- a game where the mesh switch is off
+	local shop, before = server.loaded["ServerScriptService.Server.Workshop"], #warnings
+	fakeAssets.refuse, shop.how = true, "waiting"
+	task.spawn(shop.run)
+	for _ = 1, 600 do pass(1 / 60) end
+	T.check("without the Mesh / Image APIs the server says so once and goes on", #warnings == before + 1 and string.find(warnings[#warnings], "Mesh / Image") ~= nil, warnings[#warnings])
+	fakeAssets.refuse = false
 end
 
 -- training

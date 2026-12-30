@@ -171,6 +171,7 @@ function Hud.score()
 	local mine = if Play.me then Play.me.pair else 1
 	local a, b = Score.call(s)
 	local points = { a, b }
+	World.score(string.format('<font color="#8fd0ff">%s</font>  <font color="#ff8a66">%s</font>\n%d - %d', tostring(points[mine]), tostring(points[3 - mine]), s.games[mine], s.games[3 - mine]))
 	local server = if Score.server(s) <= 2 then 1 else 2
 	for i, pair in { mine, 3 - mine } do
 		local r, games = rows[i], ""

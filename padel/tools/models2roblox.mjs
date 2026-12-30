@@ -29,7 +29,8 @@ const open = m => { const p = new Int16Array(buf(m.pos)), n = new Int8Array(buf(
 for (const id of ['club', 'sunset', 'rooftop', 'arena']) {
   const d = read('world_' + id), k = new Pack('world_' + id), light = m => { const l = new Uint8Array(buf(m.light)); return i => [0, 1, 2].map(q => (l[i * 3 + q] / 255) ** 2 * d.range); };
   const all = []; for (const m of d.meshes) if (m.material !== 'glow') { const l = light(m), N = buf(m.pos).byteLength / 6; for (let i = 0; i < N; i += 7) { const a = l(i); all.push(a[0] * .3 + a[1] * .55 + a[2] * .15); } } all.sort((a, b) => a - b); const bright = all[Math.floor(all.length * .8)] || 1;
-  for (const m of d.meshes) { const g = open(m), c = new Uint8Array(buf(m.color)), l = light(m); k.add({ mat: m.material }, g.tris, i => ({ p: g.P(i), n: g.Nn(i), c: m.material === 'glow' ? [0, 1, 2].map(q => c[i * 3 + q]) : l(i).map((x, q) => byte(lin(c[i * 3 + q]) * (.28 + .72 * Math.min(1.15, x / bright)))) })); }
+  for (const m of d.meshes) { const g = open(m), c = new Uint8Array(buf(m.color)), l = light(m); k.add({ mat: m.material }, g.tris, i => ({ p: g.P(i), n: g.Nn(i), c: m.material === 'board' ? [14, 26, 54] : m.material === 'glow' ? [0, 1, 2].map(q => c[i * 3 + q]) : l(i).map((x, q) => byte(lin(c[i * 3 + q]) * (.28 + .72 * Math.min(1.15, x / bright)))) })); }
+  const more = { rooftop: 'windows', arena: 'signs' }[id]; if (more) { const m = read(more).meshes[0], g = open(m), c = new Uint8Array(buf(m.color)), n = c.length / g.N; k.add({ mat: 'glow' }, g.tris, i => ({ p: g.P(i), n: g.Nn(i), c: [0, 1, 2].map(q => c[i * n + q]) })); }
   k.save();
   // where the props and the people in the stands go: x, y, z, turn, size, red, green, blue
   writeFileSync(`${OUT}world_${id}/Place.luau`, `return { props = {\n${Object.entries(d.props).map(([n, l]) => `\t${n} = { ${l.map(q => `{ ${q.slice(0, 8).join(', ')} }`).join(', ')} },`).join('\n')}\n}, crowd = { ${d.crowd.map(q => `{ ${q.slice(0, 8).join(', ')} }`).join(', ')} } }\n`);
@@ -46,7 +47,7 @@ for (const id of ['club', 'sunset', 'rooftop', 'arena']) {
   const k = new Pack('player'), d = read('people'), BONE = ['LowerTorso', 'UpperTorso', 'Head', 'RightUpperArm', 'RightLowerArm', 'RightHand', 'LeftUpperArm', 'LeftLowerArm', 'LeftHand', 'RightUpperLeg', 'RightLowerLeg', 'RightFoot', 'LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot'];
   const KIND = ['skin', 'shirt', 'trim', 'shorts', 'sock', 'shoe', 'sole', 'hair', 'eyes', 'eyes', 'lip', 'accent', 'eyes'], PAINT = { 8: [.004, .003, .003], 9: [.9, .88, .85], 12: [.1, .04, .012] }, sum = new Map();
   for (const m of d.parts) { const g = open(m), f = new Uint8Array(buf(m.info)), b = new Uint8Array(buf(m.bones)), weight = (i, j) => { const w = f[i * 4 + 3] / 255; return (b[i * 2] === j ? 1 - w : 0) + (b[i * 2 + 1] === j ? w : 0); }, kinds = [...new Set(g.tris.map(t => f[t[0] * 4]))];
-    for (let j = 0; j < 15; j++) { const shirt = m.name === 'Shirt', cut = shirt ? (j === 3 || j === 6 ? .3 : .5) : .25, { q, p } = d.rest[j], local = a => [0, 1, 2].map(c => q[0][c] * a[0] + q[1][c] * a[1] + q[2][c] * a[2]);
+    for (let j = 0; j < 15; j++) { const shirt = m.name === 'Shirt', cut = shirt ? (j === 3 || j === 6 ? .3 : .42) : .25, { q, p } = d.rest[j], local = a => [0, 1, 2].map(c => q[0][c] * a[0] + q[1][c] * a[1] + q[2][c] * a[2]);
       const extra = /^(Hair\d|Cap)/.exec(m.name)?.[0] || ''; for (const kind of kinds) { const s = { v: [], t: [] }, map = new Map(), edge = [], put = (id, make) => { if (!map.has(id)) { map.set(id, s.v.length); s.v.push(make()); } return map.get(id); };
         const corner = i => { const a = g.P(i), ao = .5 + .5 * f[i * 4 + 1] / 255; return { p: local(a.map((x, z) => x - p[z])), n: local(g.Nn(i)), ao }; }, mix = (a, b, t) => ({ p: a.p.map((x, c) => x + (b.p[c] - x) * t), n: a.n.map((x, c) => x + (b.n[c] - x) * t), ao: a.ao + (b.ao - a.ao) * t });
         for (const t of g.tris) { if (f[t[0] * 4] !== kind) continue; const w = t.map(i => weight(i, j) - cut); if (Math.max(...w) <= 0) continue; const poly = []; // cut exactly along the line where the other bone takes over: a clean edge
@@ -54,13 +55,16 @@ for (const id of ['club', 'sunset', 'rooftop', 'arena']) {
           for (let e = 2; e < poly.length; e++) s.t.push([poly[0], poly[e - 1], poly[e]]); }
         if (!s.t.length) continue;
         if (shirt && (j === 3 || j === 6) && edge.length > 6 && KIND[kind] === 'shirt') { // a round shoulder that fills the joint in every pose
-          const rs = edge.map(c => Math.hypot(...c.p)).sort((a, b) => a - b), R = +(process.env.R || 0) || rs[rs.length >> 1] * .97, at = s.v.length; if (kind === 1) console.log('shoulder', j, R.toFixed(4), rs[0].toFixed(4), rs.at(-1).toFixed(4));
+          const rs = edge.map(c => Math.hypot(...c.p)).sort((a, b) => a - b), R = +(process.env.R || 0) || rs[rs.length >> 1] * 1.14, at = s.v.length; if (kind === 1) console.log('shoulder', j, R.toFixed(4), rs[0].toFixed(4), rs.at(-1).toFixed(4));
           for (let y = 0; y <= 12; y++) for (let x = 0; x <= 20; x++) { const a = y / 12 * Math.PI, b = x / 20 * Math.PI * 2, n = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; s.v.push({ p: n.map(c => c * R), n: n.map(c => c * 127), ao: .95 }); }
           for (let y = 0; y < 12; y++) for (let x = 0; x < 20; x++) { const a = at + y * 21 + x; if (y) s.t.push([a, a + 1, a + 21]); if (y < 11) s.t.push([a + 1, a + 22, a + 21]); } }
         const key = [BONE[j], KIND[kind], extra].join(); if (!sum.has(key)) sum.set(key, { bone: BONE[j], kind: KIND[kind], extra, v: [], t: [] }); const o = sum.get(key), base = o.v.length, c = PAINT[kind] || [1, 1, 1]; for (const x of s.v) o.v.push({ p: x.p, n: x.n, c: c.map(q => byte(q * x.ao)) }); for (const t of s.t) o.t.push(t.map(i => i + base)); } } }
   for (const s of sum.values()) { k.add({ bone: s.bone, kind: s.kind, extra: s.extra, mirror: false }, s.t, i => s.v[i]); if (/Hand/.test(s.bone)) k.add({ bone: s.bone, kind: s.kind, extra: s.extra, mirror: true }, s.t.map(([a, b, c]) => [a, c, b]), i => ({ p: [-s.v[i].p[0], s.v[i].p[1], s.v[i].p[2]], n: [-s.v[i].n[0], s.v[i].n[1], s.v[i].n[2]], c: s.v[i].c })); }
   k.save();
 }
+{ // the court: steel frame, clamps, net tape, fence wire and net cords. Glass, turf and lines are made in the game, so that players can choose their colours
+  const k = new Pack('court'), lots = new Map(); for (const file of ['court', 'wire']) for (const m of read(file).meshes) { if (!['frame', 'clamp', 'tape', 'cord'].includes(m.material) && !(file === 'wire' && m.material === 'fence')) continue; const g = open(m); if (!lots.has(m.material)) lots.set(m.material, { v: [], t: [] }); const o = lots.get(m.material), base = o.v.length; for (let i = 0; i < g.N; i++) o.v.push({ p: g.P(i), n: g.Nn(i), c: [255, 255, 255] }); for (const t of g.tris) o.t.push(t.map(i => i + base)); }
+  for (const [mat, o] of lots) k.add({ mat }, o.t, i => o.v[i]); k.save(); }
 for (const shape of ['round', 'teardrop', 'diamond']) { // smooth where the surface is round, sharp at real edges
   const k = new Pack('racket_' + shape); for (const m of read('racket_' + shape).meshes) {
     const p = new Int16Array(buf(m.pos)), t = three(new Uint16Array(buf(m.index))), P = i => [0, 1, 2].map(c => p[i * 3 + c] * m.scale), key = i => p[i * 3] + ',' + p[i * 3 + 1] + ',' + p[i * 3 + 2], at = new Map();

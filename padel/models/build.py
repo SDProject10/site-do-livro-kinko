@@ -465,6 +465,103 @@ def court():
     l.done()
     export("court")
 
+def wire():
+    """The court's fence and net as real wire, for Roblox (the browser draws them with a picture instead): 10 cm squares, net 8 cm."""
+    clear()
+    C = DATA["court"]; W, L = C["halfWidth"], C["halfLength"]
+    fence, net = material("fence", (0.2, 0.25, 0.3), 0.5, 0.4), material("cord", (0.08, 0.1, 0.12), 0.9)
+    def rod(b, p, q, r, m):  # a thin three-sided rod
+        a, d = (1, 2) if p[0] != q[0] else (0, 2) if p[1] != q[1] else (0, 1)
+        def ring(c): return [tuple(c[k] + (r * math.cos(t) if k == a else r * math.sin(t) if k == d else 0) for k in range(3)) for t in (0, 2.094, 4.189)]
+        A, D = ring(p), ring(q)
+        for i in range(3): b.face([A[i], A[(i + 1) % 3], D[(i + 1) % 3], D[i]], m, smooth=True)
+    b = Build("Fence"); seen = set()
+    for p in DATA["panels"]:
+        lo, hi = p["min"], p["max"]
+        if p["surface"] == "glass" or p["name"] == "NetPost": continue
+        across = "Side" not in p["name"] and "Gate" not in p["name"]
+        if across: z = math.copysign(L + 0.006, lo[2]); u0, u1, at = -W, W, lambda u, y: (u, y, z)
+        else: x = math.copysign(W + 0.006, lo[0]); u0, u1, at = lo[2], hi[2], lambda u, y: (x, y, u)
+        n = round((u1 - u0) / 0.1); k = round((hi[1] - lo[1]) / 0.1)
+        for i in range(n + 1): u = u0 + (u1 - u0) * i / n; rod(b, at(u, lo[1]), at(u, hi[1]), 0.0032, fence)
+        for i in range(k + 1): y = lo[1] + (hi[1] - lo[1]) * i / k; rod(b, at(u0, y), at(u1, y), 0.0032, fence)
+    b.done()
+    c = Build("Cord"); h = lambda x: C["netCentre"] + (C["netEnd"] - C["netCentre"]) * abs(x) / W
+    n = round(2 * W / 0.08)
+    for i in range(1, n): x = -W + 2 * W * i / n; rod(c, (x, 0.02, 0), (x, h(x) - 0.05, 0), 0.0024, net)
+    for i in range(11): 
+        for s in (-1, 1): y = 0.03 + i * 0.08; rod(c, (0, y, 0), (s * W, y + (0.04 * i / 10), 0), 0.0024, net)
+    c.done()
+    export("wire")
+
+def windows():
+    """Lit windows on the towers round the rooftop court, for Roblox (the browser uses a picture of a facade). Reads the towers of worlds.py."""
+    import base64, random
+    from array import array
+    clear(); random.seed(7)
+    d = json.load(open(os.path.join(HERE, "..", "web", "models", "world_rooftop.json")))
+    out = Build("Windows"); looks = [material("glow", (1, 1, 1), 0.5, 0, 1, 1)]; count = 0
+    for m in d["meshes"]:
+        if m["material"] != "city": continue
+        p = array("h", base64.b64decode(m["pos"])); raw = base64.b64decode(m["index"]); ix = array("H" if len(p) / 3 < 65536 else "I", raw)
+        P = lambda i: Vector((p[i * 3], p[i * 3 + 1], p[i * 3 + 2])) * m["scale"]
+        walls = {}
+        for t in range(0, len(ix), 3):
+            a, b, c = P(ix[t]), P(ix[t + 1]), P(ix[t + 2]); n = (b - a).cross(c - a)
+            if n.length < 2: continue
+            n.normalize()
+            if abs(n.y) > 0.1 or a.x * n.x + a.z * n.z > 0: continue  # only walls that look at the court
+            walls.setdefault((round(n.x, 2), round(n.z, 2), round(a.dot(n), 1)), []).append((a, b, c, n))
+        for tris in walls.values():
+            n = tris[0][3]; u = Vector((n.z, 0, -n.x)); base = tris[0][0].dot(n)
+            flat = [[(q.dot(u), q.y) for q in t[:3]] for t in tris]
+            def inside(x, y):
+                for (ax, ay), (bx, by), (cx, cy) in flat:
+                    s1, s2, s3 = (bx - ax) * (y - ay) - (by - ay) * (x - ax), (cx - bx) * (y - by) - (cy - by) * (x - bx), (ax - cx) * (y - cy) - (ay - cy) * (x - cx)
+                    if (s1 >= 0 and s2 >= 0 and s3 >= 0) or (s1 <= 0 and s2 <= 0 and s3 <= 0): return True
+                return False
+            xs, ys = [q[0] for t in flat for q in t], [q[1] for t in flat for q in t]; far = abs(base); stepx, stepy = (2.6, 3.4) if far < 70 else (4.2, 4.6)
+            nx, ny = int((max(xs) - min(xs) - 1.2) / stepx), int((max(ys) - max(min(ys), -12) - 1.6) / stepy)
+            for i in range(nx):
+                stack = random.random()
+                for j in range(ny):
+                    r = random.random()
+                    if r > 0.34 + 0.2 * (stack > 0.8): continue
+                    x, y = min(xs) + (max(xs) - min(xs) - nx * stepx) / 2 + (i + 0.5) * stepx, max(ys) - 1.6 - (j + 0.5) * stepy; w, h = stepx * 0.31, stepy * 0.3
+                    if not all(inside(x + sx * w * 1.2, y + sy * h * 1.2) for sx in (-1, 1) for sy in (-1, 1)): continue
+                    q = [u * (x + sx * w) + n * (base + 0.06) + Vector((0, y + sy * h, 0)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                    k = random.uniform(0.35, 1); col = random.choice([(1, .78, .45), (1, .86, .62), (.95, .7, .4), (.62, .8, 1), (.8, .62, 1)])
+                    if (q[1] - q[0]).cross(q[2] - q[0]).dot(n) < 0: q.reverse()
+                    out.face([tuple(v) for v in q], looks[0], color=tuple((c * k) ** 2.2 for c in col)); count += 1
+    print("windows", count); out.done(); export("windows", True)
+
+def signs():
+    """The words on the LED boards of the tournament arena, for Roblox (the browser lets them run along the boards)."""
+    clear(); glow = material("glow", (1, 1, 1), 0.5, 0, 1, 1); out = Build("Signs")
+    WORDS = ["FOUR WALLS PADEL", "READ THE GLASS", "FOUR WALLS OPEN", "HOLD THE NET"]
+    def words(text, size):  # flat letters as triangles, centred
+        cu = bpy.data.curves.new("T", "FONT"); cu.body, cu.size, cu.align_x, cu.align_y, cu.resolution_u = text, size, "CENTER", "CENTER", 2; cu.offset = size * .014; cu.space_character = 1.05
+        ob = bpy.data.objects.new("T", cu); bpy.context.collection.objects.link(ob); bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); me.calc_loop_triangles()
+        tris = [[tuple(me.vertices[i].co[:2]) for i in t.vertices] for t in me.loop_triangles]; bpy.data.objects.remove(ob); return tris
+    def strip(mid, u, length, size, step, colours):  # u: which way the words run. mid: middle of the board, already in front of it
+        n = max(1, int(length / step))
+        for i in range(n):
+            c = Vector(mid) + Vector(u) * ((i - (n - 1) / 2) * step); up = Vector((0, 1, 0))
+            for t in cache(WORDS[i % 4], size): out.face([tuple(c + Vector(u) * x + up * y) for x, y in t], glow, color=(.86, .92, 1))
+            for k in range(2):  # two slanted bars between the words
+                x0 = step / 2 + (k - .5) * size * .55; h = size * .48; q = [(x0 - size * .1 - h * .35, -h), (x0 + size * .1 - h * .35, -h), (x0 + size * .1 + h * .35, h), (x0 - size * .1 + h * .35, h)]
+                out.face([tuple(c + Vector(u) * x + up * y) for x, y in q], glow, color=colours[k])
+    store = {}
+    def cache(t, z):
+        if (t, z) not in store: store[t, z] = words(t, z)
+        return store[t, z]
+    warm = ((1, .19, .05), (.1, .45, .9))
+    for s in (-1, 1):
+        strip((0, .45, s * 13.37), (-s, 0, 0), 14, .34, 4.7, warm); strip((s * 8.57, .45, 0), (0, 0, s), 24, .34, 4.7, warm)
+        strip((0, 6.2, s * 26.64), (-s, 0, 0), 46, .3, 5.6, warm); strip((s * 23.64, 6.2, 0), (0, 0, s), 52, .3, 5.6, warm)
+    out.done(); export("signs", True)
+
 # ------------------------------------------------------------------ venues
 def venue(name):
     clear()
@@ -491,7 +588,7 @@ def venue(name):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     only = [a for a in sys.argv[1:] if not a.startswith("-") and not a.endswith(".py")]
-    jobs = {"rackets": lambda: [racket(s) for s in ("round", "teardrop", "diamond")], "ball": ball, "player": player, "fan": fan, "court": court, "venues": lambda: [venue(v) for v in DATA["venues"]]}
+    jobs = {"rackets": lambda: [racket(s) for s in ("round", "teardrop", "diamond")], "ball": ball, "player": player, "fan": fan, "court": court, "wire": wire, "windows": windows, "signs": signs, "venues": lambda: [venue(v) for v in DATA["venues"]]}
     for k, job in jobs.items():
         if not only or k in only: job()
     print("\nTriangles per mesh")

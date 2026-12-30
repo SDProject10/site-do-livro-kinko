@@ -595,7 +595,7 @@ function Menu.arrivals(dt: number)
 	look = 0
 	local m = Play.m
 	if shop or World.id == "" or (m and (m.stage == "live" or m.stage == "drop") and Play.kind ~= "demo") or Film.scene then return end
-	if World.how ~= "blender" and Models.pack("world_" .. World.id) and Models.pack("props") and Models.pack("fans") then World.venue(World.id, Menu.low()) end
+	if (World.how ~= "blender" or not World.fine) and Models.pack("court") and Models.pack("world_" .. World.id) and Models.pack("props") and Models.pack("fans") then World.venue(World.id, Menu.low()) end
 	if not Play.sculpted and Models.pack("player") then Play.sculpted = true; Play.redress() end
 end
 function Menu.racketsReady() if not shop then Play.redress() end end
