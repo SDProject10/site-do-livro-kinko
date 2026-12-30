@@ -61,7 +61,7 @@ export function bodyMat(trim, number) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surf; varying vec3 vPlace, vPlaceN, vSurf; uniform float blink;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vPlace = position; vPlaceN = normal; vSurf = surf; if (surf.z > 2.5 && surf.z < 3.5) { vec2 e = vec2(1.632, -.0868), d = transformed.yz - e; float a = blink * .82, c = cos(a), n = sin(a); transformed.yz = e + vec2(d.x * c + d.y * n, d.y * c - d.x * n); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace, vPlaceN, vSurf; uniform sampler2D bumpTex, plate; uniform float grainK, bumpK, fill, clear; uniform vec3 trim;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (vSurf.z < 2.5 && length(vViewPosition) < clear) discard;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (abs(vPlace.x) < .42 && vPlace.y > .9 && length(vViewPosition) < clear) discard;')
       .replace('#include <map_fragment>', `${PROJECT}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (vSurf.z > 1.5 && vSurf.z < 2.5 && abs(vPlace.x) < .235) { float b = vPlace.y - 1.245 + .42 * vPlace.x, fw = fwidth(b) + 1e-5; float band = smoothstep(.021 + fw, .021, abs(b)) + smoothstep(.005 + fw, .005, abs(b + .036)); if (gN.z > .25) { vec2 q = (vPlace.xy - vec2(-.095, 1.075)) / vec2(.19, .235); band = q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. ? texture2D(plate, q).r : 0.; } diffuseColor.rgb = mix(diffuseColor.rgb, trim, clamp(band, 0., 1.)); }`)

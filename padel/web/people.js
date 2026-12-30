@@ -37,7 +37,7 @@ const TEAM = { 1: { shirt: '#1c8cc7', trim: '#f6f7f8', shorts: '#14263f', sole: 
 export class Person {
   constructor(look, team, racket, own, n = 7) {
     this.own = own; this.look = look; this.team = team; this.group = new THREE.Group(); this.group.isPerson = true; scene.add(this.group); const bone = () => { const o = new THREE.Group(); this.group.add(o); return o; };
-    this.hips = bone(); this.torso = bone(); this.head = new THREE.Group(); this.torso.add(this.head); this.head.position.set(0, .565, -.005); this.mat = bodyMat((TEAM[team] || TEAM[2]).trim, number(n)); if (own) this.mat.u.clear.value = .62; this.blinkAt = 1 + Math.random() * 3;
+    this.hips = bone(); this.torso = bone(); this.head = new THREE.Group(); this.torso.add(this.head); this.head.position.set(0, .565, -.005); this.mat = bodyMat((TEAM[team] || TEAM[2]).trim, number(n)); this.blinkAt = 1 + Math.random() * 3;
     this.arms = [1, -1].map(s => ({ s, up: bone(), low: bone(), hand: bone() })); this.legs = [1, -1].map(s => ({ s, thigh: bone(), shin: bone(), shoe: bone() })); this.wear(1);
     this.racket = new THREE.Group(); this.group.add(this.racket); this.setRacket(racket);
     this.at = v3(); this.q = new THREE.Quaternion(); this.phase = 0; this.pace = 0; this.last = null; this.time = 9; this.length = 1; this.plan = null; this.twist = 0; this.crouch = .2; this.off = v3(-.2, 1, -.4); this.yaw = 0; this.fresh = true; this.stepped = 0;
@@ -74,6 +74,7 @@ export class Person {
     // the trunk leans towards a ball that is out of reach
     const grip = v3(0, -.285, 0).applyQuaternion(this.q).add(this.at), away = v3(grip.x, 0, grip.z), gap = Math.max(0, away.length() - .5), lx = away.x * gap * .55, lz = away.z * gap * .55;
     this.torso.position.set(lx * .35, high + .035, .02 + lz * .35); this.torso.rotation.set(-this.lean * .8 + lz * .55, this.twist * .8, -lx * .75, 'YXZ'); this.torso.updateMatrix();
+    if (this.own) this.mat.u.clear.value = innerWidth < innerHeight ? .62 : 0; // upright phones see the open sleeve
     if (!this.own && ball) { const e = v3(0, .6, 0).applyMatrix4(this.torso.matrix), d = v3(ball.x, ball.y, ball.z).sub(this.group.position).applyAxisAngle(Y, -yaw).sub(e), hy = clamp(Math.atan2(-d.x, -d.z), -1.3, 1.3), hp = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -.6, .8); this.hy = (this.hy || 0) + (hy - (this.hy || 0)) * Math.min(1, dt * 10); qa.setFromEuler(new THREE.Euler(hp, this.hy, 0, 'YXZ')); this.head.quaternion.copy(this.torso.quaternion).invert().multiply(qa); }
     // arms
     const wrist = v3(.046 * hand, -.285 - .052, .062).applyQuaternion(this.q).add(this.at), throat = v3(-.03 * hand, -.19, .035).applyQuaternion(this.q).add(this.at);
