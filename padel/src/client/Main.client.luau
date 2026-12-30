@@ -8,6 +8,7 @@ local Controls = require("./Controls")
 local Play = require("./Play")
 local Hud = require("./Hud")
 local Menu = require("./Menu")
+local Models = require("./Models")
 
 local wires = ReplicatedStorage:WaitForChild("Wires")
 local wish, news, near = wires:WaitForChild("Wish") :: RemoteEvent, wires:WaitForChild("News") :: RemoteEvent, wires:WaitForChild("Near") :: UnreliableRemoteEvent
@@ -39,4 +40,7 @@ RunService:BindToRenderStep("Padel", Enum.RenderPriority.Camera.Value + 1, funct
 	end
 end)
 
+task.spawn(Models.prepare, function() -- the good rackets are ready: hand them out
+	for _, p in Play.people do p:setRacket(p.seat.look and p.seat.look.racket) end
+end)
 wish:FireServer({ k = "hello" })

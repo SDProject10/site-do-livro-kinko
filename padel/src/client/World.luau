@@ -2,7 +2,6 @@
 -- The court, the venue around it, light, ball, marks on the floor and small effects. All of it is built on the player's own device
 -- from the shared data, so nothing has to be streamed, and only one venue exists at a time.
 local Lighting = game:GetService("Lighting")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Space = require("./Space")
 local Models = require("./Models")
 local Config, Court, Venues = Space.lib("Config"), Space.lib("Court"), Space.lib("Venues")
@@ -146,15 +145,9 @@ local function sign(p: BasePart)
 end
 
 local function build(spec: any, low: boolean, into: Folder)
-	local folder = ReplicatedStorage:FindFirstChild("Models")
-	local own = folder and folder:FindFirstChild("venue_" .. spec.id)
 	table.clear(fans)
-	if own then -- the imported Blender venue, if there is one
-		local copy = own:Clone()
-		for _, p in copy:GetDescendants() do if p:IsA("BasePart") then p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false end end
-		copy.Parent = into
-	end
 	local crowd = 0
+	-- the same list of shapes that models/build.py turns into the Blender venues
 	for _, s in spec.shapes do
 		local kind, material = s[1], s[10]
 		local at = CFrame.new(v(s[2], s[3], s[4]) * S) * CFrame.Angles(0, math.rad(s[8]), 0)
@@ -169,7 +162,7 @@ local function build(spec: any, low: boolean, into: Folder)
 				body.CFrame, head.CFrame = a, b
 				if dice() > 0.35 then table.insert(fans, { body, head, a, b, dice() * 6 }) end
 			end
-		elseif not own then
+		else
 			if kind == "cone" then
 				for i = 0, 3 do
 					local k = 1 - i * 0.24

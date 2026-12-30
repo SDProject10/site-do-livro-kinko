@@ -39,10 +39,9 @@ local function bytes(text: string): buffer -- base64
 	return out
 end
 
--- { [material] = MeshPart } for a shape, or nil when this experience may not build meshes
-local function built(shape: string): any
-	if meshes[shape] then return meshes[shape] end
-	if denied then return nil end
+-- makes { [material] = MeshPart } for a shape. This waits for Roblox, so it runs once at the start and never while drawing
+local function build(shape: string)
+	if denied or meshes[shape] then return end
 	local out: any = {}
 	local ok = pcall(function()
 		local module = script.Parent:FindFirstChild("Racket" .. string.upper(string.sub(shape, 1, 1)) .. string.sub(shape, 2))
@@ -57,15 +56,18 @@ local function built(shape: string): any
 				id[i] = mesh:AddVertex(v)
 			end
 			for t = 0, m.faces - 1 do mesh:AddTriangle(id[buffer.readu16(ind, t * 6)], id[buffer.readu16(ind, t * 6 + 2)], id[buffer.readu16(ind, t * 6 + 4)]) end
-			local part = AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
+			local part = AssetService:CreateMeshPartAsync(Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
 			-- a MeshPart is centred on its own box: remember where the racket's origin is
 			out[m.material] = { part = part, at = (lo + hi) / 2 }
 		end
 	end)
-	if not ok then denied = true; return nil end
+	if not ok then denied = true; return end
 	meshes[shape] = out
 	Models.how = "built"
-	return out
+end
+function Models.prepare(ready: () -> ())
+	for _, shape in { "teardrop", "round", "diamond" } do build(shape) end
+	if not denied then ready() end
 end
 
 -- pattern and sticker, drawn as simple shapes on both sides of the face
@@ -112,6 +114,7 @@ local function print2D(b: any, parent: Instance, w: number, h: number): BasePart
 	return plate
 end
 
+local MESH: any = { round = { 0.6123, -0.1562 }, teardrop = { 0.6267, -0.156 }, diamond = { 0.639, -0.1559 } } -- the Blender models: length, and height of their middle
 local SHAPES: any = { round = { 0.26, 0.258, 0 }, teardrop = { 0.256, 0.272, 0.006 }, diamond = { 0.262, 0.262, 0.016 } } -- width, height, height of the widest point
 local FINISH: any = { matt = { Enum.Material.SmoothPlastic, 0 }, gloss = { Enum.Material.SmoothPlastic, 0.12 }, metal = { Enum.Material.Metal, 0.18 } }
 
@@ -129,10 +132,13 @@ function Models.racket(b: any, parent: Instance): { { any } }
 	end
 	local folder = ReplicatedStorage:FindFirstChild("Models")
 	local own = folder and folder:FindFirstChild("racket_" .. b.shape)
-	if own then
+	if own and own:IsA("Model") then
 		Models.how = "imported"
-		local copy = own:Clone()
-		local pivot = if copy:IsA("Model") then copy:GetPivot() else CFrame.identity
+		local copy, fit = own:Clone(), MESH[b.shape] or MESH.teardrop
+		local _, box = copy:GetBoundingBox()
+		copy:ScaleTo(copy:GetScale() * fit[1] * S / math.max(box.X, box.Y, box.Z)) -- whatever unit it was imported in
+		local middle = copy:GetBoundingBox()
+		local pivot = CFrame.new(middle.Position) * CFrame.new(0, -fit[2] * S, 0)
 		for _, p in copy:GetDescendants() do
 			if p:IsA("BasePart") then
 				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
@@ -142,8 +148,9 @@ function Models.racket(b: any, parent: Instance): { { any } }
 				add(p, at, false)
 			end
 		end
+		copy:Destroy()
 	else
-		local set = built(b.shape)
+		local set = meshes[b.shape]
 		if set then
 			for material, m in set do
 				local p = m.part:Clone() :: BasePart

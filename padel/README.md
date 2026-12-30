@@ -1,57 +1,56 @@
-# Padel (Roblox) - Milestone 1
+# Four Walls Padel
 
-Grey-box court, first-person movement, ball physics, glass rebounds, serve and basic shots.
-It is a practice court for one player. There are no matches, scores or online play yet.
+A first-person padel game. The same rules, ball and bots run in two places:
 
-## Open it (Windows PC or Mac; Roblox Studio does not run on iPad)
+- **Roblox**: `Padel.rbxl` and the Rojo project in `src/`. Start with [docs/STUDIO.md](docs/STUDIO.md).
+- **Web browser** (works on iPad): `web/`.
 
-1. Install Roblox Studio from https://create.roblox.com and sign in.
-2. Copy `Padel.rbxl` to the computer and double-click it (or in Studio: File > Open from File).
-3. The scene looks empty. That is normal: the court is built when the game starts.
-4. Press **Play** (F5). Click once inside the picture. Press **Shift+F5** to stop.
-5. If something looks wrong, open **View > Output** and copy any red text.
-
-**To play on your iPad:** in Studio choose File > Publish to Roblox, keep the experience private, then open it in the Roblox app with the same account.
+| Read | For |
+|---|---|
+| [docs/STUDIO.md](docs/STUDIO.md) | Opening, testing and publishing the Roblox version, step by step |
+| [docs/PADEL.md](docs/PADEL.md) | Where the padel comes from: rules, numbers, tactics, sources, and what is a guess |
+| [docs/RELEASE.md](docs/RELEASE.md) | Names, description, pictures, maturity answers, release checklist |
 
 ## Controls
 
-| | Mouse and keyboard | Controller | Touch |
+| | Touch | Mouse and keyboard | Controller |
 |---|---|---|---|
-| Move | WASD | Left stick | Left thumbstick |
-| Aim (orange disc) | Mouse | Right stick | Slide on the right side |
-| Hit | Hold and release left button | Hold and release RT | Hold right side, let go |
-| Lob | Hold and release right button | RB | Quick flick up |
-| Slice | Shift | LT | Not yet |
-| Look back | Q | LB | Button |
-| New ball / next practice / serve / options | F / R / B / M | Y / X / B / D-pad up | Buttons (practice is in Options) |
+| Move | Left thumb | WASD or arrows | Left stick |
+| Hit | Hold on the right side, let go | Hold left button or Space, let go | RT |
+| Aim | Slide while holding | Move the mouse | Right stick |
+| Lob | Lob key, or a quick flick up | Right button or E | RB |
+| Touch shot | Touch key | Shift | LT |
+| Look back | Look key | Q | LB |
+| Menu | ≡ | P or M | Start |
 
-Hold longer for more power. Let go just before the ball reaches you. In Assisted mode, stand on the green ring.
-Serve: hold to drop the ball, let go at the top of its bounce.
+Stand on the ring. Let go when the ball reaches you. Hold longer for more power.
 
-## Browser preview (works on iPad)
+## What is in it
 
-`web/` is a copy of the practice court for a web browser, so the ball and timing can be tried without a computer.
-It is not the Roblox game: the drawing, arms and sounds are its own. Its physics are checked against the Luau files:
+- 2 v 2 online with bots in the empty places, friends courts, watching, matches with bots, a three-round tournament
+- 20 training drills, sessions of 5, 10 and 15 minutes, and one picked from your weak points
+- 4 bot levels, 4 bot styles; the full shot list, with glass play, x3, x4 and recoveries through the gates
+- FIP scoring with advantage, golden point and star point; short formats
+- Racket workshop, levels, daily goals, badges, ranking, 4 venues, English, Portuguese and Spanish
 
-- `lune run tests/web_dump > ref.json`, then `node tests/web_check.mjs ref.json`
-- `node tests/web_play.mjs <folder for pictures>` (needs Playwright)
+## Folders
 
-## Change the code with Rojo (optional)
+| Folder | What |
+|---|---|
+| `src/shared` | The sport: ball, court, rules, shots, bots, coach, online court. No Roblox calls, so it can be tested anywhere |
+| `src/server`, `src/client` | Roblox only: remotes, saving, avatars, drawing, sound, menus |
+| `web` | The browser version. `web/shared.js` is made from `src/shared` by `node tools/luau2js.mjs`. Do not edit it by hand |
+| `models` | `build.py` makes every model in Blender; results in `models/out` (.fbx and .glb) |
+| `sounds/out` | All sounds, made by code |
+| `tests` | See below |
 
-1. Install Rojo 7 (https://rojo.space) and its Studio plugin.
-2. In this folder run `rojo serve`, then press Connect in the plugin.
-3. `rojo build -o Padel.rbxl` makes the place file again.
+`METERS_TO_STUDS` is set once, in `src/shared/Config.luau`.
 
-All measurements, including the single metres-to-studs constant, are in `src/shared/Config.luau`.
+## Tests
 
-## Tests (need Lune: https://github.com/lune-org/lune)
+- `sh tests/all.sh`: ball, shots, every rule, matches, online play with delay and cheating, saving (needs [Lune](https://github.com/lune-org/lune))
+- `sh tests/js.sh`: the same tests on the browser copy, except the online ones
+- `sh tests/studio.sh`: builds the place and plays it, with several robot players, in a stand-in for Roblox (needs [Rojo](https://rojo.space))
+- `node tests/web_play.mjs ipad`: opens every page of the browser version (needs Playwright)
 
-- `lune run tests/run` - physics, shots, serve calls and camera.
-- `lune run tests/studio_sim` - runs the built place against a stand-in for Roblox with a robot player.
-
-Neither one is Roblox Studio. Looks, feel, sounds, arms and real frame rate have not been tested.
-
-## Placeholders
-
-Court look, racket, swing movement, sounds, and the grey practice partner (it is not one of the bots).
-Everything runs on the player's device for now. The server takes over in Milestone 3.
+None of these is Roblox Studio or a real phone.

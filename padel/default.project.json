@@ -24,7 +24,7 @@
     },
     "Workspace": {
       "$properties": {
-        "StreamingEnabled": false,
+        "StreamingEnabled": true,
         "Gravity": 196.2
       }
     },
@@ -43,7 +43,8 @@
           0.52,
           0.56
         ],
-        "Technology": "Future"
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true
       }
     },
     "Players": {
