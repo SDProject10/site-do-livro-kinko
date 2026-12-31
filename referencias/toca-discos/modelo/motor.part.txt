@@ -1,0 +1,15 @@
+partdown 3
+part "Motor" {
+  material "Steel" (density: 5000 kg/m3)
+  color "#aeb4ba"
+  bought
+  designation "DC gear motor 36 mm, 12 V, 400 rpm"
+  // Longe do braço, para o ruído não chegar à agulha
+  sketch corpo_planta on xy(42 mm) { c = circle(d: 36 mm, center: [-126 mm, 120 mm]) }
+  corpo = extrude(corpo_planta, 31 mm)
+  quina = fillet(edges(corpo.bottom, corpo.sides), 2 mm)
+  // Orelhas de fixação sob o painel
+  sketch aba_planta on xy(73 mm) { a = slot(from: [-150 mm, 120 mm], to: [-102 mm, 120 mm], width: 14 mm) }
+  aba = extrude(aba_planta, 2.9 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,14 @@
+partdown 3
+part "Suporte do came" {
+  material "ABS"
+  color "#6b7076"
+  made by injection_mold
+  // Segura o eixo do came sob o painel
+  sketch chapa_planta on xy(73 mm) { c = rect(74 mm, 22 mm, center: [140 mm, 98.8 mm], corner: 3 mm) - circle(d: 8 mm, center: [127.2 mm, 98.8 mm]) }
+  chapa = extrude(chapa_planta, 2.9 mm)
+  sketch orelhas_planta on xy(73.5 mm) { o = rect(5 mm, 14 mm, center: [107 mm, 98.8 mm]) + rect(5 mm, 14 mm, center: [172 mm, 98.8 mm]) }
+  orelhas = extrude(orelhas_planta, 22.5 mm, down: true)
+  sketch furo_planta on yz(100 mm) { f = circle(d: 5.3 mm, center: [98.8 mm, 58 mm]) }
+  furo = cut(furo_planta)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,11 @@
+partdown 3
+part "Cone e bobina" {
+  material "Paper" (density: 700 kg/m3)
+  color "#3a3532"
+  bought
+  designation ""
+  // A parte que vibra e empurra o ar
+  sketch perfil on xz { meia = polygon([[5.5 mm, -32 mm], [7 mm, -32 mm], [7 mm, -21 mm], [24 mm, -5 mm], [24 mm, -3.8 mm], [23 mm, -3.8 mm], [7 mm, -18.5 mm], [0, -16 mm], [0, -17.5 mm], [5.5 mm, -19.5 mm]]) }
+  cone = revolve(perfil, axis: y)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

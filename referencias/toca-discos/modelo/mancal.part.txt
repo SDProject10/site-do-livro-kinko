@@ -1,0 +1,10 @@
+partdown 3
+part "Mancal do prato" {
+  material "360 brass"
+  color "#c9973a"
+  made by turn
+  // Tubo que guia o eixo e apoia o peso do prato; z = 0 é o topo do painel
+  sketch perfil on xz { meia = polygon([[0, -30 mm], [7 mm, -30 mm], [7 mm, 0], [11 mm, 0], [11 mm, 1.5 mm], [3.6 mm, 1.5 mm], [3.6 mm, -26 mm], [0, -26 mm]]) }
+  tubo = revolve(perfil, axis: y)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

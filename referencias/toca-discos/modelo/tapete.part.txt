@@ -1,0 +1,13 @@
+partdown 3
+part "Tapete" {
+  material "Felt" (density: 250 kg/m3)
+  color "#3b3f45"
+  made by cut
+  // Segura o disco sem riscar
+  sketch planta on xy(18 mm) { outline = circle(d: 276 mm) - circle(d: 7.4 mm) }
+  tapete = extrude(planta, 2 mm)
+  // Anéis em relevo, como no prato da patente CN218299369U
+  sketch aneis_planta on tapete.top { outline = (circle(r: 130 mm) - circle(r: 128 mm)) + (circle(r: 112 mm) - circle(r: 110 mm)) + (circle(r: 94 mm) - circle(r: 92 mm)) + (circle(r: 76 mm) - circle(r: 74 mm)) }
+  aneis = cut(aneis_planta, depth: 0.8 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

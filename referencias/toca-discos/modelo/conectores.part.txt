@@ -1,0 +1,13 @@
+partdown 3
+part "Saída RCA e entrada 12 V" {
+  material "360 brass"
+  color "#d6a13a"
+  bought
+  designation "2 x RCA jack + DC jack"
+  // Leva o som para caixas externas e recebe energia
+  sketch planta on xz(-196 mm) { c = repeat(circle(d: 10 mm), at: [[60 mm, 36 mm], [80 mm, 36 mm], [110 mm, 36 mm]]) - repeat(circle(d: 4 mm), at: [[60 mm, 36 mm], [80 mm, 36 mm], [110 mm, 36 mm]]) }
+  corpo = extrude(planta, 16 mm, down: true)
+  sketch flange_planta on xz(-205.1 mm) { f = rect(72 mm, 18 mm, center: [85 mm, 36 mm], corner: 3 mm) - repeat(circle(d: 4 mm), at: [[60 mm, 36 mm], [80 mm, 36 mm], [110 mm, 36 mm]]) }
+  flange_aro = extrude(flange_planta, 2 mm, down: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

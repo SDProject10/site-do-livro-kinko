@@ -1,0 +1,13 @@
+partdown 3
+part "Prato" {
+  material "Aluminum" (density: 2700 kg/m3)
+  color "#c3c8cc"
+  made by cast then turn
+  // Disco pesado com aro; o anel de dentro recebe a correia. z = 0 é o topo do painel
+  sketch perfil on xz { meia = polygon([[3.55 mm, 2.5 mm], [12 mm, 2.5 mm], [12 mm, 14 mm], [89 mm, 14 mm], [89 mm, 3.5 mm], [96 mm, 3.5 mm], [96 mm, 14 mm], [132 mm, 14 mm], [132 mm, 5 mm], [140 mm, 5 mm], [140 mm, 17 mm], [139 mm, 18 mm], [3.55 mm, 18 mm]]) }
+  disco = revolve(perfil, axis: y)
+  // Janelas para aliviar o peso e passar a correia na montagem
+  sketch janelas_planta on xy(18 mm) { j = spin(circle(d: 30 mm, center: [58 mm, 0]), count: 6) }
+  janelas = cut(janelas_planta, depth: 4.5 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

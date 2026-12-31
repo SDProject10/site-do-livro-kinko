@@ -1,0 +1,10 @@
+partdown 3
+part "Aro cromado" {
+  material "Chromed ABS" (density: 1050 kg/m3)
+  color "#d9dde1"
+  made by injection_mold then coat
+  // Acabamento em volta da grade
+  sketch perfil on xz { aro = path([30 mm, 0], line([34 mm, 0]), line([34 mm, 2 mm]), arc([30 mm, 2 mm], radius: 2 mm, way: ccw)) }
+  aro = revolve(perfil, axis: y)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

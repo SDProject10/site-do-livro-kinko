@@ -1,0 +1,19 @@
+partdown 3
+part "Tampa acrílica" {
+  material "Acrylic" (density: 1190 kg/m3)
+  color "#5d6b70"
+  made by thermoform
+  or made by injection_mold, material "Polystyrene" (density: 1050 kg/m3)
+  param wall = 3 mm in 2..4 mm "Espessura"
+  let contorno = formula(r, is: path([210 mm - r, 200 mm], line([-210 mm + r, 200 mm]), line([-210 mm + r, -37 mm]), arc([210 mm - r, -37 mm], through: [0, -125 mm])))
+  // Frente em curva larga, como na foto
+  sketch planta on xy(81 mm) { outline = round(contorno(0 mm), 14 mm) }
+  corpo = extrude(planta, 53 mm)
+  quina = fillet(edges(corpo.top, corpo.sides), 8 mm)
+  vazio = shell(open: corpo.bottom, wall: wall)
+  // Aba baixa que contorna a borda
+  sketch aba_planta on xy(81 mm) { outline = offset(round(contorno(0 mm), 14 mm), 2.5 mm) - offset(round(contorno(0 mm), 14 mm), -2 mm) }
+  aba = extrude(aba_planta, 3 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame dobra = place(origin: [0, 211 mm, 84 mm], z: [-1, 0, 0], x: [0, 1, 0])
+}

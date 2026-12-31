@@ -1,0 +1,11 @@
+partdown 3
+part "Aro do volume" {
+  material "Chromed ABS" (density: 1050 kg/m3)
+  color "#d9dde1"
+  made by injection_mold then coat
+  // Aro brilhante em volta do botão, como na foto
+  sketch planta on xy { a = circle(d: 27 mm) - circle(d: 23 mm) }
+  aro = extrude(planta, 3 mm)
+  quina = fillet(edges(aro.top), 0.8 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

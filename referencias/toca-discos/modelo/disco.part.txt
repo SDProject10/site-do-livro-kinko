@@ -1,0 +1,14 @@
+partdown 3
+part "Disco de vinil" {
+  material "PVC" (density: 1380 kg/m3)
+  color "#1b1b1f"
+  bought
+  designation "LP record 12 inch"
+  // LP de 12 polegadas; z = 0 é o topo do painel
+  sketch planta on xy(20 mm) { outline = circle(d: 302 mm) - circle(d: 7.3 mm) }
+  vinil = extrude(planta, 2 mm)
+  // rough: os sulcos reais têm centésimos de mm; aqui só as faixas entre músicas
+  sketch faixas_planta on vinil.top { outline = (circle(r: 147 mm) - circle(r: 146 mm)) + (circle(r: 126 mm) - circle(r: 125 mm)) + (circle(r: 105 mm) - circle(r: 104 mm)) + (circle(r: 84 mm) - circle(r: 83 mm)) + (circle(r: 60 mm) - circle(r: 57 mm)) }
+  faixas = cut(faixas_planta, depth: 0.3 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

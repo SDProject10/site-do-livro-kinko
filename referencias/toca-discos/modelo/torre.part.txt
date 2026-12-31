@@ -1,0 +1,18 @@
+partdown 3
+part "Eixo vertical e garfo do braço" {
+  material "Aluminum" (density: 2700 kg/m3)
+  color "#c9cdd2"
+  made by machine
+  // Gira na base para o braço cruzar o disco; z = 0 é o topo do painel, braço para -Y
+  sketch disco_planta on xy(13.5 mm) { d = circle(d: 27 mm) }
+  mesa = extrude(disco_planta, 5 mm)
+  sketch haste_planta on mesa.bottom { h = circle(d: 10 mm) }
+  haste = extrude(haste_planta, 53.5 mm)
+  // Garfo que segura o eixo horizontal
+  sketch garfo_planta on mesa.top { garfo = rect(4 mm, 14 mm, center: [-11 mm, 0]) + rect(4 mm, 14 mm, center: [11 mm, 0]) }
+  garfo = extrude(garfo_planta, 22.5 mm)
+  sketch pino_planta on yz { p = circle(d: 4.2 mm, center: [0, 34 mm]) }
+  furo_pino = cut(pino_planta)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame inclina = place(origin: [0, 0, 34 mm], z: [-1, 0, 0], x: [0, -1, 0])
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Dobradiça, lado da tampa" {
+  param lado: count = 1 in -1..1 "Lado (1 direita, -1 esquerda)"
+  material "Steel" (density: 7850 kg/m3)
+  color "#b9bcc0"
+  bought
+  designation ""
+  // Presa na tampa; gira no pino
+  sketch perfil on yz(lado * 120 mm - 9.5 mm) { p = circle(d: 9 mm, center: [211 mm, 84 mm]) + polygon([[202.6 mm, 88 mm], [211 mm, 84 mm], [211 mm, 88 mm], [205 mm, 92 mm], [203 mm, 92 mm], [203 mm, 110 mm], [200.1 mm, 110 mm], [200.1 mm, 88 mm]]) - circle(d: 4.2 mm, center: [211 mm, 84 mm]) }
+  folha = extrude(perfil, 19 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

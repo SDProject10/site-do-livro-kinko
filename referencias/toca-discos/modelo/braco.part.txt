@@ -1,0 +1,22 @@
+partdown 3
+part "Braço" {
+  material "Aluminum" (density: 2700 kg/m3)
+  color "#e3e6e9"
+  made by machine as "Aluminium tube"
+  // Tubo que leva a agulha até o disco. Origem no pivô horizontal, braço para -Y
+  sketch bloco_planta on xy { b = rect(17 mm, 22 mm, corner: 2 mm) }
+  bloco = extrude(bloco_planta, 13 mm, both: true)
+  tubo = tube(along: [[0, -8 mm, 0], [0, -192 mm, 0]], d: 9 mm)
+  // Eixo horizontal: deixa a agulha subir e descer
+  pinos = tube(along: [[-13 mm, 0, 0], [13 mm, 0, 0]], d: 4 mm)
+  // Rosca do contrapeso
+  rosca = tube(along: [[0, 8 mm, 0], [0, 39 mm, 0]], d: 8 mm)
+  // Concha que segura a cápsula
+  sketch concha_planta on xy(-3 mm) { c = path([-6 mm, -186 mm], line([6 mm, -186 mm]), line([9 mm, -198 mm]), line([8 mm, -225 mm]), line([-8 mm, -225 mm]), line([-9 mm, -198 mm])) }
+  concha = extrude(concha_planta, 3.5 mm)
+  // Puxador para levantar com o dedo
+  puxador = tube(along: [[8 mm, -217 mm, -1.2 mm], [17 mm, -219 mm, -1.2 mm], [21 mm, -220 mm, 1.5 mm]], d: 2.4 mm, bend: 3 mm)
+  frame eixo = place(origin: [0, 0, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  frame rosca_eixo = place(origin: [0, 22 mm, 0], z: [0, 1, 0], x: [1, 0, 0])
+  frame capsula = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

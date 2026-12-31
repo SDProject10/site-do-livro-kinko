@@ -1,0 +1,14 @@
+partdown 3
+part "Grade do alto-falante" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#26272a"
+  made by stamp then coat
+  // Protege o cone e deixa o som passar
+  sketch planta on xy {
+    disco = circle(d: 59.6 mm)
+    furos = repeat(circle(d: 2.2 mm), at: spread(circle(d: 58 mm), step: 3.8 mm, margin: 2 mm, stagger: true))
+    outline = disco - furos
+  }
+  chapa = extrude(planta, 1.2 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

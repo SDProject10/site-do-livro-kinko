@@ -1,0 +1,10 @@
+partdown 3
+part "Eixo central" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#dfe3e6"
+  made by turn then grind
+  // Gira no mancal e centra o disco; z = 0 é o topo do painel
+  sketch perfil on xz { meia = path([0, -26 mm], line([3.5 mm, -25 mm]), line([3.5 mm, 30 mm]), arc([0, 33.5 mm], radius: 3.5 mm, way: ccw)) }
+  eixo = revolve(perfil, axis: y)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,14 @@
+partdown 3
+part "Selo do disco" {
+  material "Paper" (density: 800 kg/m3)
+  color "#f0702c"
+  bought
+  designation ""
+  // Cor mais forte da cena, para o olho seguir o giro
+  sketch planta on xy(22 mm) {
+    texto = text("33", height: 14 mm, font: bold, at: [0, 18 mm], align: center)
+    outline = circle(d: 100 mm) - circle(d: 7.3 mm) - texto - rect(50 mm, 3 mm, center: [0, -24 mm])
+  }
+  papel = extrude(planta, 0.2 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,14 @@
+partdown 3
+part "Correia de borracha" {
+  material "Rubber" (density: 1150 kg/m3)
+  color "#c8452b"
+  bought
+  designation "Flat belt 5 mm x 1 mm"
+  // Laço esticado entre a polia (raio 8) e o aro de tração do prato (raio 96)
+  sketch planta on xy(85 mm) {
+    dentro = path([76.62499 mm, 57.91557 mm], arc([76.62499 mm, -57.91557 mm], center: [0, 0], way: ccw), line([116.73064 mm, -4.85393 mm]), arc([116.73064 mm, 4.85393 mm], center: [110.30866 mm, 0], way: ccw))
+    outline = move(turn(offset(dentro, 1 mm) - dentro, 135 deg), by: [-48 mm, 42 mm])
+  }
+  laco = extrude(planta, 5 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

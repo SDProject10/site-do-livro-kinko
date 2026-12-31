@@ -1,0 +1,12 @@
+partdown 3
+part "Câmara de som" {
+  param lado: count = 1 in -1..1 "Lado (1 direita, -1 esquerda)"
+  material "ABS"
+  color "#a9714a"
+  made by injection_mold
+  // Caixa fechada em volta do alto-falante, separada da mecânica
+  sketch planta on xy(18.2 mm) { outline = rect(78 mm, 84 mm, center: [lado * 170 mm, -150 mm], corner: 6 mm) }
+  corpo = extrude(planta, 57.6 mm)
+  vazio = shell(open: corpo.top, wall: 3 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

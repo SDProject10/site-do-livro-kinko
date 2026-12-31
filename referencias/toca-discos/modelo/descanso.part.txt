@@ -1,0 +1,13 @@
+partdown 3
+part "Descanso do braço" {
+  material "ABS"
+  color "#4a4d52"
+  made by injection_mold
+  // Prende o braço parado, para a agulha não bater (peça 5 da CN218299369U, 7 da CN2884419Y). z = 0 no topo do painel, origem no pivô do braço
+  sketch poste_planta on xy { p = turn(rect(16 mm, 9 mm, center: [0, -150 mm], corner: 2 mm), -4 deg) }
+  poste = extrude(poste_planta, 33 mm)
+  // Berço onde o tubo encaixa
+  sketch berco_planta on xy(33 mm) { b = turn(rect(9.8 mm, 14 mm, center: [0, -150 mm]), -4 deg) }
+  berco = cut(berco_planta, depth: 3.8 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,15 @@
+partdown 3
+part "Potenciômetro do volume" {
+  material "Steel" (density: 5000 kg/m3)
+  color "#aeb4ba"
+  bought
+  designation "Rotary potentiometer 10 kohm with switch"
+  // Resistência que muda com o giro e regula o som; também liga e desliga. z = 0 no topo do painel
+  sketch corpo_planta on xy(-18 mm) { c = circle(d: 18 mm) }
+  corpo = extrude(corpo_planta, 13.8 mm)
+  sketch pinos_planta on yz(-6 mm) { p = rect(8 mm, 2 mm, center: [-12 mm, -12 mm]) }
+  pinos = extrude(pinos_planta, 12 mm)
+  sketch bucha_planta on corpo.top { b = circle(d: 6.8 mm) }
+  bucha = extrude(bucha_planta, 6 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

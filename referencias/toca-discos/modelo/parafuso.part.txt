@@ -1,0 +1,15 @@
+partdown 3
+part "Parafuso do painel" {
+  material "Steel"  (density: 7850 kg/m3)
+  color "#b9bcc0"
+  bought
+  designation "Wood screw 3 mm x 16 mm"
+  // Prende o painel à caixa por baixo
+  sketch cabeca_planta on xy { c = circle(d: 6 mm) }
+  cabeca = extrude(cabeca_planta, 2.4 mm)
+  sketch fenda_planta on cabeca.bottom { f = rect(4 mm, 0.8 mm) + rect(0.8 mm, 4 mm) }
+  fenda = cut(fenda_planta, depth: 1 mm)
+  sketch haste_planta on cabeca.top { h = circle(d: 3 mm) }
+  haste = extrude(haste_planta, 1.5 mm)
+  frame assento = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -1,0 +1,11 @@
+partdown 3
+part "Contrapeso" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#83888e"
+  made by turn
+  // Gira na rosca e ajusta a força da agulha no disco
+  sketch perfil on xz { p = circle(d: 28 mm) - circle(d: 8.2 mm) }
+  corpo = extrude(perfil, 18 mm, both: true)
+  quinas = chamfer(edges(corpo.start + corpo.end, corpo.side(p)), 1.5 mm)
+  frame rosca_eixo = place(origin: [0, 0, 0], z: [0, 1, 0], x: [1, 0, 0])
+}

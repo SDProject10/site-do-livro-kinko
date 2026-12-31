@@ -1,0 +1,23 @@
+partdown 3
+part "Placa do amplificador" {
+  material "FR4" (density: 1850 kg/m3)
+  color "#2f7d5a"
+  bought
+  designation "Stereo amplifier board 2 x 3 W"
+  // Amplia o sinal da agulha e controla o motor
+  sketch planta on xy(26 mm) { outline = rect(120 mm, 66 mm, center: [-10 mm, -130 mm], corner: 2 mm) - repeat(circle(d: 3 mm), at: grid(center: [-10 mm, -130 mm], count: [2, 2], step: [112 mm, 58 mm])) }
+  placa = extrude(planta, 1.6 mm)
+  sketch pes_planta on xy(26.5 mm) { p = repeat(circle(d: 6 mm), at: grid(center: [-10 mm, -130 mm], count: [2, 2], step: [108 mm, 54 mm])) }
+  pes = extrude(pes_planta, 8.5 mm, down: true)
+  // rough: disposição típica; não aparece na foto nem nas patentes
+  sketch dissipador_planta on xy(27.5 mm) { d = rect(30 mm, 3 mm, center: [-40 mm, -110 mm]) + repeat(rect(2 mm, 14 mm), at: row(from: [-53 mm, -117 mm], to: [-27 mm, -117 mm], count: 6)) }
+  dissipador = extrude(dissipador_planta, 20 mm)
+  sketch cap_planta on xy(27.5 mm) { c = circle(d: 12 mm, center: [0, -112 mm]) + circle(d: 12 mm, center: [16 mm, -112 mm]) + circle(d: 8 mm, center: [32 mm, -112 mm]) }
+  capacitores = extrude(cap_planta, 18 mm)
+  sketch chip_planta on xy(27.5 mm) { c = rect(14 mm, 14 mm, center: [0, -138 mm]) + rect(10 mm, 6 mm, center: [24 mm, -140 mm]) + rect(18 mm, 7 mm, center: [-46 mm, -154 mm]) + rect(18 mm, 7 mm, center: [28 mm, -156 mm]) }
+  chips = extrude(chip_planta, 5 mm)
+  color dissipador "#9aa3ab"
+  color capacitores "#2c3f66"
+  color chips "#26272a"
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

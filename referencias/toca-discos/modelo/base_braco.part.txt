@@ -1,0 +1,10 @@
+partdown 3
+part "Base do braço" {
+  material "ABS"
+  color "#4a4d52"
+  made by injection_mold
+  // Suporte fixo onde o braço gira; z = 0 é o topo do painel
+  sketch perfil on xz { meia = polygon([[5.2 mm, -8 mm], [6.8 mm, -8 mm], [6.8 mm, 0], [23 mm, 0], [23 mm, 9 mm], [20 mm, 13 mm], [5.2 mm, 13 mm]]) }
+  base_corpo = revolve(perfil, axis: y)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

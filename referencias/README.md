@@ -42,3 +42,7 @@ flashes podem contar como corte.
 - [Ciclope e o marshmallow](ciclope-marshmallow/analise.md)
 - [Máquina de moedas](maquina-de-moedas/analise.md)
 - [Bloco de gelo](bloco-de-gelo/analise.md)
+
+## Produtos em 3D
+
+- [Toca-discos](toca-discos/pecas.md): patentes, lista de peças, movimentos e modelo.

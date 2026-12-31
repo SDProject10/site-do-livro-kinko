@@ -1,0 +1,17 @@
+partdown 3
+part "Botão de volume" {
+  material "ABS"
+  color "#2b2b2e"
+  made by injection_mold
+  // Botão preto da foto. z = 0 no topo do painel
+  sketch planta on xy(3 mm) { c = circle(d: 21 mm) }
+  corpo = extrude(planta, 14 mm)
+  quina = fillet(edges(corpo.top, corpo.sides), 2.5 mm)
+  // Risco que mostra a posição
+  sketch risco_planta on corpo.top { r = rect(1.6 mm, 8 mm, center: [0, 5 mm]) }
+  risco = cut(risco_planta, depth: 0.6 mm)
+  // Estrias para os dedos
+  sketch estrias_planta on xy(13 mm) { e = spin(circle(d: 1.6 mm, center: [10.8 mm, 0]), count: 24) }
+  estrias = cut(estrias_planta, depth: 10 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

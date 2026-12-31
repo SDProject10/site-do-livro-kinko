@@ -1,0 +1,15 @@
+partdown 3
+part "Cápsula e agulha" {
+  material "ABS"
+  color "#d8342a"
+  bought
+  designation "Ceramic cartridge with stylus"
+  // Lê o sulco e vira a vibração em sinal elétrico. A ponta fica 12 mm abaixo do pivô
+  sketch corpo_planta on xy(-9.5 mm) { c = rect(14 mm, 20 mm, center: [0, -211 mm], corner: 1.5 mm) }
+  corpo = extrude(corpo_planta, 6.4 mm)
+  // rough: a ponta real mede centésimos de mm
+  sketch ponta_planta on xy(-9.5 mm) { p = circle(d: 2.4 mm, center: [0, -215 mm]) }
+  sketch ponta_fim on xy(-11.9 mm) { p = circle(d: 0.4 mm, center: [0, -215 mm]) }
+  ponta = loft([ponta_planta, ponta_fim])
+  frame capsula = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

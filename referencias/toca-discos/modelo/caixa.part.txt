@@ -1,0 +1,23 @@
+partdown 3
+part "Caixa de madeira" {
+  material "Walnut-veneered MDF" (density: 750 kg/m3)
+  color "#5a3424"
+  made by cnc_router then glue
+  param wall = 8 mm in 6..12 mm "Espessura da parede"
+  // A caixa vista na foto: retângulo com cantos redondos
+  // rough: a altura não aparece na foto; 66 mm é estimativa
+  sketch planta on xy(10 mm) { outline = rect(440 mm, 410 mm, corner: 26 mm) }
+  corpo = extrude(planta, 66 mm)
+  // Vazio que recebe a mecânica
+  vazio = shell(open: corpo.top, wall: wall)
+  // Furos dos parafusos que prendem o painel por baixo
+  furos_parafuso = hole(corpo.bottom, at: [[-196 mm, 96 mm], [196 mm, 96 mm], [-196 mm, -184 mm], [196 mm, -184 mm], [0, 184 mm], [0, -184 mm]], d: 3.4 mm, counterbore_d: 8 mm, counterbore_depth: 4 mm)
+  // Saídas de som e entrada de energia, atrás
+  furos_traseiros = hole(corpo.back, at: [[-60 mm, 36 mm], [-80 mm, 36 mm], [-110 mm, 36 mm]], d: 10.4 mm, depth: 12 mm)
+  frame canto_a = place(origin: [-180 mm, -165 mm, 10 mm], z: [0, 0, 1])
+  frame canto_b = place(origin: [180 mm, -165 mm, 10 mm], z: [0, 0, 1])
+  frame canto_c = place(origin: [-180 mm, 165 mm, 10 mm], z: [0, 0, 1])
+  frame canto_d = place(origin: [180 mm, 165 mm, 10 mm], z: [0, 0, 1])
+  frame roscas = axis(furos_parafuso, at: corpo.bottom)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,11 @@
+partdown 3
+part "Pé de borracha" {
+  material "Rubber" (density: 1150 kg/m3)
+  color "#2f2c2a"
+  bought
+  designation "Rubber foot 32 mm x 10 mm"
+  // Amortece a vibração que vem do móvel
+  sketch perfil on xz { meia = polygon([[0, 0], [14 mm, 0], [16 mm, 10 mm], [0, 10 mm]]) }
+  corpo = revolve(perfil, axis: y)
+  frame topo = place(corpo.top, at: [0, 0])
+}

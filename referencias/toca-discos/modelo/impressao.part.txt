@@ -1,0 +1,15 @@
+partdown 3
+part "Marcas impressas" {
+  material "White ink" (density: 1200 kg/m3)
+  color "#f2efe8"
+  made by coat as "Screen printing"
+  // Nome e marcas do volume, como na foto
+  sketch letras on xy(80 mm) {
+    marca = text("be MIX", height: 13 mm, font: bold, at: [-94 mm, -175 mm], align: center)
+    desl = text("OFF", height: 3 mm, font: bold, at: [60 mm, -172 mm], align: center)
+    maximo = text("MAX", height: 3 mm, font: bold, at: [106 mm, -172 mm], align: center)
+    vol = text("VOLUME", height: 3 mm, font: bold, at: [83 mm, -179 mm], align: center)
+  }
+  tinta = extrude(letras, 0.2 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

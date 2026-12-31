@@ -1,0 +1,15 @@
+partdown 3
+part "Dobradiça, lado da caixa" {
+  param lado: count = 1 in -1..1 "Lado (1 direita, -1 esquerda)"
+  material "Steel" (density: 7850 kg/m3)
+  color "#b9bcc0"
+  bought
+  designation "Friction hinge 36 mm"
+  // Presa atrás da caixa; o pino aperta o bastante para a tampa parar aberta
+  sketch chapa_planta on xz(-205 mm) { c = rect(36 mm, 26 mm, center: [lado * 120 mm, 61 mm], corner: 2 mm) }
+  chapa = extrude(chapa_planta, 3 mm, down: true)
+  sketch orelhas_planta on xz(-205 mm) { o = rect(8 mm, 18 mm, center: [lado * 120 mm - 14 mm, 79 mm]) + rect(8 mm, 18 mm, center: [lado * 120 mm + 14 mm, 79 mm]) }
+  orelhas = extrude(orelhas_planta, 9 mm, down: true)
+  pino = tube(along: [[lado * 120 mm - 18 mm, 211 mm, 84 mm], [lado * 120 mm + 18 mm, 211 mm, 84 mm]], d: 4 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

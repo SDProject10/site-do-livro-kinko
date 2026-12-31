@@ -1,0 +1,12 @@
+partdown 3
+part "Placa do desligamento" {
+  material "360 brass"
+  color "#d6a13a"
+  made by laser then bend
+  // Gira com o eixo do braço e aperta a chave no fim do disco (peça 5 da CN2884419Y). z = 0 no topo do painel
+  sketch placa_planta on xy(-37 mm) { p = circle(d: 18 mm) + slot(from: [0, 0], to: [-32 mm, 0], width: 8 mm) - circle(d: 10 mm) }
+  placa = extrude(placa_planta, 4 mm)
+  // Parafuso de ajuste do ponto de parada (peças 10 e 19)
+  parafuso = tube(along: [[-32 mm, 0, -35 mm], [-32 mm, 6 mm, -35 mm]], d: 3 mm)
+  frame pe = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

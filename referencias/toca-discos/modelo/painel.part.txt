@@ -1,0 +1,39 @@
+partdown 3
+part "Painel superior" {
+  material "Walnut-veneered MDF" (density: 750 kg/m3)
+  color "#5a3424"
+  made by cnc_router then drill
+  // Tampo onde tudo é montado
+  sketch planta on xy(76 mm) { outline = rect(440 mm, 410 mm, corner: 26 mm) }
+  tampo = extrude(planta, 4 mm)
+  borda = fillet(edges(tampo.top, tampo.sides), 1.5 mm)
+  // Colunas que descem até o fundo da caixa
+  sketch colunas_planta on tampo.bottom { colunas = repeat(circle(d: 10 mm), at: [[-196 mm, 96 mm], [196 mm, 96 mm], [-196 mm, -184 mm], [196 mm, -184 mm], [0, 184 mm], [0, -184 mm]]) }
+  colunas = extrude(colunas_planta, 58 mm)
+  // Aberturas dos dois alto-falantes
+  sketch furos on xy(80 mm) {
+    a = circle(d: 58 mm, center: [-170 mm, -153 mm])
+    b = circle(d: 58 mm, center: [170 mm, -153 mm])
+    mancal = circle(d: 14.2 mm, center: [-48 mm, 42 mm])
+    motor = circle(d: 20 mm, center: [-126 mm, 120 mm])
+    volume = circle(d: 7 mm, center: [83 mm, -155 mm])
+    braco = circle(d: 14 mm, center: [150 mm, 150 mm])
+    alavanca = slot(from: [186 mm, 86 mm], to: [186 mm, 112 mm], width: 7 mm)
+  }
+  aberturas = cut(furos, depth: 4 mm)
+  // Guia que mantém o elevador do braço na vertical
+  sketch guia_planta on xy(80 mm) { guia = circle(d: 14 mm, center: [127.2 mm, 98.8 mm]) }
+  guia = extrude(guia_planta, 9 mm)
+  sketch guia_furo on xy(89 mm) { f = circle(d: 6.4 mm, center: [127.2 mm, 98.8 mm]) }
+  furo_guia = cut(guia_furo, depth: 13 mm)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame eixo_prato = place(origin: [-48 mm, 42 mm, 80 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame eixo_polia = place(origin: [-126 mm, 120 mm, 80 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame eixo_braco = place(origin: [150 mm, 150 mm, 80 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame eixo_volume = place(origin: [83 mm, -155 mm, 80 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame dobra = place(origin: [0, 211 mm, 84 mm], z: [-1, 0, 0], x: [0, 1, 0])
+  frame curso = place(origin: [127.2 mm, 98.8 mm, 80 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame came = place(origin: [127.2 mm, 98.8 mm, 58 mm], z: [1, 0, 0], x: [0, 1, 0])
+  frame som_esq = place(origin: [-170 mm, -153 mm, 80 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame som_dir = place(origin: [170 mm, -153 mm, 80 mm], z: [0, 0, 1], x: [1, 0, 0])
+}
