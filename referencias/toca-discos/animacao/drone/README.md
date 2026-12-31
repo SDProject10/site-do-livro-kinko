@@ -1,5 +1,7 @@
 # Câmera de drone com a curva de velocidade
 
+Vídeos: [final](toca-discos-drone.mp4) e [com o gráfico por cima](toca-discos-drone-grafico.mp4).
+
 Um voo só, sem cortes, com 5 s. A câmera sai parada, acelera até o meio, freia e termina parada.
 A curva veio dos pixels do gráfico de referência (`velocidade.csv`: tempo e velocidade, os dois de 0 a 1).
 
