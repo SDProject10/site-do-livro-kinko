@@ -2,6 +2,7 @@
 """Separa um vídeo de referência em fotos com o segundo marcado e mede cada uma.
 
 Uso: python3 referencias/separar.py VIDEO [--nome NOME] [--fps 2] [--corte 0.3]
+             [--ate SEGUNDOS] [--recorte L:A:X:Y] [--tapar L:A:X:Y]
 
 Salva em referencias/NOME/:
   fotos/      uma foto a cada 1/fps s, mais o primeiro quadro de cada corte
@@ -33,14 +34,14 @@ def marca(t):
     return f"{ms // 60000:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}"
 
 
-def extrair(video, pasta, fps, corte):
+def extrair(video, pasta, fps, corte, ate, limpeza):
     """Devolve [(arquivo, segundo, é_corte)] com o tempo real de cada quadro."""
     log = pasta / "tempos.txt"
     escolha = (f"isnan(prev_selected_t)+gt(floor(t*{fps}+0.001),floor(prev_selected_t*{fps}+0.001))"
                f"+gt(scene,{corte})")
     # `scene` compara com o quadro anterior do vídeo, não com a última foto.
-    filtro = f"setpts=PTS-STARTPTS,select='{escolha}',metadata=print:file=tempos.txt"
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-map", "0:v:0",
+    filtro = f"setpts=PTS-STARTPTS,{limpeza}select='{escolha}',metadata=print:file=tempos.txt"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *(["-t", str(ate)] if ate else []), "-i", str(video), "-map", "0:v:0",
                     "-vf", filtro, "-fps_mode", "passthrough", "-q:v", "2", "%06d.jpg"],
                    check=True, cwd=pasta)
     tempos = [float(x) for x in re.findall(r"pts_time:([\d.]+)", log.read_text())]
@@ -111,13 +112,26 @@ def gravar_csv(arq, linhas):
         w.writerows(linhas)
 
 
+def area(texto):
+    if not re.fullmatch(r"\d+:\d+:\d+:\d+", texto):
+        raise argparse.ArgumentTypeError("use L:A:X:Y, por exemplo 670:1020:113:24")
+    return texto
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("video", type=Path)
     p.add_argument("--nome")
     p.add_argument("--fps", type=float, default=2, help="fotos por segundo (padrão: 2)")
     p.add_argument("--corte", type=float, default=0.3, help="sensibilidade do corte, 0-1; menor acha mais")
+    p.add_argument("--ate", type=float, help="analisa só os primeiros SEGUNDOS")
+    p.add_argument("--recorte", type=area, help="área do vídeo na tela, L:A:X:Y em pixels")
+    p.add_argument("--tapar", type=area, help="cobre de preto L:A:X:Y (dentro do recorte)")
     o = p.parse_args()
+    limpeza = f"crop={o.recorte}," if o.recorte else ""
+    if o.tapar:
+        l, a, x, y = o.tapar.split(":")
+        limpeza += f"drawbox={x}:{y}:{l}:{a}:black:fill,"
     video = o.video.resolve()
     if not video.is_file():
         sys.exit(f"Vídeo não encontrado: {video}")
@@ -133,8 +147,8 @@ def main():
     duracoes = [float(x) for x in re.findall(r"^duration=([\d.]+)", sonda, re.M)]
 
     with tempfile.TemporaryDirectory() as tmp:
-        quadros = extrair(video, Path(tmp), o.fps, o.corte)
-        duracao = max(duracoes[0] if duracoes else 0, quadros[-1][1])
+        quadros = extrair(video, Path(tmp), o.fps, o.corte, o.ate, limpeza)
+        duracao = max(min(duracoes[0] if duracoes else 0, o.ate or float("inf")), quadros[-1][1])
         (saida / "fotos").mkdir(parents=True)
         (saida / "folhas").mkdir()
         linhas, minis, prontas, cena, anterior = [], [], [], 1, None

@@ -6,6 +6,16 @@ python3 referencias/separar.py video.mp4 --nome nome-da-referencia
 ```
 
 Use `--fps 4` para vídeos curtos ou rápidos e `--corte 0.2` se algum corte escapar.
+Para gravações de tela, limitar o tempo e tirar a interface do aplicativo:
+
+```sh
+python3 referencias/separar.py gravacao.mp4 --nome nome --fps 4 --ate 7 \
+  --recorte 670:1012:113:32 --tapar 52:150:0:864
+```
+
+Os números são largura:altura:x:y em pixels e mudam com o aparelho. Se algo passar na frente da lente e
+for marcado como corte, repetir com `--corte 1`, que desliga a detecção.
+
 O resultado fica em `referencias/nome-da-referencia/`.
 
 ## Análise
@@ -25,3 +35,10 @@ deve ser escrito como estimativa. Conferir nas fotos os cortes detectados: fusõ
 flashes podem contar como corte.
 
 `fotos/` e `folhas/` ficam fora do Git porque o repositório é público.
+
+## Referências analisadas
+
+- [Estilo em comum](estilo.md)
+- [Ciclope e o marshmallow](ciclope-marshmallow/analise.md)
+- [Máquina de moedas](maquina-de-moedas/analise.md)
+- [Bloco de gelo](bloco-de-gelo/analise.md)
