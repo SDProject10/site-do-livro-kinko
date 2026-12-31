@@ -9,7 +9,7 @@ part "Chave de parada" {
   corpo = extrude(corpo_lugar, 9 mm)
   sketch coluna_planta on corpo.top { c = circle(d: 7 mm, center: [137.482 mm, 182.397 mm]) }
   coluna = extrude(coluna_planta, 25.9 mm)
-  sketch lamina_planta on xy(43 mm) { l = stroke([[132.375 mm, 177.465 mm], [139.371 mm, 173.099 mm], [141.241 mm, 174.905 mm]], width: 0.8 mm) }
+  sketch lamina_planta on xy(43 mm) { l = stroke([[129.239 mm, 179.978 mm], [139.371 mm, 173.099 mm], [141.241 mm, 174.905 mm]], width: 0.8 mm) }
   lamina = extrude(lamina_planta, 5 mm)
   frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }

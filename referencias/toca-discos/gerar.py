@@ -411,7 +411,7 @@ w("chave",f'''part "Chave de parada" {{
   corpo = extrude(corpo_lugar, 9 mm)
   sketch coluna_planta on corpo.top {{ c = circle(d: 7 mm, center: [{bx:.3f} mm, {by:.3f} mm]) }}
   coluna = extrude(coluna_planta, 25.9 mm)
-  sketch lamina_planta on xy(43 mm) {{ l = stroke([[{k1[0]:.3f} mm, {k1[1]:.3f} mm], [{k2[0]:.3f} mm, {k2[1]:.3f} mm], [{q(24,11)[0]:.3f} mm, {q(24,11)[1]:.3f} mm]], width: 0.8 mm) }}
+  sketch lamina_planta on xy(43 mm) {{ l = stroke([[129.239 mm, 179.978 mm], [{k2[0]:.3f} mm, {k2[1]:.3f} mm], [{q(24,11)[0]:.3f} mm, {q(24,11)[1]:.3f} mm]], width: 0.8 mm) }}
   lamina = extrude(lamina_planta, 5 mm)
   {O}
 }}'''.replace(f'''  sketch corpo_planta on xy(41 mm) {{ c = turn(rect(20 mm, 9 mm), {134} deg) }}\n''',''))

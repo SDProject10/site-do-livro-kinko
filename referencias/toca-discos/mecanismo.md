@@ -8,12 +8,12 @@ mais devagar que o real (50° por segundo no lugar de 200°).
 | 0,25 s | O dedo encosta no botão | Botão gira 60° e liga |
 | 0,60 s | Motor ligado | Polia, correia, prato, tapete, disco e selo, já encostados uns nos outros |
 | 0,63 s | O sulco puxa a agulha | Braço, torre e empurrador giram para dentro |
-| 0,6 a 1,7 s | Sinal da agulha | Cones vão e voltam |
-| 1,65 s | O dedo encosta na alavanca | Came gira e sobe o elevador 3 mm |
-| 1,70 s | O elevador encosta no braço | Braço sobe, a agulha sai do sulco e os cones param; o disco continua |
-| 2,50 s | O dedo empurra a alavanca de volta | Came, elevador e braço descem |
+| 0,6 a 1,8 s | Sinal da agulha | Cones vão e voltam |
+| 1,80 s | O dedo encosta na alavanca | Came gira e sobe o elevador 3 mm |
+| 1,84 s | O elevador encosta no braço | Braço sobe, a agulha sai do sulco e os cones param; o disco continua |
+| 2,54 s | O dedo empurra a alavanca de volta | Came, elevador e braço descem |
 | 2,94 s | A agulha volta ao sulco | Braço gira de novo e os cones voltam |
-| 3,52 s | O empurrador encosta na chave | A lâmina cede |
+| 3,66 s | O empurrador encosta na chave | A lâmina cede |
 | 4,10 s | A lâmina aperta a chave | Motor desligado |
 | 4,70 s | Atrito | Tudo parado |
 
@@ -29,7 +29,7 @@ As outras peças da lista ficam paradas: nada as toca nesta sequência. O contra
 
 - O braço começava a subir cerca de 1 mm antes de o elevador encostar nele. O trilho do elevador ficou mais alto.
 - Com isso o braço subia demais e batia na tampa fechada. O ressalto do came passou de 4 para 3 mm.
-- A lâmina da chave era rígida. Na animação ela tem dobradiça e cede 5°.
+- A lâmina da chave era rígida. Na animação ela tem dobradiça e cede cerca de 4°. Também ficou 4 mm maior, para o empurrador não pegar só a quina.
 - O disco ganhou um sulco que passa sob a agulha em todos os quadros.
 
 ## Simplificado

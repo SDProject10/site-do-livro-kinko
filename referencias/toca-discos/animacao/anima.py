@@ -4,7 +4,7 @@ import trimesh.collision as C, trimesh.creation as K, shapely.geometry as G
 from functools import lru_cache
 DUR=5.0; F_R=7.0; ROT=200/4.0              # 33 1/3 rpm = 200 graus/s, quatro vezes mais lento
 T_TOCA,T_LIGA,T_CHEIO=.25,.60,1.0
-T_A1,T_A2,T_V0,T_V1=1.65,2.05,2.50,3.00     # alavanca: ida e volta
+T_A1,T_A2,T_V0,T_V1=1.80,2.16,2.54,3.00     # alavanca: ida e volta
 A0,A1,A2=-42.6,-43.6,-46.0; T_CLIQUE,T_FIM=4.10,4.70
 def ss(x): x=np.clip(x,0,1); return x*x*(3-2*x)
 def lev(t): return -30+60*ss((t-T_A1)/(T_A2-T_A1))-60*ss((t-T_V0)/(T_V1-T_V0))
@@ -47,7 +47,7 @@ def cone(t):
     env=om(t)/ROT*min(1,abs(t-T_SOBE)/.06,abs(t-T_DESCE)/.06)
     return 1.1*env*np.sin(2*np.pi*5*(t-T_LIGA))
 # --- chave: lâmina com dobradiça na dobra; desenhada = apertada
-DOB=np.array([139.371,173.099]); PTA=np.array([132.375,177.465])
+DOB=np.array([139.371,173.099]); PTA=np.array([132.375,177.465])+4*np.array([-.8483,.5295])
 def lamina_mesh():
     g=G.LineString([DOB,PTA]).buffer(.4,cap_style=2); m=K.extrude_polygon(g,5); m.apply_translation([0,0,43]); return m
 def Mlam(d): return TM([*DOB,0])@Rz(d)@TM([*-DOB,0])
@@ -55,7 +55,7 @@ LAM=lamina_mesh()
 _e=load("empurrador")
 def cemp(a): c=C.CollisionManager(); c.add_object("x",_e,pose({**q0,"a":a})["empurrador"]); return c
 def clam(d): c=C.CollisionManager(); c.add_object("x",LAM,Mlam(d)); return c
-A_TOCA=-44.8
+A_TOCA=-45.1
 def ang_lam(a):   # quanto a lâmina ainda está aberta (graus), com o empurrador em a
     ce=cemp(a); lo,hi=-15.,25.
     # aberta demais = colide; acha o maior ângulo livre
