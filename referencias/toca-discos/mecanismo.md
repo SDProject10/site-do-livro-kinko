@@ -1,5 +1,7 @@
 # Mecanismo: ordem dos movimentos na animação
 
+Vídeo: [toca-discos-camera-lenta.mp4](animacao/toca-discos-camera-lenta.mp4) (5 s, 150 quadros).
+
 A ordem é a da seção "Como as peças trabalham juntas" de [pecas.md](pecas.md). O disco gira quatro vezes
 mais devagar que o real (50° por segundo no lugar de 200°).
 
@@ -29,7 +31,7 @@ As outras peças da lista ficam paradas: nada as toca nesta sequência. O contra
 
 - O braço começava a subir cerca de 1 mm antes de o elevador encostar nele. O trilho do elevador ficou mais alto.
 - Com isso o braço subia demais e batia na tampa fechada. O ressalto do came passou de 4 para 3 mm.
-- A lâmina da chave era rígida. Na animação ela tem dobradiça e cede cerca de 4°. Também ficou 4 mm maior, para o empurrador não pegar só a quina.
+- A lâmina da chave era rígida. Na animação ela tem dobradiça e cede cerca de 3°. Também ficou 4 mm maior, para o empurrador não pegar só a quina.
 - O disco ganhou um sulco que passa sob a agulha em todos os quadros.
 
 ## Simplificado
