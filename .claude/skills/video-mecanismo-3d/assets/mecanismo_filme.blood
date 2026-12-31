@@ -1,0 +1,159 @@
+/// Generic mechanism film. Reads meshes, poses, camera, finishes and timing
+/// that filme.py writes to target/mecanismo.
+namespace bloodshot.mecanismo_filme
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+@derive(Copy)
+priv struct Kind { mesh: bloodshot.MeshId, look: u64 }
+
+pub struct Deck {
+    priv kinds: Vec<Kind>
+    priv data: Vec<f32>
+    priv mats: Vec<f32>
+    priv info: Vec<f32>
+    priv stride: u64
+    priv frames: u64
+    priv layer: u64
+    priv sweep: bloodshot.MeshId
+    priv card: bloodshot.MeshId
+}
+
+priv fn numbers(text: str) -> Vec<f32> fails { bloodshot.Error } {
+    let raw_vec = std.bytes.of_str(text)
+    let raw = raw_vec.view_of()
+    let out = Vec.with_capacity<f32>(raw.len / 8)
+    let pos = 0u64
+    while pos < raw.len {
+        while pos < raw.len && raw[pos] <= 32u8 { pos += 1 }
+        let start = pos
+        while pos < raw.len && raw[pos] > 32u8 { pos += 1 }
+        if pos > start {
+            let n = std.num.parse_f64(text[start..pos]) ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "bad number")
+            out.push(n.to_f32())
+        }
+    }
+    out
+}
+
+priv fn at3(d: Vec<f32>, i: u64) -> bloodshot.V3 { v(d[i], d[i+1], d[i+2]) }
+
+/// materiais.txt: red, green, blue (linear), roughness, metallic, clearcoat per row.
+priv fn finish(d: Vec<f32>, look: u64) -> bloodshot.Material3D {
+    let i = look * 6
+    bloodshot.Material3D { albedo: v(d[i], d[i+1], d[i+2]), roughness: d[i+3], metallic: d[i+4], clearcoat: d[i+5], coat_roughness: 0.3 }
+}
+
+priv fn half(a: bloodshot.V3, b: bloodshot.V3) -> bloodshot.V3 { v(0.5 * (a.x + b.x), 0.5 * (a.y + b.y), 0.5 * (a.z + b.z)) }
+
+priv fn lens(r: Deck, frame: u64, stop: f32, close: bool) -> bloodshot.Camera3D {
+    let i = frame * r.stride
+    let j = if close && frame + 1 < r.frames { i + r.stride } else { i }
+    let eye = half(at3(r.data, i), at3(r.data, j))
+    let aim = half(at3(r.data, i + 3), at3(r.data, j + 3))
+    let height = 0.24
+    let fov = r.data[i + 6]
+    let focal = 0.5 * height / std.f32.tan(fov * std.f32.PI / 360.0)
+    let shot = bloodshot.Camera3D.photograph(eye, aim, aim.sub(eye).length(), height, focal, stop)
+    bloodshot.Camera3D { roll_deg: 0.5 * (r.data[i + 7] + r.data[j + 7]), ..shot }
+}
+
+impl bloodshot.Painter for Deck {
+    fn draw(r: Deck, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("deck", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let wanted = (sample.t_ns.to_f32() * r.info[0] / 1000000000.0 + 0.25).to_u64()
+            let frame = if wanted + 1 >= r.frames { r.frames - 1 } else { wanted }
+            let row = frame * r.stride
+            let c = lens(r, frame, r.info[2], false)
+            let next = if frame + 1 < r.frames { row + r.stride } else { row }
+            stage.scene3d.begin_shutter(c, lens(r, frame, r.info[2], true), bloodshot.Trace3D {
+                spp: 24u32, bounces: 5u32, sample_key: .Some(frame + 1)
+                firefly_limit: 6.0, filter_glossy: 1.0
+                environment: v(0.14, 0.24, 0.36), zenith: v(0.14, 0.27, 0.42), exposure: 1.0
+            })
+            for k in 0..r.kinds.len() {
+                let o = row + 8 + k * 13
+                let mask = r.data[o].to_u64()
+                if (mask / r.layer) % 2 == 1 {
+                    let m = bloodshot.Transform3D {
+                        x: at3(r.data, o + 1), y: at3(r.data, o + 4), z: at3(r.data, o + 7), origin: at3(r.data, o + 10)
+                    }
+                    let mat = finish(r.mats, r.kinds[k].look)
+                    let q = next + 8 + k * 13
+                    let e = bloodshot.Transform3D {
+                        x: half(m.x, at3(r.data, q + 1)), y: half(m.y, at3(r.data, q + 4)), z: half(m.z, at3(r.data, q + 7)), origin: half(m.origin, at3(r.data, q + 10))
+                    }
+                    stage.scene3d.moving_instance(r.kinds[k].mesh, m, e, mat)
+                }
+            }
+            stage.scene3d.instance(r.sweep, bloodshot.Transform3D {}, bloodshot.Material3D {
+                albedo: at3(r.info, 3), roughness: 0.7, weathering: 0.35
+            })
+            let up = v(0.0, 1.0, 0.0)
+            let t = v(0.0, 0.9, 0.0)
+            stage.scene3d.area_light(r.card, v(-4.6, 6.4, 3.6), t, up, 1.9, 1.9, v(1050.0, 880.0, 640.0))
+            stage.scene3d.area_light(r.card, v(5.2, 4.2, -3.2), t, up, 1.6, 4.0, v(260.0, 300.0, 370.0))
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.04, bloom_threshold: 1.45, bloom_intensity: 0.03
+                bloom_radius_px: 14.0, vignette: 0.14
+            })
+        }
+    }
+}
+
+priv fn film(layer: u64) -> bloodshot.Scene<Deck> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let head = numbers(std.sys.Fs.read_text("target/mecanismo/pecas.txt") ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "run filme.exporta first"))?
+    let kinds = Vec.with_capacity<Kind>(head.len())
+    for i in 0..head.len() {
+        let path = "target/mecanismo/obj/${i}.obj"
+        let text = std.sys.Fs.read_text(path) ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "missing ${path}")
+        let mesh = bloodshot.Mesh3D.obj(text)?.creased_normals(32.0)
+        kinds.push(Kind { mesh: g.add(move mesh), look: head[i].to_u64() })
+    }
+    let data = numbers(std.sys.Fs.read_text("target/mecanismo/poses.txt") ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "run filme.exporta first"))?
+    let mats = numbers(std.sys.Fs.read_text("target/mecanismo/materiais.txt") ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "run filme.exporta first"))?
+    let info = numbers(std.sys.Fs.read_text("target/mecanismo/info.txt") ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "run filme.exporta first"))?
+    let fps = info[0].to_u32()
+    let dur = info[1].to_u64()
+    let stride = 8 + kinds.len() * 13
+    let frames = data.len() / stride
+    let deck = Deck {
+        kinds: move kinds, data: move data, mats: move mats, info: move info, stride, frames, layer
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(60.0, 24.0, -16.0, 7.0, 24.0)), card: g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Toque")
+    seq.seek(bloodshot.ms(dur))
+    bloodshot.Scene<Deck> {
+        title: "Mecanismo", duration_ns: bloodshot.ms(dur), rig: move deck, geometry: move g
+        spec: bloodshot.CanvasSpec {
+            fps: bloodshot.Fps(fps), scale: bloodshot.BackingScale.OneX
+            width_px: bloodshot.EvenPx(720u32), height_px: bloodshot.EvenPx(1280u32), ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let picked = params.float(bloodshot.FloatParam {
+            name: "camada", domain: .Look, initial: 1.0, min: 1.0, max: 4.0
+            help: "1 whole, 2 x-ray, 4 without the case"
+        })?
+        let layer = picked.to_u64()
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(film(layer)?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("mecanismo: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } { run(std.os.args()) }
+}
