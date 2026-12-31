@@ -14,7 +14,7 @@ CASCA=("painel","impressao","caixa","tampa","grade_e","grade_d","base_braco","fo
 def camadas(k): return 8 if k=="tampa" else 9 if k in CASCA else 13 if k in("prato","tapete","disco") else 15
 def peso(t):
     """inteiro, raio-X, sem casca, tampa: a casca some e só o raio-X passa por cima do disco"""
-    w0=1-.88*ss((t-.55)/.35); x=ss((t-1.0)/.3)-ss((t-1.55)/.3)
+    w0=1-ss((t-.55)/.35); x=ss((t-1.0)/.3)-ss((t-1.55)/.3)
     return w0,(1-w0)*x,(1-w0)*(1-x),0
 import drone
 o,mv=malhas(); nomes=list(o)+list(mv)

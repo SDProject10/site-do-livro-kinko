@@ -20,3 +20,14 @@ A curva veio dos pixels do gráfico de referência (`velocidade.csv`: tempo e ve
 O movimento das peças é o mesmo de [mecanismo.md](../../mecanismo.md). `drone.py` imprime a velocidade medida ao lado da
 do gráfico. Os scripts usam os de `animacao/` e devem ficar na mesma pasta que eles para rodar; `exporta_drone.py`
 só combina com `toca_discos_drone.blood`.
+
+## Imagem sem granulado
+
+`FIM=1080x1920 python3 limpa.py 0-149 1440x2560 8 SAIDA` (precisa de `pip install oidn tbb OpenEXR scipy`).
+
+1. Renderiza a 1440×2560 e salva a luz crua, mais a cor e o relevo de cada peça.
+2. O Open Image Denoise tira o ruído usando a cor e o relevo como guia, sem apagar bordas nem letras.
+3. Aplica contraste, brilho suave e saturação, e reduz para 1080×1920, o que alisa as bordas.
+
+O obturador de 180° dá borrão de movimento real à câmera e às peças. A luz segue as referências: sol quente e concentrado,
+céu azul, chão escuro com manchas leves. A caixa some de vez aos 0,9 s; antes ela deixava um véu cinzento.

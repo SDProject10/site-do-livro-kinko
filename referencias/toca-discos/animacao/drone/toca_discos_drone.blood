@@ -62,15 +62,18 @@ priv fn finish(look: u64) -> bloodshot.Material3D {
     plastic(bloodshot.V3.srgb(150, 126, 104), 0.7)
 }
 
-priv fn lens(r: Deck, frame: u64, stop: f32) -> bloodshot.Camera3D {
+priv fn half(a: bloodshot.V3, b: bloodshot.V3) -> bloodshot.V3 { v(0.5 * (a.x + b.x), 0.5 * (a.y + b.y), 0.5 * (a.z + b.z)) }
+
+priv fn lens(r: Deck, frame: u64, stop: f32, close: bool) -> bloodshot.Camera3D {
     let i = frame * r.stride
-    let eye = at3(r.data, i)
-    let aim = at3(r.data, i + 3)
+    let j = if close && frame + 1 < r.frames { i + r.stride } else { i }
+    let eye = half(at3(r.data, i), at3(r.data, j))
+    let aim = half(at3(r.data, i + 3), at3(r.data, j + 3))
     let height = 0.24
     let fov = r.data[i + 6]
     let focal = 0.5 * height / std.f32.tan(fov * std.f32.PI / 360.0)
     let shot = bloodshot.Camera3D.photograph(eye, aim, aim.sub(eye).length(), height, focal, stop)
-    bloodshot.Camera3D { roll_deg: r.data[i + 7], ..shot }
+    bloodshot.Camera3D { roll_deg: 0.5 * (r.data[i + 7] + r.data[j + 7]), ..shot }
 }
 
 impl bloodshot.Painter for Deck {
@@ -79,11 +82,12 @@ impl bloodshot.Painter for Deck {
             let wanted = (sample.t_ns.to_f32() * 30.0 / 1000000000.0 + 0.25).to_u64()
             let frame = if wanted + 1 >= r.frames { r.frames - 1 } else { wanted }
             let row = frame * r.stride
-            let c = lens(r, frame, 32.0)
-            stage.scene3d.begin(c, bloodshot.Trace3D {
-                spp: 16u32, bounces: 5u32, sample_key: .Some(191u64)
-                denoise_passes: 3u32, coverage_filter: 0.62
-                environment: v(0.26, 0.31, 0.37), exposure: 1.0
+            let c = lens(r, frame, 32.0, false)
+            let next = if frame + 1 < r.frames { row + r.stride } else { row }
+            stage.scene3d.begin_shutter(c, lens(r, frame, 32.0, true), bloodshot.Trace3D {
+                spp: 24u32, bounces: 5u32, sample_key: .Some(frame + 1)
+                firefly_limit: 6.0, filter_glossy: 1.0
+                environment: v(0.14, 0.24, 0.36), zenith: v(0.14, 0.27, 0.42), exposure: 1.0
             })
             for k in 0..r.kinds.len() {
                 let o = row + 8 + k * 13
@@ -93,15 +97,19 @@ impl bloodshot.Painter for Deck {
                         x: at3(r.data, o + 1), y: at3(r.data, o + 4), z: at3(r.data, o + 7), origin: at3(r.data, o + 10)
                     }
                     let mat = finish(r.kinds[k].look)
-                    stage.scene3d.instance(r.kinds[k].mesh, m, mat)
+                    let q = next + 8 + k * 13
+                    let e = bloodshot.Transform3D {
+                        x: half(m.x, at3(r.data, q + 1)), y: half(m.y, at3(r.data, q + 4)), z: half(m.z, at3(r.data, q + 7)), origin: half(m.origin, at3(r.data, q + 10))
+                    }
+                    stage.scene3d.moving_instance(r.kinds[k].mesh, m, e, mat)
                 }
             }
             stage.scene3d.instance(r.sweep, bloodshot.Transform3D {}, bloodshot.Material3D {
-                albedo: v(0.17, 0.235, 0.30), roughness: 0.75
+                albedo: v(0.050, 0.092, 0.135), roughness: 0.7, weathering: 0.35
             })
             let up = v(0.0, 1.0, 0.0)
             let t = v(0.0, 0.9, 0.0)
-            stage.scene3d.area_light(r.card, v(-4.6, 6.4, 3.6), t, up, 3.6, 3.6, v(620.0, 560.0, 470.0))
+            stage.scene3d.area_light(r.card, v(-4.6, 6.4, 3.6), t, up, 1.9, 1.9, v(1050.0, 880.0, 640.0))
             stage.scene3d.area_light(r.card, v(5.2, 4.2, -3.2), t, up, 1.6, 4.0, v(260.0, 300.0, 370.0))
             stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
                 log_contrast: 1.04, bloom_threshold: 1.45, bloom_intensity: 0.03
