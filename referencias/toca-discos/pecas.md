@@ -58,8 +58,8 @@ Todas as medidas são estimadas, inclusive as das peças visíveis.
 |---|---|---|---|---|
 | Base do braço | 1 | A41 | Fixa | Apoia o pivô |
 | Torre do pivô | 1 | A41, B2, B3 | Gira de lado, 42° no total | Deixa o braço cruzar o disco |
-| Braço | 1 | A4, A42, B8 | De lado com a torre; sobe e desce 3,1° | Leva a agulha pelo sulco |
-| Cápsula e agulha | 1 | A43 | Vai com o braço; sobe cerca de 11,6 mm na pausa | Transforma a vibração do sulco em sinal elétrico |
+| Braço | 1 | A4, A42, B8 | De lado com a torre; sobe e desce 3,3° | Leva a agulha pelo sulco |
+| Cápsula e agulha | 1 | A43 | Vai com o braço; sobe cerca de 12 mm na pausa | Transforma a vibração do sulco em sinal elétrico |
 | Contrapeso | 1 | A422 | Rosca no fim do braço, 1,25 mm por volta, de −3 a +5 mm | Regula o peso da agulha no disco |
 | Descanso | 1 | A5, B7 | Fixo; o braço precisa subir para sair | Segura o braço parado |
 
@@ -71,9 +71,9 @@ Posições do braço: −4° no descanso, cerca de −23° na borda do disco e �
 |---|---|---|---|---|
 | Alavanca com came | 1 | B6, B12, B13 | Gira 60°, de −30° a +30° | Comando de pausa |
 | Suporte do came | 1 | B9 | Fixo | Segura o eixo da alavanca |
-| Elevador | 1 | B4, B11 | Sobe 4 mm | Ergue o braço sem arrastar a agulha; na patente, óleo faz a descida ser lenta |
+| Elevador | 1 | B4, B11 | Sobe 3 mm | Ergue o braço sem arrastar a agulha; na patente, óleo faz a descida ser lenta |
 | Empurrador | 1 | B5, B14 | Gira com o braço, sob o painel | Encosta na chave no fim do disco |
-| Chave de parada | 1 | B15 a B18 | A lâmina cede (no modelo está fixa) | Corta a energia e para o prato |
+| Chave de parada | 1 | B15 a B18 | A lâmina cede (no modelo interativo está fixa) | Corta a energia e para o prato |
 
 ### Som e eletrônica
 
@@ -92,6 +92,8 @@ Posições do braço: −4° no descanso, cerca de −23° na borda do disco e �
 
 ## Como as peças trabalham juntas
 
+Animação em câmera lenta: [mecanismo.md](mecanismo.md).
+
 1. O motor gira a polia, a correia gira o prato, e o prato gira o disco.
 2. O sulco puxa a agulha para dentro, e o braço gira junto com ela.
 3. A cápsula gera o sinal, a placa amplifica e os cones fazem o som.
@@ -107,7 +109,7 @@ Posições do braço: −4° no descanso, cerca de −23° na borda do disco e �
 
 ## O que foi conferido
 
-- Nenhuma sobreposição em sete combinações de posições: tocando, pausa, fechado, fim do disco e braço erguido em três pontos.
+- Nenhuma sobreposição em nove combinações de posições: tocando, pausa, fechado, fim do disco, braço erguido em três pontos e tampa fechada com o braço erguido.
 - As três cenas de demonstração chegam ao fim esperado.
 - O descanso encosta no braço se ele girar sem subir. É assim que ele o segura.
 

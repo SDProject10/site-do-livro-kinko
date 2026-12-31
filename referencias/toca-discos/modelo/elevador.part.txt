@@ -5,7 +5,7 @@ part "Elevador do braço" {
   made by injection_mold
   // Trilho curvo que levanta o braço em qualquer ponto do disco. Centro no pivô do braço, z = 0 no topo do painel
   sketch trilho_planta on xy(26 mm) { t = stroke([-1.9579 mm, -56.0658 mm], arc([-41.6904 mm, -37.5382 mm], through: [-23.7089 mm, -50.8439 mm]), width: 10 mm) }
-  trilho = extrude(trilho_planta, 4.4 mm)
+  trilho = extrude(trilho_planta, 4.87 mm)
   // Eixo deslizante, molhado em óleo para descer devagar (peça 11 da CN2884419Y)
   sketch haste_planta on xy(27 mm) { h = circle(d: 6 mm, center: [-22.8179 mm, -51.2499 mm]) }
   haste = extrude(haste_planta, 39.9 mm, down: true)

@@ -1,0 +1,164 @@
+/// Toca-discos. Five slow seconds: each part moves only once the previous one touches it.
+/// Reads the meshes and poses that exporta.py writes to target/toca.
+namespace bloodshot.toca_discos
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+@derive(Copy)
+priv struct Kind { mesh: bloodshot.MeshId, look: u64 }
+
+pub struct Deck {
+    priv kinds: Vec<Kind>
+    priv data: Vec<f32>
+    priv stride: u64
+    priv frames: u64
+    priv layer: u64
+    priv sweep: bloodshot.MeshId
+    priv card: bloodshot.MeshId
+}
+
+priv fn numbers(text: str) -> Vec<f32> fails { bloodshot.Error } {
+    let raw_vec = std.bytes.of_str(text)
+    let raw = raw_vec.view_of()
+    let out = Vec.with_capacity<f32>(raw.len / 8)
+    let pos = 0u64
+    while pos < raw.len {
+        while pos < raw.len && raw[pos] <= 32u8 { pos += 1 }
+        let start = pos
+        while pos < raw.len && raw[pos] > 32u8 { pos += 1 }
+        if pos > start {
+            let n = std.num.parse_f64(text[start..pos]) ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "bad number")
+            out.push(n.to_f32())
+        }
+    }
+    out
+}
+
+priv fn at3(d: Vec<f32>, i: u64) -> bloodshot.V3 { v(d[i], d[i+1], d[i+2]) }
+
+priv fn plastic(c: bloodshot.V3, rough: f32) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: c, roughness: rough, clearcoat: 0.25, coat_roughness: 0.3 }
+}
+priv fn metal(c: bloodshot.V3, rough: f32) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: c, roughness: rough, metallic: 1.0 }
+}
+
+/// Finishes by number; exporta.py lists the same order.
+priv fn finish(look: u64) -> bloodshot.Material3D {
+    if look == 0 { return plastic(bloodshot.V3.srgb(122, 66, 38), 0.42) }
+    if look == 1 { return plastic(bloodshot.V3.srgb(84, 104, 118), 0.2) }
+    if look == 2 { return metal(v(0.74, 0.76, 0.78), 0.28) }
+    if look == 3 { return plastic(bloodshot.V3.srgb(30, 30, 34), 0.33) }
+    if look == 4 { return plastic(bloodshot.V3.srgb(240, 108, 36), 0.5) }
+    if look == 5 { return plastic(bloodshot.V3.srgb(222, 44, 34), 0.35) }
+    if look == 6 { return plastic(bloodshot.V3.srgb(244, 168, 44), 0.35) }
+    if look == 7 { return plastic(bloodshot.V3.srgb(62, 112, 190), 0.4) }
+    if look == 8 { return metal(v(0.83, 0.58, 0.22), 0.25) }
+    if look == 9 { return plastic(bloodshot.V3.srgb(200, 66, 42), 0.6) }
+    if look == 10 { return plastic(bloodshot.V3.srgb(92, 97, 104), 0.5) }
+    if look == 11 { return plastic(bloodshot.V3.srgb(242, 238, 230), 0.6) }
+    if look == 12 { return plastic(bloodshot.V3.srgb(42, 120, 86), 0.5) }
+    if look == 13 { return plastic(bloodshot.V3.srgb(226, 172, 138), 0.55) }
+    plastic(bloodshot.V3.srgb(150, 126, 104), 0.7)
+}
+
+priv fn lens(r: Deck, frame: u64, stop: f32) -> bloodshot.Camera3D {
+    let i = frame * r.stride
+    let eye = at3(r.data, i)
+    let aim = at3(r.data, i + 3)
+    let height = 0.24
+    let fov = r.data[i + 6]
+    let focal = 0.5 * height / std.f32.tan(fov * std.f32.PI / 360.0)
+    bloodshot.Camera3D.photograph(eye, aim, aim.sub(eye).length(), height, focal, stop)
+}
+
+impl bloodshot.Painter for Deck {
+    fn draw(r: Deck, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("deck", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let wanted = (sample.t_ns.to_f32() * 30.0 / 1000000000.0 + 0.25).to_u64()
+            let frame = if wanted + 1 >= r.frames { r.frames - 1 } else { wanted }
+            let row = frame * r.stride
+            let c = lens(r, frame, 11.0)
+            stage.scene3d.begin(c, bloodshot.Trace3D {
+                spp: 16u32, bounces: 5u32, sample_key: .Some(191u64)
+                denoise_passes: 3u32, coverage_filter: 0.62
+                environment: v(0.26, 0.31, 0.37), exposure: 1.0
+            })
+            for k in 0..r.kinds.len() {
+                let o = row + 7 + k * 13
+                let mask = r.data[o].to_u64()
+                if (mask / r.layer) % 2 == 1 {
+                    let m = bloodshot.Transform3D {
+                        x: at3(r.data, o + 1), y: at3(r.data, o + 4), z: at3(r.data, o + 7), origin: at3(r.data, o + 10)
+                    }
+                    let mat = finish(r.kinds[k].look)
+                    stage.scene3d.instance(r.kinds[k].mesh, m, mat)
+                }
+            }
+            stage.scene3d.instance(r.sweep, bloodshot.Transform3D {}, bloodshot.Material3D {
+                albedo: v(0.17, 0.235, 0.30), roughness: 0.75
+            })
+            let up = v(0.0, 1.0, 0.0)
+            let t = v(0.0, 0.9, 0.0)
+            stage.scene3d.area_light(r.card, v(-4.6, 6.4, 3.6), t, up, 3.6, 3.6, v(620.0, 560.0, 470.0))
+            stage.scene3d.area_light(r.card, v(5.2, 4.2, -3.2), t, up, 1.6, 4.0, v(260.0, 300.0, 370.0))
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.04, bloom_threshold: 1.45, bloom_intensity: 0.03
+                bloom_radius_px: 14.0, vignette: 0.14
+            })
+        }
+    }
+}
+
+priv fn film(layer: u64) -> bloodshot.Scene<Deck> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let head = numbers(std.sys.Fs.read_text("target/toca/pecas.txt") ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "run exporta.py first"))?
+    let kinds = Vec.with_capacity<Kind>(head.len())
+    for i in 0..head.len() {
+        let path = "target/toca/obj/${i}.obj"
+        let text = std.sys.Fs.read_text(path) ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "missing ${path}")
+        let mesh = bloodshot.Mesh3D.obj(text)?.creased_normals(32.0)
+        kinds.push(Kind { mesh: g.add(move mesh), look: head[i].to_u64() })
+    }
+    let data = numbers(std.sys.Fs.read_text("target/toca/poses.txt") ?? fail bloodshot.err(bloodshot.ErrorKind.Io, "run exporta.py first"))?
+    let stride = 7 + kinds.len() * 13
+    let frames = data.len() / stride
+    let deck = Deck {
+        kinds: move kinds, data: move data, stride, frames, layer
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(60.0, 24.0, -16.0, 7.0, 24.0)), card: g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Toque")
+    seq.seek(bloodshot.ms(5000))
+    bloodshot.Scene<Deck> {
+        title: "Toca-discos", duration_ns: bloodshot.ms(5000), rig: move deck, geometry: move g
+        spec: bloodshot.CanvasSpec {
+            fps: bloodshot.Fps(30u32), scale: bloodshot.BackingScale.OneX
+            width_px: bloodshot.EvenPx(720u32), height_px: bloodshot.EvenPx(1280u32), ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let picked = params.float(bloodshot.FloatParam {
+            name: "camada", domain: .Look, initial: 1.0, min: 1.0, max: 8.0
+            help: "1 whole, 2 x-ray, 4 without the case, 8 with the lid"
+        })?
+        let layer = picked.to_u64()
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(film(layer)?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("Toca-discos: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } { run(std.os.args()) }
+}

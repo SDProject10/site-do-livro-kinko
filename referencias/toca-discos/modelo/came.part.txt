@@ -5,8 +5,8 @@ part "Eixo do came e alavanca" {
   made by machine then bend
   // Eixo horizontal sob o painel, com ressalto e alavanca. Origem no eixo, sob o elevador
   eixo = tube(along: [[-26 mm, 0, 0], [61 mm, 0, 0]], d: 5 mm)
-  // Ressalto: empurra o elevador 4 mm para cima (peça 13 da CN2884419Y)
-  sketch ressalto_planta on yz(-6 mm) { r = circle(r: 9 mm, center: [4 mm, 0]) }
+  // Ressalto: empurra o elevador 3 mm para cima (peça 13 da CN2884419Y)
+  sketch ressalto_planta on yz(-6 mm) { r = circle(r: 9 mm, center: [3 mm, 0]) }
   ressalto = extrude(ressalto_planta, 12 mm)
   // Alavanca que sai pelo painel (peça 6)
   alavanca = tube(along: [[58.8 mm, 0, 0], [58.8 mm, 0, 44 mm]], d: 4 mm)

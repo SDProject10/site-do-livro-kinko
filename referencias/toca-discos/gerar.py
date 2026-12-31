@@ -340,7 +340,7 @@ w("elevador",f'''part "Elevador do braço" {{
   made by injection_mold
   // Trilho curvo que levanta o braço em qualquer ponto do disco. Centro no pivô do braço, z = 0 no topo do painel
   sketch trilho_planta on xy(26 mm) {{ t = stroke({pt(56.1,268)}, arc({pt(56.1,222)}, through: {pt(56.1,245)}), width: 10 mm) }}
-  trilho = extrude(trilho_planta, 4.4 mm)
+  trilho = extrude(trilho_planta, 4.87 mm)
   // Eixo deslizante, molhado em óleo para descer devagar (peça 11 da CN2884419Y)
   sketch haste_planta on xy(27 mm) {{ h = circle(d: 6 mm, center: {pt(56.1,246)}) }}
   haste = extrude(haste_planta, 39.9 mm, down: true)
@@ -352,8 +352,8 @@ w("came",'''part "Eixo do came e alavanca" {
   made by machine then bend
   // Eixo horizontal sob o painel, com ressalto e alavanca. Origem no eixo, sob o elevador
   eixo = tube(along: [[-26 mm, 0, 0], [61 mm, 0, 0]], d: 5 mm)
-  // Ressalto: empurra o elevador 4 mm para cima (peça 13 da CN2884419Y)
-  sketch ressalto_planta on yz(-6 mm) { r = circle(r: 9 mm, center: [4 mm, 0]) }
+  // Ressalto: empurra o elevador 3 mm para cima (peça 13 da CN2884419Y)
+  sketch ressalto_planta on yz(-6 mm) { r = circle(r: 9 mm, center: [3 mm, 0]) }
   ressalto = extrude(ressalto_planta, 12 mm)
   // Alavanca que sai pelo painel (peça 6)
   alavanca = tube(along: [[58.8 mm, 0, 0], [58.8 mm, 0, 44 mm]], d: 4 mm)
@@ -593,10 +593,10 @@ asm+='''  joint volume = revolute(painel.eixo_volume, botao.pe, same_way: true, 
   joint f_capsula = fixed(braco.capsula, capsula.capsula, same_way: true)
   joint ajusta_peso = cylindrical(braco.rosca_eixo, contrapeso.rosca_eixo, same_way: true, pitch: 1.25 mm, limit_z: -3..5 mm)
 
-  // Pausa: a alavanca gira o came, que ergue o elevador 4 mm
+  // Pausa: a alavanca gira o came, que ergue o elevador 3 mm
   joint alavanca = revolute(painel.came, came.giro, same_way: true, limit: -30..30 deg, at: -30 deg)
-  joint levanta_agulha = revolute(torre.inclina, braco.eixo, same_way: true, follows: alavanca, ratio: 0.0517, limit: -1.6..1.6 deg, at: -1.55 deg, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [0.999634, 0.027047, 0]))
-  joint sobe_elevador = prismatic(painel.curso, elevador.pe, same_way: true, follows: alavanca, ratio: 0.066 mm/deg, limit: -2..2 mm, at: -1.98 mm)
+  joint levanta_agulha = revolute(torre.inclina, braco.eixo, same_way: true, follows: alavanca, ratio: 0.055, limit: -1.65..1.65 deg, at: -1.65 deg, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [0.999585, 0.028794, 0]))
+  joint sobe_elevador = prismatic(painel.curso, elevador.pe, same_way: true, follows: alavanca, ratio: 0.05 mm/deg, limit: -1.5..1.5 mm, at: -1.5 mm)
 
   pose fechado = [abre_tampa: 0 deg, cruza_disco: -4 deg]
   pose tocando = [cruza_disco: -30 deg]
