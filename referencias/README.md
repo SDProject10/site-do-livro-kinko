@@ -38,7 +38,8 @@ flashes podem contar como corte.
 
 ## Referências analisadas
 
-- [Estilo em comum](estilo.md)
+- [Estilo em comum](estilo.md): câmera, luz, cor
+- [Narrativa em comum](narrativa.md): estrutura, frases, ritmo
 - [Ciclope e o marshmallow](ciclope-marshmallow/analise.md)
 - [Máquina de moedas](maquina-de-moedas/analise.md)
 - [Bloco de gelo](bloco-de-gelo/analise.md)
@@ -46,3 +47,4 @@ flashes podem contar como corte.
 ## Produtos em 3D
 
 - [Toca-discos](toca-discos/pecas.md): patentes, lista de peças, movimentos e modelo.
+  [Roteiro](toca-discos/roteiro.md) no estilo das referências.
