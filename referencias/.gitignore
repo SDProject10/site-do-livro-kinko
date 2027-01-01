@@ -1,0 +1,7 @@
+# O repositório é público: vídeos e fotos de terceiros não entram no Git.
+*/fotos/
+*/folhas/
+*.mp4
+*.mov
+*.webm
+*.mkv

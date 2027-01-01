@@ -1,0 +1,16 @@
+cena,inicio,fim,duracao,brilho,saturacao,quente_frio,movimento,descricao
+1,0,1.9,1.9,47.3,65.3,-45.0,16.8,O nariz do dirigível é preso ao mastro
+2,1.9,4.95,3.05,35.1,33.7,-8.2,29.8,Passageiro sai pela escotilha
+3,4.95,5.9,0.95,28.6,30.4,-11.2,49.3,O sapato pisa na passarela
+4,5.9,8,2.1,32.7,30.0,10.3,34.1,Ele entra pela porta
+5,8,9.2,1.2,41.6,32.2,11.7,43.0,O salão aparece um andar abaixo
+6,9.2,11.6,2.4,38.1,37.7,12.1,32.2,A cidade a 1000 pés
+7,11.6,15.75,4.15,56.5,53.5,-34.0,14.4,Dirigível balança no vento desenhado
+8,15.75,17.45,1.7,27.6,48.5,-1.2,40.0,Engenheiro amassa a planta
+9,17.45,18,0.55,29.1,46.4,12.3,37.2,A planta cai
+10,18,19.6,1.6,29.2,54.8,-11.0,32.8,O mastro continua lá
+11,19.6,21.7,2.1,21.8,48.4,7.7,24.0,O engenheiro desconfiado
+12,21.7,25.5,3.8,39.7,59.9,-29.5,20.1,O Chrysler cresce até a ponta
+13,25.5,26.4,0.9,54.0,41.0,-20.4,30.0,O Chrysler fica ao longe
+14,26.4,30.3,3.9,51.0,48.8,-20.3,18.8,Régua mede o mastro; o homem comemora
+15,30.3,31.4,1.1,31.1,45.8,-16.5,30.1,Reinício: dirigível se alinha
